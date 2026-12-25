@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NULL VECTOR — Orbital Gauntlet</title>
+<style>
+  :root { color-scheme: dark; --cyan:#7cecff; --dim:#79a9b8; --panel:rgba(4,13,22,.72); }
+  * { box-sizing:border-box }
+  html,body { margin:0;width:100%;height:100%;overflow:hidden;background:#02050b;font-family:Inter,Segoe UI,Arial,sans-serif;color:#d9f7ff }
+  canvas { display:block }
+  #hud { position:fixed;inset:0;pointer-events:none;text-shadow:0 1px 8px #00131e }
+  .panel { background:linear-gradient(135deg,rgba(5,18,29,.82),rgba(4,10,19,.46));border:1px solid rgba(124,236,255,.25);backdrop-filter:blur(8px);padding:11px 14px;clip-path:polygon(0 0,calc(100% - 13px) 0,100% 13px,100% 100%,13px 100%,0 calc(100% - 13px)) }
+  #brand { position:absolute;top:20px;left:22px;letter-spacing:.24em;font-size:12px;color:var(--cyan) }
+  #brand b { display:block;font-size:21px;letter-spacing:.18em;color:#e9fbff;margin-top:3px }
+  #status { position:absolute;top:20px;right:22px;width:210px;font-size:11px;letter-spacing:.12em }
+  .row { display:flex;justify-content:space-between;margin:5px 0;color:var(--dim) }
+  .value { color:#e7fbff;font-variant-numeric:tabular-nums }
+  .bar {height:4px;background:#193342;margin:5px 0 9px;overflow:hidden}
+  .bar i {display:block;height:100%;width:100%;background:linear-gradient(90deg,#2c9fb8,#a0f4ff);box-shadow:0 0 12px #61dffb}
+  #objective { position:absolute;left:22px;bottom:22px;width:255px;font-size:11px;letter-spacing:.09em }
+  #objective strong {display:block;color:#e7fbff;font-size:13px;letter-spacing:.14em;margin-bottom:8px}
+  #target {position:absolute;right:22px;bottom:22px;width:220px;text-align:right;font-size:11px;letter-spacing:.1em}
+  #target strong {display:block;font-size:13px;color:#e7fbff;margin-bottom:7px}
+  #center {position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:34px;height:34px}
+  #center:before,#center:after {content:"";position:absolute;background:rgba(124,236,255,.8)}
+  #center:before {width:1px;height:34px;left:16px;top:0}
+  #center:after {height:1px;width:34px;top:16px;left:0}
+  #reticle {position:absolute;left:50%;top:50%;width:90px;height:90px;transform:translate(-50%,-50%);border:1px solid rgba(124,236,255,.14);border-radius:50%}
+  #message {position:absolute;top:17%;left:50%;transform:translateX(-50%);font-size:12px;letter-spacing:.22em;color:#a6f3ff;text-align:center;white-space:nowrap}
+  #help {position:absolute;left:50%;bottom:22px;transform:translateX(-50%);font-size:10px;letter-spacing:.1em;color:#8bb4c2;text-align:center;white-space:nowrap}
+  #intro {position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(ellipse at center,rgba(9,34,52,.68),rgba(1,4,10,.94));z-index:5}
+  #intro .card {max-width:560px;margin:20px;padding:30px 34px;border:1px solid rgba(124,236,255,.3);background:rgba(3,12,22,.88);box-shadow:0 0 80px rgba(0,170,220,.12)}
+  #intro h1 {font-weight:300;letter-spacing:.3em;font-size:30px;margin:0;color:#e7fbff}
+  #intro h2 {font-weight:400;letter-spacing:.16em;color:var(--cyan);font-size:12px;margin:10px 0 22px}
+  #intro p {color:#a9c8d3;line-height:1.6;font-size:13px}
+  #intro button {margin-top:14px;background:transparent;border:1px solid var(--cyan);color:#dffaff;padding:12px 20px;letter-spacing:.2em;cursor:pointer}
+  #intro button:hover {background:rgba(124,236,255,.12)}
+  .accent {color:var(--cyan)}
+  #toast {position:absolute;left:50%;top:62%;transform:translateX(-50%);font-size:11px;letter-spacing:.18em;color:#b9f8ff;opacity:0;transition:opacity .2s}
+  @media(max-width:650px){#status{width:160px}#help{white-space:normal;width:90%;line-height:1.7}#objective{width:190px}#target{width:170px}}
+</style>
+</head>
+<body>
+<div id="hud">
+  <div id="brand">AUTONOMOUS ENTITY <b>NULL VECTOR</b></div>
+  <div id="status" class="panel">
+    <div class="row"><span>ENERGY</span><span class="value" id="energyText">100%</span></div><div class="bar"><i id="energyBar"></i></div>
+    <div class="row"><span>VELOCITY</span><span class="value" id="speed">0 m/s</span></div>
+    <div class="row"><span>FLIGHT MODE</span><span class="value" id="mode">INERTIAL</span></div>
+    <div class="row"><span>HULL INTEGRITY</span><span class="value">100%</span></div>
+  </div>
+  <div id="objective" class="panel"><strong>PRIMARY DIRECTIVE</strong><span id="objectiveText">DISABLE ORBITAL DEFENSE STATION</span><div class="row"><span>INSTALLATIONS</span><span class="value" id="installations">3 ACTIVE</span></div><div class="row"><span>DEFENSE DRONES</span><span class="value" id="drones">6 TRACKING</span></div></div>
+  <div id="target" class="panel"><strong id="targetName">NO TARGET</strong><span id="targetInfo">SCAN TO IDENTIFY</span></div>
+  <div id="reticle"></div><div id="center"></div>
+  <div id="message">ORBITAL DEFENSE NETWORK DETECTED</div>
+  <div id="toast"></div>
+  <div id="help">WASD MOVE · SPACE / CTRL VERTICAL · MOUSE LOOK · SHIFT OVERDRIVE · CLICK FIRE · RIGHT CLICK SCAN · V PROBE VIEW · ESC RELEASE</div>
+</div>
+<div id="intro">
+  <div class="card">
+    <h1>NULL VECTOR</h1>
+    <h2>ORBITAL GAUNTLET // PROTOTYPE 0.1</h2>
+    <p>You are an autonomous probe. A planetary defense network has detected your arrival. Penetrate the orbital perimeter and disable its command station.</p>
+    <p><span class="accent">FLIGHT:</span> WASD + SPACE/CTRL. Mouse controls orientation. Hold SHIFT for overdrive. Click to fire. Right-click to scan. Press V to toggle external probe view.</p>
+    <p>This prototype uses simplified arcade physics. Your momentum persists when you release the controls. The defense network will begin tracking and intercepting you.</p>
+    <button id="start">INITIALIZE PROBE</button>
+  </div>
+</div>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x02050b);
+scene.fog = new THREE.FogExp2(0x02050b, 0.000018);
+const camera = new THREE.PerspectiveCamera(76, innerWidth/innerHeight, 0.1, 2000000);
+const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0x8bc9e8,0x101522,1.15));
+const sun = new THREE.DirectionalLight(0xc5eaff,2.4); sun.position.set(5000,3000,-4000); scene.add(sun);
+const fill = new THREE.PointLight(0x2d9ec4,120000,50000); fill.position.set(-3000,1500,3000); scene.add(fill);
+
+// Starfield
+const starGeo = new THREE.BufferGeometry(), starCount=5000, starPos=new Float32Array(starCount*3);
+for(let i=0;i<starCount;i++){
+  const r=60000+Math.random()*180000, a=Math.random()*Math.PI*2, z=Math.random()*2-1, s=Math.sqrt(1-z*z);
+  starPos[i*3]=r*s*Math.cos(a); starPos[i*3+1]=r*z; starPos[i*3+2]=r*s*Math.sin(a);
+}
+starGeo.setAttribute('position',new THREE.BufferAttribute(starPos,3));
+scene.add(new THREE.Points(starGeo,new THREE.PointsMaterial({color:0xb8e6ff,size:22,sizeAttenuation:true,transparent:true,opacity:.8})));
+
+// Planet
+const planet = new THREE.Mesh(new THREE.SphereGeometry(18000,64,48),new THREE.MeshStandardMaterial({color:0x174c78,roughness:.92,metalness:.05}));
+planet.position.set(0,-26000,-65000); scene.add(planet);
+const atmosphere = new THREE.Mesh(new THREE.SphereGeometry(18400,64,48),new THREE.MeshBasicMaterial({color:0x319dd7,transparent:true,opacity:.12,side:THREE.BackSide}));
+atmosphere.position.copy(planet.position); scene.add(atmosphere);
+const cloud = new THREE.Mesh(new THREE.SphereGeometry(18080,48,32),new THREE.MeshStandardMaterial({color:0x8ebbd0,transparent:true,opacity:.09,roughness:1}));
+cloud.position.copy(planet.position); scene.add(cloud);
+
+// Planetary orbital ring
+const ring = new THREE.Mesh(new THREE.TorusGeometry(24000,95,8,180),new THREE.MeshBasicMaterial({color:0x3e9dbd,transparent:true,opacity:.34}));
+ring.position.copy(planet.position); ring.rotation.x=Math.PI/2.35; scene.add(ring);
+
+// Probe visual, mounted relative to camera for first person, plus external mesh
+const probeGroup = new THREE.Group();
+const silver = new THREE.MeshStandardMaterial({color:0xc9d9df,metalness:.96,roughness:.16});
+const darkSilver = new THREE.MeshStandardMaterial({color:0x425968,metalness:.9,roughness:.25});
+const probeBody = new THREE.Mesh(new THREE.SphereGeometry(1,32,24),silver);
+probeBody.scale.set(.85,.85,2.35); probeBody.position.z=-.1; probeGroup.add(probeBody);
+const nose = new THREE.Mesh(new THREE.ConeGeometry(.84,1.8,32),silver); nose.rotation.x=-Math.PI/2; nose.position.z=-2.15; probeGroup.add(nose);
+const seam = new THREE.Mesh(new THREE.TorusGeometry(.78,.025,8,48),darkSilver); seam.position.z=.45; probeGroup.add(seam);
+probeGroup.scale.set(2.0,2.0,2.0); scene.add(probeGroup);
+
+const cameraRig = new THREE.Group(); cameraRig.position.set(0,0,0); scene.add(cameraRig); cameraRig.add(camera);
+camera.position.set(0,0,0);
+const externalOffset = new THREE.Vector3(0,5,18);
+
+// Defense station
+const station = new THREE.Group(); station.position.set(1200,350,-9500); scene.add(station);
+const core = new THREE.Mesh(new THREE.IcosahedronGeometry(115,2),new THREE.MeshStandardMaterial({color:0x607d8b,metalness:.9,roughness:.35,emissive:0x102c38}));
+station.add(core);
+const stationRing = new THREE.Mesh(new THREE.TorusGeometry(260,18,10,64),new THREE.MeshStandardMaterial({color:0x8ba9b5,metalness:.9,roughness:.3,emissive:0x16465b}));
+station.add(stationRing); stationRing.rotation.x=.8; stationRing.rotation.y=.35;
+for(let i=0;i<4;i++){
+  const arm=new THREE.Mesh(new THREE.BoxGeometry(28,28,420),darkSilver);
+  arm.rotation.z=i*Math.PI/2; arm.position.set(Math.cos(i*Math.PI/2)*260,Math.sin(i*Math.PI/2)*260,0); station.add(arm);
+  const turret=new THREE.Mesh(new THREE.CylinderGeometry(32,42,110,12),new THREE.MeshStandardMaterial({color:0x718b98,metalness:.8,roughness:.3,emissive:0x143341}));
+  turret.position.set(Math.cos(i*Math.PI/2)*450,Math.sin(i*Math.PI/2)*450,0); turret.rotation.z=Math.PI/2; station.add(turret);
+}
+const stationHealth=1000; let stationHP=stationHealth;
+
+// Installations
+const installations=[];
+for(let i=0;i<3;i++){
+  const g=new THREE.Group();
+  const angle=i*Math.PI*2/3;
+  g.position.set(1200+Math.cos(angle)*1150,350+Math.sin(angle)*850,-9500+Math.sin(angle)*450);
+  scene.add(g);
+  const base=new THREE.Mesh(new THREE.OctahedronGeometry(95,1),new THREE.MeshStandardMaterial({color:0x6b8998,metalness:.85,roughness:.3,emissive:0x102a36}));
+  g.add(base);
+  const antenna=new THREE.Mesh(new THREE.CylinderGeometry(8,15,250,8),silver); antenna.position.y=150; g.add(antenna);
+  const light=new THREE.PointLight(0xff563e,1800,1200); light.position.y=150; g.add(light);
+  installations.push({group:g,mesh:base,hp:250,light,active:true});
+}
+
+// Drones
+const drones=[];
+const droneMat=new THREE.MeshStandardMaterial({color:0x9aadb5,metalness:.9,roughness:.25,emissive:0x102a35});
+for(let i=0;i<6;i++){
+  const g=new THREE.Group();
+  const body=new THREE.Mesh(new THREE.OctahedronGeometry(48,1),droneMat); g.add(body);
+  const wing=new THREE.Mesh(new THREE.BoxGeometry(190,12,24),darkSilver); g.add(wing);
+  const eye=new THREE.Mesh(new THREE.SphereGeometry(12,12,8),new THREE.MeshBasicMaterial({color:0xff4b37})); eye.position.z=-42; g.add(eye);
+  const a=i/6*Math.PI*2;
+  g.position.set(1200+Math.cos(a)*1700,350+Math.sin(a)*1100,-9500+Math.sin(a*2)*700);
+  scene.add(g);
+  drones.push({group:g,hp:100,alive:true,phase:a,fireCooldown:1+Math.random()*2,velocity:new THREE.Vector3()});
+}
+
+// Asteroids
+const asteroidMat=new THREE.MeshStandardMaterial({color:0x394550,roughness:1});
+for(let i=0;i<55;i++){
+  const mesh=new THREE.Mesh(new THREE.IcosahedronGeometry(40+Math.random()*150,1),asteroidMat);
+  mesh.position.set((Math.random()-.5)*14000,(Math.random()-.5)*9000,-5000-Math.random()*17000);
+  mesh.rotation.set(Math.random()*3,Math.random()*3,Math.random()*3);
+  const scale=.5+Math.random()*2; mesh.scale.set(scale,scale*(.6+Math.random()),scale);
+  scene.add(mesh);
+}
+
+// Projectile and effects
+const projectiles=[];
+const enemyShots=[];
+const raycaster=new THREE.Raycaster();
+const clock=new THREE.Clock();
+const keys={};
+let velocity=new THREE.Vector3(), yaw=0, pitch=0, roll=0;
+let energy=100, overdrive=false, externalView=false, started=false, locked=false;
+let selected=null, scanProgress=0, toastTimer=0, fireCooldown=0, damageFlash=0;
+const tmpV=new THREE.Vector3(), forward=new THREE.Vector3(), right=new THREE.Vector3(), up=new THREE.Vector3();
+const toast=document.getElementById('toast');
+function notify(t){toast.textContent=t;toast.style.opacity=1;toastTimer=2.2}
+function makeBolt(origin,direction,speed,enemy=false){
+  const mesh=new THREE.Mesh(new THREE.SphereGeometry(enemy?18:13,10,8),new THREE.MeshBasicMaterial({color:enemy?0xff654e:0x78edff}));
+  mesh.position.copy(origin); scene.add(mesh);
+  const light=new THREE.PointLight(enemy?0xff5533:0x42dfff,enemy?900:1200,900); mesh.add(light);
+  (enemy?enemyShots:projectiles).push({mesh,velocity:direction.clone().multiplyScalar(speed),life:4,damage:enemy?8:45});
+}
+function destroyTarget(target){
+  if(target.type==='installation'){
+    target.ref.hp-=45;
+    if(target.ref.hp<=0 && target.ref.active){
+      target.ref.active=false; target.ref.group.visible=false;
+      notify('DEFENSE INSTALLATION DISABLED');
+    }
+  } else if(target.type==='station'){
+    stationHP-=45;
+    if(stationHP<=0){station.visible=false;notify('COMMAND STATION DESTROYED');document.getElementById('objectiveText').textContent='ORBITAL DEFENSE NETWORK NEUTRALIZED';}
+  } else if(target.type==='drone'){
+    target.ref.hp-=45;
+    if(target.ref.hp<=0 && target.ref.alive){target.ref.alive=false;target.ref.group.visible=false;notify('INTERCEPTOR DESTROYED');}
+  }
+}
+function getTargets(){
+  const arr=[{type:'station',object:station,ref:null,name:'COMMAND STATION'}];
+  installations.forEach(x=>{if(x.active)arr.push({type:'installation',object:x.group,ref:x,name:'DEFENSE NODE'})});
+  drones.forEach(x=>{if(x.alive)arr.push({type:'drone',object:x.group,ref:x,name:'INTERCEPTOR'})});
+  return arr;
+}
+function updateTargeting(){
+  raycaster.setFromCamera(new THREE.Vector2(0,0),camera);
+  const targets=getTargets();
+  let best=null, bestDist=Infinity;
+  for(const t of targets){
+    const hits=raycaster.intersectObject(t.object,true);
+    if(hits.length && hits[0].distance<bestDist && hits[0].distance<30000){best=t;bestDist=hits[0].distance;}
+  }
+  selected=best;
+  document.getElementById('targetName').textContent=best?best.name:'NO TARGET';
+  document.getElementById('targetInfo').textContent=best?`${Math.round(bestDist)} M // ${best.type.toUpperCase()}`:'SCAN TO IDENTIFY';
+}
+function shoot(){
+  if(energy<3||fireCooldown>0)return;
+  energy-=3;fireCooldown=.18;
+  camera.getWorldDirection(forward);
+  const origin=camera.getWorldPosition(new THREE.Vector3()).add(forward.clone().multiplyScalar(5));
+  makeBolt(origin,forward,18000,false);
+}
+function scan(){
+  if(!selected){notify('NO VALID TARGET IN SENSOR CONE');return;}
+  if(energy<5){notify('INSUFFICIENT ENERGY');return;}
+  energy-=5;
+  notify('TARGET ANALYZED // '+selected.name);
+}
+function pointerLock(){renderer.domElement.requestPointerLock?.()}
+document.getElementById('start').addEventListener('click',()=>{document.getElementById('intro').style.display='none';started=true;pointerLock();});
+document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===renderer.domElement;});
+document.addEventListener('mousemove',e=>{if(!locked||!started)return;yaw-=e.movementX*.0018;pitch-=e.movementY*.0018;pitch=Math.max(-1.48,Math.min(1.48,pitch));});
+document.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyV'){externalView=!externalView;notify(externalView?'EXTERNAL VIEW':'SENSOR VIEW');}if(e.code==='Escape'&&started){}});
+document.addEventListener('keyup',e=>keys[e.code]=false);
+document.addEventListener('mousedown',e=>{if(!started)return;if(e.button===0)shoot();if(e.button===2)scan();});
+document.addEventListener('contextmenu',e=>e.preventDefault());
+renderer.domElement.addEventListener('click',()=>{if(started&&!locked)pointerLock();});
+
+function updateProbe(dt){
+  const q=new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch,yaw,roll,'YXZ'));
+  cameraRig.quaternion.copy(q);
+  cameraRig.position.add(velocity.clone().multiplyScalar(dt));
+  camera.getWorldDirection(forward); forward.normalize();
+  right.set(1,0,0).applyQuaternion(cameraRig.quaternion);
+  up.set(0,1,0).applyQuaternion(cameraRig.quaternion);
+  const accel=new THREE.Vector3();
+  if(keys.KeyW)accel.add(forward);
+  if(keys.KeyS)accel.sub(forward);
+  if(keys.KeyD)accel.add(right);
+  if(keys.KeyA)accel.sub(right);
+  if(keys.Space)accel.add(up);
+  if(keys.ControlLeft||keys.ControlRight)accel.sub(up);
+  overdrive=!!(keys.ShiftLeft||keys.ShiftRight)&&energy>0;
+  const thrust=overdrive?240:100;
+  if(accel.lengthSq()>0){
+    accel.normalize().multiplyScalar(thrust);
+    velocity.addScaledVector(accel,dt);
+    energy=Math.max(0,energy-dt*(overdrive?12:3.5));
+  } else energy=Math.min(100,energy+dt*5);
+  if(overdrive)energy=Math.max(0,energy-dt*7);
+  const max=overdrive?50000:10000;
+  if(velocity.length()>max)velocity.setLength(max);
+  if(keys.KeyX)velocity.multiplyScalar(Math.max(0,1-dt*2.5));
+  if(fireCooldown>0)fireCooldown-=dt;
+  // Avoid falling through the planet or wandering below its surface.
+  const rel=cameraRig.position.clone().sub(planet.position);
+  if(rel.length()<18450){rel.setLength(18450);cameraRig.position.copy(planet.position).add(rel);velocity.reflect(rel.normalize()).multiplyScalar(.35);}
+  probeGroup.position.copy(cameraRig.position);
+  probeGroup.quaternion.copy(cameraRig.quaternion);
+  probeGroup.visible=externalView;
+  if(externalView){
+    const desired=cameraRig.position.clone().add(tmpV.copy(forward).multiplyScalar(-24)).add(up.clone().multiplyScalar(7));
+    camera.position.lerp(desired.clone().sub(cameraRig.position),Math.min(1,dt*5));
+    camera.lookAt(cameraRig.position.clone().add(forward.clone().multiplyScalar(100)));
+  } else {camera.position.set(0,0,0);camera.quaternion.identity();}
+}
+function updateEnemies(dt,time){
+  for(const d of drones){
+    if(!d.alive)continue;
+    const toPlayer=cameraRig.position.clone().sub(d.group.position),dist=toPlayer.length();
+    const desired=cameraRig.position.clone().add(velocity.clone().multiplyScalar(.35)).add(new THREE.Vector3(Math.sin(time+d.phase)*500,Math.cos(time*.7+d.phase)*400,0));
+    const dir=desired.sub(d.group.position).normalize();
+    d.velocity.lerp(dir.multiplyScalar(Math.min(900,dist*.25)),dt*.7);
+    d.group.position.addScaledVector(d.velocity,dt);
+    d.group.lookAt(cameraRig.position);
+    d.fireCooldown-=dt;
+    if(dist<9500&&d.fireCooldown<=0){
+      const aim=toPlayer.normalize();
+      makeBolt(d.group.position.clone(),aim,3500,true);
+      d.fireCooldown=2.5+Math.random()*1.8;
+    }
+  }
+  station.rotation.y+=dt*.08; stationRing.rotation.z+=dt*.12;
+  installations.forEach((x,i)=>{if(x.active){x.group.rotation.y+=dt*.12;x.light.intensity=1500+Math.sin(time*3+i)*400;}});
+}
+function updateShots(dt){
+  for(const list of [projectiles,enemyShots]){
+    for(let i=list.length-1;i>=0;i--){
+      const p=list[i];p.mesh.position.addScaledVector(p.velocity,dt);p.life-=dt;
+      let remove=p.life<=0;
+      if(!remove&&!list.includes(undefined)){
+        if(list===projectiles){
+          const targets=getTargets();
+          for(const t of targets){
+            const pos=t.object.getWorldPosition(new THREE.Vector3());
+            const radius=t.type==='station'?420: t.type==='drone'?100:150;
+            if(p.mesh.position.distanceTo(pos)<radius){destroyTarget(t);remove=true;break;}
+          }
+        } else if(p.mesh.position.distanceTo(cameraRig.position)<75){remove=true;energy=Math.max(0,energy-8);notify('ENERGY DISRUPTION');}
+      }
+      if(remove){scene.remove(p.mesh);list.splice(i,1);}
+    }
+  }
+}
+function updateHUD(){
+  document.getElementById('energyText').textContent=Math.round(energy)+'%';
+  document.getElementById('energyBar').style.width=energy+'%';
+  document.getElementById('speed').textContent=Math.round(velocity.length()).toLocaleString()+' m/s';
+  document.getElementById('mode').textContent=overdrive?'OVERDRIVE':'INERTIAL';
+  document.getElementById('mode').style.color=overdrive?'#ffb36b':'#e7fbff';
+  document.getElementById('installations').textContent=installations.filter(x=>x.active).length+' ACTIVE';
+  document.getElementById('drones').textContent=drones.filter(x=>x.alive).length+' ACTIVE';
+}
+function animate(){
+  requestAnimationFrame(animate);
+  const dt=Math.min(clock.getDelta(),.04),time=clock.elapsedTime;
+  if(started){
+    updateProbe(dt);
+    updateEnemies(dt,time);
+    updateShots(dt);
+    updateTargeting();
+    if(toastTimer>0){toastTimer-=dt;if(toastTimer<=0)toast.style.opacity=0;}
+    updateHUD();
+  }
+  planet.rotation.y+=dt*.002;cloud.rotation.y+=dt*.003;
+  renderer.render(scene,camera);
+}
+animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+</script>
+</body>
+</html>
