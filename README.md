@@ -17,11 +17,12 @@ Open http://localhost:8000. It needs WebGL and loads three.js and a font from pu
 | | Touch | Desktop |
 |---|---|---|
 | Fly and strafe | left thumb | WASD |
-| Up, down | Up, Down | Space, C |
+| Up, down | Up, Down (flight assist off) | Space, C |
 | Roll | Roll L, Roll R (flight assist off) | Q, E |
 | Aim | right thumb | mouse |
 | Fire | automatic on target, or Fire | left button |
 | Overdrive and ram | Overdrive | Shift |
+| Gravity pulse | Pulse | R |
 | Scan | Scan | right button or F |
 | Brake | Brake (flight assist off) | X |
 | Chase view | pause menu | V |
@@ -32,9 +33,10 @@ Open http://localhost:8000. It needs WebGL and loads three.js and a font from pu
 | Path | Contents |
 |---|---|
 | `prototype/` | playable browser build: `index.html` (HUD, menus), `game.js` (everything else) |
+| `docs/concept.md` | the core idea and the rules that follow from it |
 | `docs/architecture.md` | technical architecture and backlog 0.2 for the Unreal build |
 | `docs/prototype.md` | what the prototype covers, where it departs from the architecture, open decisions |
-| `tools/playtest.py` | headless playtest with two scripted pilots |
+| `tools/playtest.py` | headless playtest with three scripted pilots |
 | `archive/` | the original 0.1 prototype, unchanged |
 
 ## License

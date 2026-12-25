@@ -1,66 +1,76 @@
-# Browser prototype 0.2
+# Browser prototype 0.3
 
-Purpose: test the design in `architecture.md` cheaply, before it is built in Unreal.
-It shares no code with the Unreal project. What carries over is rules and tuning values.
+Tests the design in `concept.md` and `architecture.md` before it is built in Unreal. It shares no code with the
+Unreal project. What carries over is rules and tuning values.
 
-## Coverage
+## The encounter
 
-| Architecture | In the prototype | Missing or simplified |
+1. **Approach** from 38 km. Scanning the planet decodes enemy traffic and shows what feeds the shield.
+2. **Picket line.** Two squadrons. Break them or fly past.
+3. **Shield.** Destroy four nodes, about 12 km out, or hit the shield in overdrive above 5,500 m/s. A breach costs
+   hull and lasts 20 s. Two frigates with missiles arrive once two nodes are gone or the shield is breached.
+4. **Station.** Six ring batteries, a lance, and a core that comes apart in stages.
+
+Sectors repeat with more squadrons, tougher structures and a network that remembers half of what it learned.
+
+## Coverage of the architecture
+
+| Section | In the prototype | Missing or simplified |
 |---|---|---|
-| 2.1 Movement | six axes, orientation independent of velocity, Inertial / Powered / Overdrive, swept collision, substeps | flight assist is on by default |
-| 2.2 Energy | thrust, overdrive (3x), weapons and scans draw from one pool; empty means Overload: weapons offline, thrust at 40% until 25 energy | gravitational manipulation, active defenses |
-| 2.3 Sensors | Unknown, Detected, Identified, Analyzed; based on distance and attention, not on rendering; scanning the planet reveals the shield's power source | threat assessment |
-| 2.4 Combat | impact damage from relative velocity, effective mass, material resistance and a cap; energy bolts; one damage entry point | staged structural damage, physical destruction |
-| 3 Intelligence | four observations with confidence and decay, utility choice, budget, 7 s deployment, a weakness per counter; slots and volleys | effectiveness of a counter is not evaluated |
-| 4 Evolution | matter, energy, intelligence; three upgrades with costs and one prerequisite | other technology domains |
-| 5 Encounter | approach, interception, nodes or breach, station; 7 drones in sector 1, more as nodes fall; repeatable sectors | |
-| 6 Presentation | first-person sensor view, velocity vector, no enemy health bars, structural overlay on analyzed targets | |
-| 7 Persistence | versioned save in the browser: sector, upgrades, resources, threat memory at half strength | unlocked abilities |
-
-## Two ways to win
-
-- **Tactical:** destroy the three nodes that power the shield.
-- **Direct:** hit the shield in overdrive above 1,700 m/s. It costs hull and opens the shield for 12 s.
+| 2.1 Movement | six axes, independent orientation, three flight modes, swept collision, substeps | flight assist on by default |
+| 2.2 Energy | one pool for thrust, overdrive (3x), weapon, scan, pulse; Overload when empty | |
+| 2.2 Abilities | gravity pulse: throws rounds, missiles, debris and small craft away | other active defenses |
+| 2.3 Sensors | four detection states, analysis exposes weak points, count of guns tracking you, aiming lines | |
+| 2.4 Combat | impact energy from relative velocity, structure in t of TNT, probe passes through above 2,500 m/s, shockwave, bolts, staged damage, parts break off | |
+| 3 Intelligence | five observations with confidence and decay, budget, deployment time, a weakness per counter, failed counters are withdrawn | observations are global, not per unit |
+| 4 Evolution | three resources, three upgrades, one prerequisite | other domains |
+| 5 Encounter | stages, squadrons, 20 to 28 interceptors at the start and more later, frigates | |
+| 6 Presentation | first-person sensor view, velocity vector, no enemy health bars, intercepted traffic | |
+| 7 Persistence | versioned save, 0.2 saves are converted | |
 
 ## Counters
 
-| Observed | Counter | Effect | Weakness |
+| Observed | Counter | Effect | Opening |
 |---|---|---|---|
-| Kinetic impacts | Reactive plating | impact damage x0.4 | bolts x1.4 |
-| Energy weapon use | Ablative coating | bolt damage x0.5 | impacts x1.4 |
-| Overdrive approaches | Interception wall | drones mass ahead; an overdrive hit drains 25 energy | fewer volleys |
-| Lateral evasion | Predictive fire | shots lead the probe | slower fire |
+| Kinetic impacts | Reactive plating | impacts x0.5; large targets make the probe bounce | bolts x1.6 |
+| Energy weapon | Ablative coating | bolts x0.45 | impacts x1.35 |
+| Overdrive runs | Debris curtains | clouds in the lane, harm grows with speed squared | go around, go slow, or pulse |
+| Evasion pattern | Pattern fire | shots include your current turn | slower fire |
+| Approach direction | Massed flank | squadrons gather on your usual side | the other sides are open |
 
-At most two are active. The pause menu shows what the network currently believes.
+At most two are active. A counter that does not hurt the player within 50 s while the habit continues is withdrawn.
 
 ## Tuning
 
-All balance values are in the block `T` at the top of `prototype/game.js`, upgrades in `UPS`,
-counters in `COUNTERS`. In the browser console, `game.s` returns the current state.
+Balance is in the block `T` at the top of `prototype/game.js`, upgrades in `UPS`, counters in `COUNTERS`, traffic in
+`LINES`. In the browser console, `game.s` returns the current state.
 
 ## Findings for the architecture
 
-1. **The initial flight values do not fit the encounter.** At 100 m/s², reaching the 1,000 m/s cruise
-   speed takes 10 s and 5 km. The 10,000 m/s limit takes 100 s and 500 km. Overdrive has a speed limit
-   but no acceleration; at 100 m/s², 50,000 m/s takes over 8 minutes. The whole encounter here is about
-   6 km across. The prototype uses 700 m/s cruise and 2,400 m/s overdrive. The pause menu has a
-   "Design doc speeds" switch to feel the original values; its 300 m/s² overdrive thrust is an assumption.
-2. **Impacts and weapons compete for energy.** When auto-fire could drain the pool, overdrive never
-   reached breach speed. Auto-fire now leaves half the pool untouched. The Unreal build needs a rule for this too.
-3. **Zero damping is hard to fly on touch.** Flight assist is therefore the default and can be turned off.
-   Whether the PC build wants an assist is open.
+1. **Speeds need a bigger encounter and far more thrust.** The arena grew from 6 km to about 100 km across, and
+   overdrive near 10,000 m/s now works. The initial 100 m/s² does not: it needs 100 s and 500 km to reach the
+   10,000 m/s limit. The prototype reaches most of its 9,000 m/s in about 1.5 s. The 50,000 m/s limit would cross
+   this arena in 2 s. Suggested change: drop the 100 m/s² value, cap overdrive near 10,000 m/s for encounters and
+   keep higher speeds for travel between them.
+2. **Fast probe, slow enemy needs a tracking rule.** Without an angular limit on guns, speed alone does not protect.
+   The architecture has no such rule yet.
+3. **Impacts and weapons compete for energy.** Auto-fire leaves half the pool untouched.
+4. **Impacts must clearly beat bolts.** In scripted runs, ramming clears a sector in about half the time or less,
+   at higher risk.
 
 ## Playtest status
 
-Only scripted pilots have been measured, in a software-rendered headless browser:
+Scripted pilots only, in a software-rendered headless browser, sector 1, no upgrades:
 
-- The shooting pilot cleared sector 1 in about 80 to 95 s.
-- The ramming pilot, which never evades or changes tactic, lost in 35 to 45 s after the network countered it.
+- **ram** (overdrive dives, withdraws to recharge): cleared 4 of 6 runs with the current values, in about 3 to 4.5 minutes.
+- **shoot** (weaves at cruise speed, never rams): cleared both runs, in about 8 to 9.5 minutes, before the final
+  damage values, which are slightly lower.
+- **naive** (flies straight in): lost within 30 s.
 
-Not yet tested: frame rate on a real phone, how the controls feel, difficulty for a human. The 10 to 15 minute
-encounter in the definition of done is not reached.
+Not tested: a human, a real phone, frame rate, sectors beyond the first two. The 10 to 15 minute encounter in the definition of
+done is not reached.
 
 ## Open decisions
 
-- Flight values: larger encounter, or lower speeds?
-- The `NV` class prefix and `NV-xxx` backlog IDs in `architecture.md` still come from the old name.
+- Adopt finding 1 and rewrite the tuning table in `architecture.md`?
+- The `NV` class prefix and `NV-xxx` backlog IDs still come from the old name.

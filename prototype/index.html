@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Ceraphim</title>
-<meta name="claude:search" content="Ceraphim is a 3D space shooter for phone and desktop. You are a silver autonomous probe that rams, shoots and scans an orbital defense network, which adapts to how you play. Upgrades carry over between sectors. Six-axis flight, twin-thumb touch controls or keyboard and mouse. Dark orbital look with cyan player fire and red enemies. Also: space combat game, The Orbital Gauntlet, formerly Null Vector, three.js arcade flight.">
+<meta name="claude:search" content="Ceraphim is a 3D space shooter for phone and desktop. You are a silver autonomous probe far faster than anything the enemy flies. You ram, shoot and scan a planetary defense network that learns to predict you. Upgrades carry over between sectors. Overdrive ramming runs at 9,000 m/s, a gravity pulse, frigates and missiles. Six-axis flight, twin-thumb touch controls or keyboard and mouse. Dark orbital look with cyan player fire and red enemies. Also: space combat game, The Orbital Gauntlet, formerly Null Vector, three.js arcade flight.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@400;600;800&display=swap">
 <style>
@@ -62,8 +62,10 @@ button{cursor:pointer;touch-action:none}
 #boost{width:66px;height:66px;right:calc(var(--r) + 112px);bottom:calc(var(--b) + 12px)}
 #scan{width:66px;height:66px;right:calc(var(--r) + 80px);bottom:calc(var(--b) + 96px)}
 #boost{line-height:1}.sm{width:54px;height:54px;font-size:14px;bottom:calc(var(--b) + 164px)}#rise,#rollL{left:var(--l)}#sink,#rollR{left:calc(var(--l) + 62px)}#rollL,#rollR{bottom:calc(var(--b) + 224px)}
-#brake{width:60px;height:60px;right:var(--r);bottom:calc(var(--b) + 128px)}
-@media(max-height:480px){#obj{top:var(--t);left:31%;right:31%}#msg{top:22%}#rollL{left:calc(var(--l) + 124px)}#rollR{left:calc(var(--l) + 186px)}#rollL,#rollR{bottom:calc(var(--b) + 164px)}}
+#pulse{width:62px;height:62px;right:var(--r);bottom:calc(var(--b) + 128px)}#brake{width:54px;height:54px;right:calc(var(--r) + 160px);bottom:calc(var(--b) + 92px);font-size:14px}
+#sens.hot{color:var(--red);font-weight:600}
+#rad{position:absolute;left:var(--l);right:var(--r);bottom:calc(var(--b) + 226px);text-align:center;font-size:16px;line-height:1.25;opacity:0;transition:opacity .4s;color:#ffcfb8}#rad b{display:block;font-size:14px;color:#ff9c7c}
+@media(max-height:480px){#obj{top:var(--t);left:31%;right:31%}#rad{bottom:calc(var(--b) + 4px);left:28%;right:36%}#msg{top:22%}#rollL{left:calc(var(--l) + 124px)}#rollR{left:calc(var(--l) + 186px)}#rollL,#rollR{bottom:calc(var(--b) + 164px)}}
 </style>
 <div id="hud" hidden>
  <div id="hurt"></div>
@@ -75,9 +77,10 @@ button{cursor:pointer;touch-action:none}
  <div id="top"><div><div id="spd">0 m/s</div><div id="mode">Inertial</div></div><button id="pause" aria-label="Pause"><svg viewBox="0 0 16 16"><path d="M2 1h4v14H2zM10 1h4v14h-4z"/></svg></button></div>
  <div id="obj"></div>
  <div id="msg" role="status"></div>
+ <div id="rad"><b id="radW"></b><span id="radL"></span></div>
  <div id="touch" hidden>
   <div id="stick" class="idle"><i></i></div>
-  <button class="act" id="brake">Brake</button><button class="act" id="scan">Scan</button><button class="act" id="boost">Over<br>drive</button><button class="act sm" id="rise">Up</button><button class="act sm" id="sink">Down</button><button class="act sm" id="rollL">Roll L</button><button class="act sm" id="rollR">Roll R</button><button class="act" id="fire">Fire</button>
+  <button class="act" id="brake">Brake</button><button class="act" id="scan">Scan</button><button class="act" id="pulse">Pulse</button><button class="act" id="boost">Over<br>drive</button><button class="act sm" id="rise">Up</button><button class="act sm" id="sink">Down</button><button class="act sm" id="rollL">Roll L</button><button class="act sm" id="rollR">Roll R</button><button class="act" id="fire">Fire</button>
  </div>
 </div>
 
@@ -104,7 +107,7 @@ button{cursor:pointer;touch-action:none}
 </style>
 <main id="intro" class="sheet">
  <h1>CERAPHIM</h1>
- <p>You are a small autonomous probe against a whole planet. Bring down its command station. The defense network learns how you fight.</p>
+ <p>Two tonnes of probe against a whole planet. Nothing they fly can catch you, so they will learn to predict you.</p>
  <dl class="keys" id="keys"></dl>
  <button class="go" id="start" disabled>Loading…</button>
 </main>
