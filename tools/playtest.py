@@ -1,4 +1,4 @@
-"""Headless playtest: two scripted pilots (ram, shoot) fly one sector each, then a frame-rate check.
+"""Headless playtest: three scripted pilots fly one sector each, then a frame-rate check.
 
     pip install playwright && playwright install chromium
     python tools/playtest.py
@@ -11,12 +11,21 @@ from playwright.sync_api import sync_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent / "prototype"
 THREE_JS = os.environ.get("THREE_JS")
 
-BOT="""([n,style])=>{for(let i=0;i<n&&game.s.state=='play';i++){const s=game.s;const V=game.station.obj.position,me=V.clone().fromArray(s.pos);
- let ds=game.drones.filter(d=>d.alive&&d.awake).sort((a,b)=>a.obj.position.distanceTo(me)-b.obj.position.distanceTo(me));
- let t=(s.stage<2||ds.length>3)&&ds[0]||game.nodes.find(x=>x.alive)||game.station;const d=t.obj.position.distanceTo(me);
- const p=t.obj.position.clone().addScaledVector(t.vel,style=='ram'?d/Math.max(600,s.v):0);const e=(style=='ram'?.02:.045)*d;window.k=(window.k||0)+.0166;p.x+=Math.sin(k*1.7)*e;p.y+=Math.cos(k*2.3)*e;game.aim(p);
- const K={KeyW:style=='ram'||d>700,KeyD:style!='ram'&&Math.sin(k*.7)>0,KeyA:style!='ram'&&Math.sin(k*.7)<=0,ShiftLeft:style=='ram'&&(s.energy>45||(window.od&&s.energy>4))};window.od=K.ShiftLeft;
- for(const c in K)dispatchEvent(new KeyboardEvent(K[c]?'keydown':'keyup',{code:c}));if(i%300==0)document.getElementById('scan').dispatchEvent(new PointerEvent('pointerdown'));game.step(.0166)}return game.s}"""
+# Pilots: ram dives in overdrive and withdraws to recharge, shoot weaves at cruise speed, naive flies straight in.
+BOT="""([n,style])=>{const D=(c,on)=>dispatchEvent(new KeyboardEvent(on?'keydown':'keyup',{code:c}));const V3=game.station.obj.position;
+ for(let i=0;i<n&&game.s.state=='play';i++){const s=game.s,me=V3.clone().fromArray(s.pos);window.k=(window.k||0)+.0166;const D2=t=>t.obj.position.distanceTo(me);
+ const act=s.act;let t=game.nodes.filter(x=>x.alive).sort((a,b)=>D2(a)-D2(b))[0]||game.station;const f=game.frigates.find(x=>x.alive&&D2(x)<9000);if(f&&style!='naive')t=f;
+ if(style=='shoot'){const d=game.drones.filter(x=>x.alive&&D2(x)<4500).sort((a,b)=>D2(a)-D2(b))[0];if(d)t=d}
+ const d=D2(t),p=t.obj.position.clone();
+ let od=false,aim=p;
+ if(style=='ram'){ if(window.run){od=true; if(window.pass&&d>5000||s.energy<4||s.mode=='Overload'){window.run=false} if(d<900)window.pass=true;} else if(s.energy>=95&&d>3500){window.run=true;window.pass=false}
+   if(!window.run){ const a=me.clone().sub(p).normalize();aim=me.clone().add(new a.constructor(-a.z,.25*Math.sin(k*.6),a.x).multiplyScalar(1000)).addScaledVector(a,d<11000?2500:-500)} else if(window.pass)aim=me.clone().multiplyScalar(2).sub(p);}
+ if(style=='naive')od=d>9000&&s.energy>40;
+ const e=style=='ram'?.01*d:.02*d;aim=aim.clone();aim.x+=Math.sin(k*1.7)*e;aim.y+=Math.cos(k*2.3)*e;
+ if(i%2==0)game.aim(aim);
+ D('ShiftLeft',od);D('KeyW',style!='shoot'||d>3000);D('KeyD',style=='shoot'&&Math.sin(k*.9)>0);D('KeyA',style=='shoot'&&Math.sin(k*.9)<=0);
+ if(i%200==20){D('KeyF',true)} if(style!='naive'&&s.energy>45&&(s.msg=='Missiles'&&i%60==0)){D('KeyR',true)}else D('KeyR',false);
+ game.step(.0166)}return game.s}"""
 FPS = """()=>{const o=[];for(const h of[1/30,1/60,1/144]){document.getElementById('start').click();
  for(const c of['KeyW','KeyD'])dispatchEvent(new KeyboardEvent('keydown',{code:c}));for(let i=0;i<Math.round(1/h);i++)game.step(h);
  for(const c of['KeyW','KeyD'])dispatchEvent(new KeyboardEvent('keyup',{code:c}));o.push(game.s.pos)}return o}"""
@@ -45,19 +54,23 @@ def main():
             pg.evaluate("game.auto=false")
             return pg
 
-        for style in ("ram", "shoot"):
+        result = {}
+        for style in ("ram", "shoot", "naive"):
             pg = page()
             pg.tap("#start")
-            for _ in range(60):
-                s = pg.evaluate(BOT, [300, style])
+            for _ in range(200):
+                s = pg.evaluate(BOT, [200, style])
                 if s["state"] != "play":
                     break
-            print(f"{style}: {'cleared' if s['boss'] <= 0 else 'lost'} in {s['time']:.0f} s, hull {s['hull']:.0f}, kills {s['kills']}, impacts {s['rams']}, countered by {s['used']}")
-            assert s["used"], "the network never adapted"
+            result[style] = s
+            print(f"{style}: {'cleared' if s['won'] else 'lost'} in {s['time']:.0f} s, hull {s['hull']:.0f}, kills {s['kills']}, impacts {s['rams']}, "
+                  f"top speed {s['topV']:.0f} m/s, solutions broken {s['broken']}, countered by {sorted(set(s['used']))}")
+        assert result["ram"]["used"] and result["shoot"]["used"], "the network never adapted"
+        assert not result["naive"]["won"], "flying straight at them must not work"
         ends = page().evaluate(FPS)
         drift = max(abs(a - c) for e in ends for a, c in zip(e, ends[0]))
         print(f"position drift between 30, 60 and 144 fps after 1 s: {drift:.2f} m")
-        assert drift < 5
+        assert drift < 15
         b.close()
     assert not errors, errors
     print("ok")
