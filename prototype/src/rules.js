@@ -34,7 +34,12 @@ export const T = {
   shellHold: 3.2, debrisHold: 5,
   holdRate: 10, holdBurst: 40,                                  // however much hits you, containment climbs no faster than this per second, after one burst
   release: 8, releaseAfter: 1.3,                                // containment lost per second once nothing holds you
-  launchGap: 38
+  launchGap: 38,
+  // Core Ignition. rate: share of the way to the core per second and seed; each further seed adds a little less (share).
+  ignite: { rate: .02, share: .08, surveyed: 1.3, cool: .012,   // surveyed: a tap you scanned burns faster; cool: lost per second without a seed
+    firstCrew: 5, crewGap: 11, crewFrom: 14000, crewReach: 3400, crewBreak: .55, // crewBreak: a crew gives up below this share of its ships
+    chokeTime: 11, recover: .12, restrike: .6, goneTime: 7,   // seconds to quench a seed; seconds between the point of no return and the end
+    relief: 30, refund: 35 }                                    // what breaking a crew gives back: containment, energy
 };
 export const tnt = v => .5 * T.mass * v * v / 4.184e9;
 
@@ -94,7 +99,7 @@ export const LINES = {
   breach: ['Ring Authority', 'It is under the shield. It is under the shield.'],
   open: ['Ring Authority', 'Shield is down. All of it.'],
   last: ['Compact Fleet', 'To every ship: put yourself between it and the core.'],
-  taps: ['Core Survey', 'If it hits a tap at that speed, the crust will not hold.'],
+  taps: ['Core Survey', 'If it puts something down a tap, we have minutes. Guard them.'],
   linked: ['Lattice Control', 'Relay is feeding the anchor. The plating holds.'],
   aegis: ['Warden Second', 'All wardens, raise the Aegis. This is the last thing we have.'],
   aegis0: ['Warden Second', 'The Aegis is gone. God help Hespera.'],
@@ -109,8 +114,13 @@ export const LINES = {
   fail: ['Defense analysis', 'That did nothing. Pull it back.'],
   echo: ['Lattice Control', 'Contact is there. No, there. Which one is it?'],
   turned: ['Squadron lead', 'Cease fire, we are friendly! Cease fire!'],
-  end1: ['Core Survey', 'It went in. It went into the ground.'],
-  end2: ['Hespera Orbital', 'It came out the other side.'],
+  seed: ['Core Survey', 'It left something in the shaft. It is going down.'],
+  crew: ['Core Survey', 'Quench crews to the tap. Flood it. Flood all of it.'],
+  snuffed: ['Core Survey', 'It is out. It is out. Seal the shaft before it comes back.'],
+  half: ['Core Survey', 'The mantle is lit. We can see it from the surface.'],
+  gone: ['Core Survey', 'It feeds itself now. There is nothing left to flood.'],
+  end1: ['Hespera Orbital', 'Every city on the night side just lit up.'],
+  end2: ['Core Survey', 'It is not coming from above. It is us. It is the ground.'],
   end3: ['Hespera, open channel', 'Is anyone']
 };
 

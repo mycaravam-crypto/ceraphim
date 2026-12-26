@@ -41,9 +41,9 @@ def session(port, job):
         pg.evaluate("game.auto = false")
         if job == "fps":
             result = pg.evaluate(FPS)
-        elif job == "steer":
-            pg.evaluate((HERE / "steer.js").read_text())
-            result = pg.evaluate("steer()")
+        elif job in ("steer", "ignite"):
+            pg.evaluate((HERE / f"{job}.js").read_text())
+            result = pg.evaluate(f"{job}()")
         else:
             for _ in range(LIMIT[job] // 5):
                 result = pg.evaluate("s => pilot(300, s)", job)
@@ -57,7 +57,7 @@ def session(port, job):
 
 
 def main():
-    jobs = sys.argv[1:] or ["siege", "breach", "bolts", "naive", "fps", "steer"]
+    jobs = sys.argv[1:] or ["siege", "breach", "bolts", "naive", "fps", "steer", "ignite"]
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(ROOT)))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     failed = []
@@ -83,6 +83,19 @@ def main():
                 check(side["nose"] > 90 and side["slip"] < 25, "steer: sideways input must turn the probe in overdrive")
                 check(abs(r["swipe60"][1] - r["swipe120"][1]) < 5, "steer: the screen's event rate changes the look speed")
                 check(r["away"]["sel"] and r["away"]["got"] > .6 * r["away"]["asked"], "steer: aim assist fights the player")
+                continue
+            if job == "ignite":
+                one, two, three = r["burn"]
+                print(f"ignite: undefended seed quenched after {r['lost']['after']:.0f} s at {r['lost']['deepest']:.0%}, core cold {r['cooled']:.0f} s later; "
+                      f"defended, one seed takes {one:.0f} s, two {two:.0f} s, three {three:.0f} s")
+                check(r["slow"] == "idle", "ignite: a slow hit must not plant a seed")
+                check(r["seeded"] == ["burning", "play", True, True], f"ignite: seeding {r['seeded']}")
+                check(r["lost"]["after"] < 60 and r["lost"]["deepest"] < 1, "ignite: an undefended seed must be lost")
+                check(r["cooled"] < 80, "ignite: the core must cool without a seed")
+                check(one > two > three > 10, "ignite: more seeds must burn faster")
+                check(r["hold"][1] != "contained" and r["hold"][2], "ignite: nothing may stop it past the threshold")
+                check(r["end"][1] == "won" and r["finale"] == "end", f"ignite: the finale {r['end']} {r['finale']}")
+                check(r["reset"] == ["idle", 0, False], f"ignite: reset leaves {r['reset']}")
                 continue
             print(f"{job}: {r['end'] or 'still flying'} after {r['time']:.0f} s, stage {r['stage']}, anchors left {r['anchors']}, ships destroyed {r['killed']}, "
                   f"best pass {r['best']}, containment caused {r['pain']:.0f}, countered by {sorted(set(r['used']))}")

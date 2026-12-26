@@ -40,6 +40,10 @@ b{font-weight:600}
 #hint{transition:opacity .6s}#hint.old{opacity:0}
 #aegis{display:flex;align-items:center;margin-top:8px;font-size:14px;color:#ffc080}#aegis.down{color:var(--ice)}
 #aegis::before{content:"";flex:none;width:54px;height:10px;margin-right:9px;background:linear-gradient(90deg,#ffb067 calc(var(--n)*9px),#cfeaff40 0);-webkit-mask:repeating-linear-gradient(90deg,#000 0 6px,#0000 6px 9px);mask:repeating-linear-gradient(90deg,#000 0 6px,#0000 6px 9px)}
+/* Core ignition: how deep it has burned, and one light per core tap */
+#burn{position:relative;margin-top:9px;padding-top:9px;width:172px;font-size:14px;color:#ffc080;display:flex;justify-content:space-between;align-items:center}#burn[hidden]{display:none}
+#burn::before{content:"";position:absolute;inset:0 0 auto;height:5px;background:linear-gradient(90deg,#ff7a2a var(--p),#cfeaff30 0)}#burn.hit::before{background:linear-gradient(90deg,#dff4ff var(--p),#cfeaff30 0)}
+#burn b{font-weight:600;font-variant-numeric:tabular-nums}#burn p{display:flex;gap:5px}#burn i{width:9px;height:9px;border-radius:50%;border:1.5px solid #cfeaff70}#burn i.lit{background:#ff7a2a;border-color:#ff7a2a}#burn i.hit{background:#dff4ff;border-color:#dff4ff}
 #counters{display:flex;flex-wrap:wrap;gap:2px 16px;margin-top:8px;font-size:14px;color:var(--amber)}
 #counters span::before{content:"";display:inline-block;width:7px;height:7px;margin-right:7px;border:1.5px solid;transform:rotate(45deg)}
 

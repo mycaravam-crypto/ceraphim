@@ -20,7 +20,8 @@ const SPEC = {
   no: { max: 1, gap: .15, pr: 3, dur: .24 }, lanceCharge: { max: 1, gap: .5, pr: 6, dur: 3.4 }, lance: { max: 1, gap: .3, pr: 8, dur: 2.6 },
   tether: { max: 2, gap: .3, pr: 5, dur: 1.6 }, tetherBreak: { max: 2, gap: .15, pr: 5, dur: .9 }, adapt: { max: 1, gap: .5, pr: 6, dur: 2 },
   radio: { max: 2, gap: .2, pr: 3, dur: .7 }, detected: { max: 1, gap: 1, pr: 7, dur: 3.6 }, contained: { max: 1, gap: 1, pr: 9, dur: 5 },
-  impactPlanet: { max: 1, gap: 1, pr: 10, dur: 4, deep: 1 }, through: { max: 1, gap: 1, pr: 10, dur: 8, deep: 1 },
+  impactPlanet: { max: 1, gap: 1, pr: 10, dur: 4, deep: 1 },
+  seed: { max: 1, gap: .4, pr: 8, dur: 3.4 }, beat: { max: 2, gap: .2, pr: 4, dur: .9 }, quench: { max: 2, gap: .4, pr: 5, dur: 2.6 }, ignite: { max: 1, gap: 1, pr: 10, dur: 7.5 },
   breakup: { max: 1, gap: 1, pr: 10, dur: 34, deep: 1 }, won: { max: 1, gap: 1, pr: 9, dur: 9, deep: 1 }
 };
 const MAX_VOICES = 22;
@@ -125,15 +126,16 @@ function createGraph(ac) {
     radio(v) { noise(v, 'bandpass', 1700, 1500, 2.5, .08, .22); osc(v, 'sine', 1320, 1320, .05, .055, { at: .07 }); babble(v, .13, .42, .1); },
     detected(v) { [0, 1.1].forEach(at => { osc(v, 'sawtooth', 146.8, 196, .95, .15, { at, a: .22, hold: .3, lp: 760 }); osc(v, 'sawtooth', 148.3, 198.5, .95, .13, { at, a: .22, hold: .3, lp: 700 }); }); osc(v, 'sine', 36.7, 36.7, 3.3, .5, { a: .5 }); osc(v, 'triangle', 73.4, 73.4, 3, .13, { a: .6 }); v.room(.6); },
     contained(v) { [146.8, 155.6, 220].forEach((f, i) => osc(v, 'sawtooth', f, f * .5, 4.4, .1, { a: .05 + i * .06, lp: 640 })); noise(v, 'bandpass', 900, 70, 1, 3, .5, { a: .02 }); thud(v, 31, 3.2, .9, .15); thud(v, 31, 1.6, .55, 1.3); osc(v, 'sine', 55, 27, 4.6, .4, { a: .3 }); v.room(.6); dip(.08, 4, 2); },
+    // Core ignition: it answers from below. One low heart, faster the deeper it burns
+    seed(v) { thud(v, 40, 2.4, 1); osc(v, 'sine', 196, 29, 3.2, .3, { a: .02 }); osc(v, 'triangle', 294, 44, 2.8, .07, { a: .03 }); noise(v, 'lowpass', 1500, 50, .4, 2.6, .9, { dark: true }); v.room(.45); dip(.25, .9, .9); },
+    beat(v, k) { const s = Math.min(1.3, k); thud(v, 41, .5, .42 * s); thud(v, 36, .6, .3 * s, .19); osc(v, 'sine', 82 + 30 * s, 60, .5, .07 * s, { a: .02 }); },
+    quench(v, k) { noise(v, 'bandpass', 5200, 1500, .6, 2.4, .3 * k, { a: .15 }); noise(v, 'highpass', 2600, 4200, .5, 1.6, .12 * k, { a: .3 }); osc(v, 'sine', 740, 420, 1.8, .04 * k, { a: .3 }); v.room(.3); },
+    ignite(v) { osc(v, 'sawtooth', 36.7, 73.4, 7, .2, { a: 5, lp: 420 }); osc(v, 'sine', 55, 220, 7, .16, { a: 6 }); osc(v, 'sine', 55.6, 224, 7, .14, { a: 6 }); thud(v, 28, 3.4, 1); noise(v, 'lowpass', 120, 900, .5, 7, .6, { a: 5.5, dark: true }); v.room(.5); dip(.35, 2, 2); },
     // Finale: these run on the deep bus, outside the silence
     impactPlanet(v) { noise(v, 'bandpass', 2600, 200, .6, .3, .7); thud(v, 27, 3.4, 1.1); noise(v, 'lowpass', 1500, 36, .4, 3.7, 1.3, { dark: true }); osc(v, 'sine', 61, 28, 3, .4, { at: .1, a: .05 }); dip(0, 3, 2); },
-    through(v) { // the other end of every sound: nothing, then one note
-      for (const x of live) if (x !== v && !x.dead) release(x, .12);
-      quiet(.012, 7, 2.5); osc(v, 'sine', 36.7, 36.7, 6, .5, { at: 1.6, a: 1.8, hold: .8 }); osc(v, 'sine', 73.4, 73.4, 5.4, .16, { at: 1.8, a: 2 }); osc(v, 'sine', 110.2, 110.2, 4.6, .035, { at: 2.2, a: 1.8 });
-    },
     breakup(v) {
       quiet(.05, 30, 3); osc(v, 'sine', 32.7, 27.5, 31, .3, { a: 3, hold: 17 }); osc(v, 'triangle', 65.4, 55, 30, .06, { a: 5, hold: 14 });
-      [[0, 1.1, 5], [4.6, .8, 4.5], [8.2, .95, 5], [10.4, .5, 3], [12.6, 1.25, 8], [18.2, .8, 6], [22.4, .62, 6], [27, .45, 5.5]].forEach(([at, g, d]) => {
+      [[0, 1.1, 5], [4.6, .8, 4.5], [8.2, .95, 2.4], [11, 1.5, 9], [18.2, .8, 6], [22.4, .62, 6], [27, .45, 5.5]].forEach(([at, g, d]) => {
         osc(v, 'sine', 58, 26 + rnd(0, 4), d * .8, .62 * g, { at, a: .05, curveT: .7 }); osc(v, 'triangle', 116, 61, d * .4, .13 * g, { at, a: .04, curveT: .5 }); noise(v, 'lowpass', 380, 38, .5, d, .95 * g, { at, a: .09, dark: true });
       });
       noise(v, 'lowpass', 90, 140, .6, 30, .32, { a: 8, hold: 10, dark: true });

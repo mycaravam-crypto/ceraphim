@@ -18,10 +18,27 @@ Hespera is defended by the Compact. Its doctrine is the Lattice: no unit fights 
    - **wardens** hold you with tethers, **carriers** launch reinforcements.
 4. **Last stand.** The shield is down or breached, and what is left of the fleet masses over the nearest core tap. The
    wardens hold an **Aegis** over the taps: destroy wardens until two are left, or strike above 10,500 m/s.
-5. **The end.** Ram a core tap in overdrive. The probe goes through the planet, and the planet does not survive it.
+5. **Core Ignition.** Ram a core tap in overdrive to plant a seed, then keep it burning until nothing can stop it. The planet breaks
+   apart from inside.
 
 Ways through: kill all four anchors; or kill some and breach the weakened shield at speed (7,900 m/s with two left); or evolve Deep
 overdrive and go through an intact shield (11,200 m/s).
+
+## Core Ignition
+
+The first complete deletion method from the [arsenal](game-guideline.md). Rules in `prototype/src/ignition.js`, numbers under `ignite` in `rules.js`.
+
+| Step | What happens |
+|---|---|
+| Access | An open core tap: shield down or breached, Aegis broken or pierced, more than 6,300 m/s in overdrive |
+| Seed | The probe drives a seed down the shaft and is thrown clear. Cracks spread from that tap as the core burns |
+| Sustain | One defended seed takes about a minute, two half that, three about 20 seconds. A scanned tap burns 30% faster. More seeds mean more to defend |
+| Counterplay | Quench crews gather over seeded taps. A working crew stops that burn and puts the seed out in 11 seconds |
+| Your answer | Break the crew by ramming or pulsing: it frees you of 30 containment and returns 35 energy. Ramming the tap again drives the seed deeper |
+| Losing it | With every seed out the core cools slowly. Seed a tap again to carry on from there |
+| Point of no return | At 100% the fleet scatters and nothing can contain you. Seven seconds later the finale starts |
+
+`python tools/playtest.py ignite` checks these rules one by one.
 
 ## Mass combat
 
@@ -122,8 +139,9 @@ the response through real pointer and key events: `python tools/playtest.py stee
 
 Scripted pilots only, in a software-rendered headless browser, threat level 1. They aim much faster than a person:
 
-- **siege** (relays, four anchors, wardens, then a tap): wins in about 3.5 minutes.
-- **breach** (two anchors, through the shield, wardens, then a tap): wins in about 2 minutes 15 seconds.
+- **siege** (relays, four anchors, wardens, then Core Ignition): wins in about 4 minutes, 5 of 6 runs.
+- **breach** (two anchors, through the shield, wardens, then Core Ignition): wins in about 3 minutes, 6 of 6 runs.
+- Before breaking a crew gave anything back, the two won only 10 of 14 runs. An occasional loss in `playtest.py` is therefore chance.
 - **bolts** (never rams until the end): has not won; still flying after 7 minutes in one run, contained after 5 in another.
 - **naive** (flies straight in): contained within about 30 seconds.
 
