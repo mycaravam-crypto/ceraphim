@@ -195,6 +195,74 @@ The player must be able to parse large 3D battles. Give units and formations dis
 
 The probe is not a conventional dogfighter. It uses high-speed passes, independent vector control, precision attacks, formation disruption and strategic target removal.
 
+
+### 3.3 Planetary deletion systems
+
+Planetary deletion is a strategic encounter system, not a large damage value on the planet actor. The encounter owns prerequisites and world state; the deletion method owns its setup, interruption rules, execution and authored consequence.
+
+The first implementation should use one method end to end. Avoid building a generic framework for every speculative weapon before a second method is actually needed.
+
+Conceptual lifecycle:
+
+```text
+Unavailable -> Analyzing -> Prepared -> Deploying -> Sustaining
+     ^                         |             |           |
+     |                         +-------------+-----------+
+     |                              interrupted
+     +---------------------- reset / reconfigure
+
+Sustaining -> Irreversible -> Executing -> Consequence Complete
+```
+
+Each method should expose a small, data-driven definition:
+
+| Property | Purpose |
+|---|---|
+| Identifier and display data | Stable identity, name, sensor presentation |
+| Prerequisites | Required analysis, target conditions, access and resources |
+| Setup parameters | Position, alignment, deployment duration and energy |
+| Interruption rules | What defenders can damage, disrupt or force to reset |
+| Irreversible threshold | Exact gameplay transition after which the event cannot be stopped |
+| Execution parameters | Timing, propagation and authored visual/audio sequence |
+| World consequence | Resulting planetary and encounter state |
+| Compatibility | Planet traits and conditions that modify the method |
+
+Keep the runtime contract deliberately small. A future `UPlanetaryDeletionMethod` (or equivalent data-driven encounter component) should support:
+
+- `CanPrepare(Context)`
+- `BeginSetup(Context)`
+- `UpdateSetup(DeltaTime)`
+- `Interrupt(Reason)`
+- `CanCommit(Context)`
+- `Commit()`
+- `Complete()`
+
+The exact Unreal class structure should follow the first working implementation. Do not introduce a plugin system, arbitrary effect graph or general-purpose scripting language for this.
+
+#### Distinct method families
+
+| Method | Core simulation concern | Main counterplay |
+|---|---|---|
+| Dual Vector Foil | Field alignment and intersecting cut planes | Break alignment, disrupt field anchors |
+| Vacuum Bubble / Instanton | Seed stability and irreversible expansion threshold | Interrupt deployment before threshold |
+| Gravitational Singularity | Capture radius and escalating gravitational influence | Displace or destabilize the seed before runaway |
+| Matter Disassembly Cascade | Propagation through connected material | Isolate regions or interrupt propagation nodes |
+| Tidal Shear Engine | Sustained opposing gradients and structural stress | Break gradient sources or force loss of lock |
+| Phase-State Conversion | Material compatibility and conversion front | Change local conditions or disrupt conversion links |
+| Core Ignition | Deep access, seed placement and internal propagation | Defend access route or destroy the conduit |
+| Dimensional Excision | Boundary definition and expansion topology | Disrupt boundary anchors before closure |
+| Antimatter Seeding | Seed containment and reaction propagation | Intercept the seed or break containment before initiation |
+| Temporal Fracture | Stable time differential and overlapping regions | Disrupt synchronization points |
+
+These are fictional gameplay abstractions. Do not attempt to model speculative physics literally. Simulate only the variables that create meaningful player decisions and readable consequences.
+
+#### Presentation contract
+
+The deletion method must be legible through the probe's sensors and the world, not through a conventional weapon model. Show preparation, escalation, defender response, the irreversible threshold and the final consequence. Each method needs its own visual grammar and audio signature.
+
+Planetary destruction can be authored and staged. Do not require full geophysical simulation. The result should update encounter completion, campaign state, rewards and the world presentation consistently.
+
+
 ## 4. Enemy intelligence and mass combat
 
 ### 4.1 Layers of control
