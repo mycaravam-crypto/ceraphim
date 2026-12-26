@@ -1,11 +1,14 @@
 // The probe's perception, drawn as DOM plus two small canvases. Knows nothing about the simulation:
 // it only reads the snapshot passed to update(). Text is refreshed at 10 Hz, positions every frame.
-import { calm } from './config.js';
+import { calm, FEED } from './config.js';
 
 const $ = id => document.getElementById(id);
 const TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const ICE = '#e4f5ff', DIM = '#9db4c0', AMBER = '#ffb067', RED = '#ff5a3c';
 const NODE_DEG = { anchors: [-95, -34, 34, 95], relays: [[-66, -1], [0, 1], [66, -1]] };
+// Lattice links as the game applies them: an anchor by the relay that feeds it (0-3), the citadel by all three while two or more live (4-6)
+const LINK = FEED.concat(0, 1, 2);
+const SHIP = { dart: { name: 'Interceptors' }, bulwark: { name: 'Bulwarks', hint: 'Bolts bounce. Ram it.' }, sapper: { name: 'Sappers', hint: 'Volatile. Shoot it.' } };
 const num = n => Math.round(n).toLocaleString('en-US');
 const dist = m => m < 1000 ? Math.round(m / 10) * 10 + ' m' : m < 10000 ? (m / 1000).toFixed(1) + ' km' : Math.round(m / 1000) + ' km';
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -17,7 +20,7 @@ export function createHud() {
   const flag = (e, c, v) => { v = !!v; const k = e['_' + c]; if (k !== v) { e['_' + c] = v; e.classList.toggle(c, v); } };
   const iris = $('iris'), ig = iris.getContext('2d'), net = $('net'), ng = net.getContext('2d');
   let W = 1, H = 1, R = 78, size = 1, dpr = 1, clock = 0, slowT = 0, sayT = 0, titleT = 0, radioT = 0, hurtA = 0, hitA = 0, touch = false;
-  let eShown = 1, cShown = 0, lock = 0;
+  let eShown = 1, cShown = 0, lock = 0, chainN = 0, kick = 0, chainA = 0; const cut = Array(7).fill(9), was = Array(7).fill(false);
 
   function measure() {
     W = innerWidth; H = innerHeight; upright = H >= W; wide = W >= 900 && H >= 500; body.classList.toggle('wide', wide); dpr = Math.min(devicePixelRatio || 1, 2);
@@ -48,6 +51,14 @@ export function createHud() {
       g.globalAlpha = low ? beat : 1; g.lineWidth = s.boosting ? 5 : 3.5; g.beginPath(); g.arc(0, 0, R, mid - a, mid + a); g.stroke(); g.globalAlpha = 1;
     }
     if (s.reserve > 0 && s.reserve < 1) { g.lineWidth = 1.5; g.strokeStyle = DIM; g.beginPath(); for (const d of [-1, 1]) { const q = mid + d * span * s.reserve, x = Math.cos(q), y = Math.sin(q); g.moveTo(x * (R - 9), y * (R - 9)); g.lineTo(x * (R - 4), y * (R - 4)); } g.stroke(); }
+    // The ram chain closes the circle: the upper half burns while the chain lives, and drains towards the top
+    const ch = s.chain && s.chain.n > 0 ? s.chain : null; chainA = ch ? 1 : Math.max(0, chainA - dt * 4);
+    if (ch) {
+      const q = span * clamp(ch.t, 0, 1), heat = clamp((ch.bonus || 0) / .3, 0, 1), full = heat >= .99, col = full ? '#ffffff' : ICE, wide = 2.5 + 3.5 * heat + 3 * kick;
+      g.strokeStyle = '#04070b66'; g.lineWidth = 15; g.beginPath(); g.arc(0, 0, R, -mid - span, -mid + span); g.stroke();
+      g.strokeStyle = col; g.globalAlpha = .16 + .2 * heat + .3 * kick; g.lineWidth = wide + 9; g.beginPath(); g.arc(0, 0, R, -mid - q, -mid + q); g.stroke();
+      g.globalAlpha = 1; g.lineWidth = wide; g.beginPath(); g.arc(0, 0, R, -mid - q, -mid + q); g.stroke();
+    }
     // Containment. Bars grow down both sides from the top and press inward; at 100 the cage is shut.
     const N = 30, lit = cShown * (N + 1), hot = cShown > .66;
     g.lineWidth = 1; g.strokeStyle = '#cfeaff30'; g.beginPath();
@@ -69,9 +80,9 @@ export function createHud() {
     if (s.scanP != null) { g.strokeStyle = ICE; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, 30, -mid, -mid + TAU * clamp(s.scanP, 0, 1)); g.stroke(); }
     // Words sit inside the eye, on the thing they describe
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.shadowColor = '#000'; g.shadowBlur = 5; g.fontStretch = 'condensed';
-    g.fillStyle = '#04070b99'; g.beginPath(); g.ellipse(0, R - 17, 38, 10, 0, 0, TAU); if (cShown > .03) { g.moveTo(52, -R + 9); g.ellipse(0, -R + 9, 52, 10, 0, 0, TAU); } g.fill();
+    g.fillStyle = '#04070b99'; g.beginPath(); g.ellipse(0, R - 17, 38, 10, 0, 0, TAU); if (cShown > .03) { g.moveTo(48, -R + 17); g.ellipse(0, -R + 17, 48, 10, 0, 0, TAU); } g.fill();
     g.font = '600 13px Archivo,"Arial Narrow",sans-serif'; g.fillStyle = low ? AMBER : ICE; g.fillText('Energy ' + Math.round(eShown * 100), 0, R - 17);
-    if (cShown > .03) { g.fillStyle = hot ? '#ff8468' : AMBER; g.fillText('Containment ' + Math.round(cShown * 100), 0, -R + 9); }
+    if (cShown > .03) { g.fillStyle = hot ? '#ff8468' : AMBER; g.fillText('Containment ' + Math.round(cShown * 100), 0, -R + 17); }
     g.shadowBlur = 0;
   }
 
@@ -82,6 +93,14 @@ export function createHud() {
     const sh = clamp(s.shield || 0, 0, 1), an = s.anchors || [], rl = s.relays || [];
     const at = (deg, k = 1) => { const a = deg * Math.PI / 180; return [cx + Math.sin(a) * rx * k, cy + Math.cos(a) * ry * k]; };
     const alive = v => v ? AMBER : '#cfeaff55';
+    // Lattice links: relay to what it protects. A cut link flares once and is gone.
+    const cty = cy - pr - 20 * u, up = rl.filter(Boolean).length;
+    const link = i => {
+      const r = LINK[i], on = !!rl[r] && !!(i < 4 ? an[i] : s.citadel && up > 1); if (was[i] && !on) cut[i] = 0; cut[i] += .1; was[i] = on; if (!on && cut[i] > .9) return;
+      const [deg, dir] = NODE_DEG.relays[r], [x, y0] = at(deg, 1.04), y = y0 + dir * 17 * u, [ax, ay] = i < 4 ? at(NODE_DEG.anchors[i]) : [cx, cty];
+      g.strokeStyle = on ? '#ffe0a8' : '#ffffff'; g.globalAlpha = on ? .9 : 1 - cut[i] / .9; g.lineWidth = on ? 1.3 : 2.4; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo((x + ax) / 2 + (x - cx) * .1, Math.min(y, ay) + Math.abs(y - ay) * .35, ax, ay); g.stroke(); g.globalAlpha = 1;
+    };
+    link(5); // runs behind the world
     // Far half of the ring, planet, near half
     g.lineWidth = 1; g.strokeStyle = '#ffb06770'; g.beginPath(); g.ellipse(cx, cy, rx, ry, 0, Math.PI, TAU); g.stroke();
     const f = g.createLinearGradient(cx - pr, cy, cx + pr, cy); f.addColorStop(0, '#0d1c26'); f.addColorStop(1, '#6f93a6'); g.fillStyle = f; g.beginPath(); g.arc(cx, cy, pr, 0, TAU); g.fill();
@@ -93,7 +112,10 @@ export function createHud() {
     const dead = (x, y, r) => { g.strokeStyle = '#e4f5ffa0'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x - r, y - r); g.lineTo(x + r, y + r); g.moveTo(x + r, y - r); g.lineTo(x - r, y + r); g.stroke(); };
     rl.forEach((v, i) => { const [deg, dir] = NODE_DEG.relays[i], [x, y0] = at(deg, 1.04), y = y0 + dir * 17 * u + (i === 1 ? 2 : 0), r = 3.4 * u; if (!v) return dead(x, y, 2.4 * u); g.strokeStyle = alive(1); g.lineWidth = 1; g.globalAlpha = .5; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y0); g.stroke(); g.globalAlpha = 1; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y, r, Math.PI * .1, Math.PI * .9); g.stroke(); });
     an.forEach((v, i) => { const [x, y] = at(NODE_DEG.anchors[i]), r = 4.2 * u; if (!v) { g.clearRect(x - r, y - r, r * 2, r * 2); return dead(x, y, 2.8 * u); } g.fillStyle = AMBER; g.beginPath(); g.moveTo(x, y - r * 1.3); g.lineTo(x + r * .8, y); g.lineTo(x, y + r * 1.3); g.lineTo(x - r * .8, y); g.fill(); });
-    const ty = cy - pr - 20 * u; if (s.citadel) { g.fillStyle = AMBER; g.beginPath(); g.moveTo(cx, ty - 12 * u); g.lineTo(cx + 3.4 * u, ty); g.lineTo(cx, ty + 11 * u); g.lineTo(cx - 3.4 * u, ty); g.fill(); g.fillRect(cx - 8 * u, ty - .8, 16 * u, 1.6); } else dead(cx, ty, 3 * u);
+    for (const i of [0, 1, 2, 3, 4, 6]) link(i);
+    // Aegis: a shell over the near face, one plate per warden that still holds it
+    if (s.aegis > 2) { g.strokeStyle = AMBER; g.lineWidth = 3; for (let i = 0; i < 6; i++) { g.globalAlpha = i < s.aegis ? 1 : .18; const q = Math.PI * (.93 - i * .147); g.beginPath(); g.arc(cx, cy, pr + 6 * u, q - .4, q); g.stroke(); } g.globalAlpha = 1; }
+    const ty = cty; if (s.citadel) { g.fillStyle = AMBER; g.beginPath(); g.moveTo(cx, ty - 12 * u); g.lineTo(cx + 3.4 * u, ty); g.lineTo(cx, ty + 11 * u); g.lineTo(cx - 3.4 * u, ty); g.fill(); g.fillRect(cx - 8 * u, ty - .8, 16 * u, 1.6); } else dead(cx, ty, 3 * u);
     // Response level: marks above the world
     const lv = s.threatLevel || 0; for (let i = 0; i < 5; i++) { g.fillStyle = i < lv ? (lv > 3 ? RED : AMBER) : '#cfeaff30'; g.fillRect(2, h * .06 + i * 6 * u, 9 * u, 2); }
   }
@@ -106,7 +128,7 @@ export function createHud() {
     m.e.hidden = false; marks.set(t.key, m); return m;
   }
   // Keep off-screen arrows out of the lines above and below the eye; the arrow itself still points true
-  const spread = a => { const s = Math.sin(a), c = Math.cos(a), lim = .62; return Math.abs(s) > lim ? Math.atan2(Math.sign(s) * lim, (c < 0 ? -1 : 1) * Math.sqrt(1 - lim * lim)) : a; };
+  const spread = a => { const s = Math.sin(a), c = Math.cos(a), lim = .62; if (chainA > 0 && c > 0 && Math.abs(s) < .56) return (s < 0 ? -1 : 1) * .6; return Math.abs(s) > lim ? Math.atan2(Math.sign(s) * lim, (c < 0 ? -1 : 1) * Math.sqrt(1 - lim * lim)) : a; };
   let zones = [];
   const rank = t => (t.focus ? 8 : 0) + (t.primary ? 4 : 0) + (t.threat ? 2 : 0) + (t.on ? 1 : 0);
   function drawTargets(list, slow) {
@@ -126,7 +148,7 @@ export function createHud() {
     for (const m of marks.values()) m.live = false;
     for (const t of list) {
       const m = marker(t); m.live = true;
-      if (m.kind !== t.kind) { m.kind = t.kind; m.use.setAttribute('href', '#g-' + t.kind); }
+      const gl = SHIP[t.ship] ? t.ship : t.kind; if (m.kind !== gl) { m.kind = gl; m.use.setAttribute('href', '#g-' + gl); }
       const cls = `mk k-${t.kind} d${t.det}${t.focus ? ' f' : ''}${t.primary ? ' p' : ''}${t.threat ? ' th' : ''}${m.left ? ' left' : ''}`; if (m.cls !== cls) m.e.className = m.cls = cls;
       const hideEdge = !t.on && !t.primary && !t.threat && !t.focus; const mode = hideEdge ? 0 : t.on ? 1 : 2;
       if (m.mode !== mode) { m.mode = mode; m.e.style.visibility = mode ? '' : 'hidden'; m.svg.style.display = mode === 1 ? '' : 'none'; m.arrow.style.display = mode === 2 ? '' : 'none'; }
@@ -151,9 +173,10 @@ export function createHud() {
     text($('spd'), num(s.speed) + ' m/s'); text($('mode'), s.mode || ''); flag($('motion'), 'fast', s.boosting);
     const st = $('status'); text(st, s.tethers ? `${s.tethers} ${s.tethers > 1 ? 'tethers hold' : 'tether holds'} you` : s.boosting && s.shield > 0 && s.breachSpeed && titleT <= 0 && !(s.hint || '').includes(num(s.breachSpeed)) ? `Shield breaks at ${num(s.breachSpeed)} m/s` : s.tracked ? `${num(s.tracked)} tracking you` : ''); flag(st, 'danger', s.tethers);
     const ck = (s.counters || []).map(c => c.name).join('|'); if (ck !== counterKey) { counterKey = ck; $('counters').replaceChildren(...(s.counters || []).map(c => el('span', '', c.name))); }
+    const ae = $('aegis'), av = s.aegis; if (ae.hidden !== (av == null)) ae.hidden = av == null; if (av != null && seen.get(ae) !== av) { seen.set(ae, av); ae.style.setProperty('--n', av); flag(ae, 'down', av <= 2); text(ae.firstElementChild, av > 2 ? `Aegis: ${av} wardens hold it` : 'Aegis down'); }
     const ev = $('evolve'), pts = s.evoPoints || 0; if (ev.hidden === pts > 0) ev.hidden = !pts; text(ev.firstElementChild, String(pts)); ev.ariaLabel = `Evolve, ${pts} ready`;
     const f = (s.targets || []).find(t => t.focus), ro = $('readout'); focused = !!f;
-    if (f) { text(ro.firstElementChild, f.det < 2 && f.kind !== 'planet' ? 'Unclassified contact' : f.name); text(ro.lastElementChild, dist(f.dist) + (f.det > 2 && f.hp != null && f.hp < 1 ? `, ${Math.ceil(clamp(f.hp, 0, 1) * 100)}% intact` : '') + (f.info ? '\n' + f.info : '')); }
+    if (f) { text(ro.firstElementChild, f.det < 2 && f.kind !== 'planet' ? 'Unclassified contact' : f.name === 'Formation' && SHIP[f.ship] ? SHIP[f.ship].name : f.name); text(ro.lastElementChild, dist(f.dist) + (f.det > 2 && f.hp != null && f.hp < 1 ? `, ${Math.ceil(clamp(f.hp, 0, 1) * 100)}% intact` : '') + (f.linked ? (f.kind === 'citadel' ? '\nLinked. Cut its relays first.' : '\nLinked. Cut its relay first.') : f.info ? (SHIP[f.ship]?.hint ? ', ' : '\n') + f.info : '') + (SHIP[f.ship]?.hint ? '\n' + SHIP[f.ship].hint : '')); }
     for (const k in cd) { // cooldown: 0 ready .. 1 just used; null = ability not available
       const v = s.cooldowns?.[k], [btn, key, bar] = cd[k], off = v === null; if (btn.hidden !== off) btn.hidden = key.hidden = off; if (off) continue;
       const c = clamp(v || 0, 0, 1).toFixed(2); if (btn._c === c) continue; btn._c = c; btn.style.setProperty('--cd', 1 - c); bar.style.transform = `scaleX(${1 - c})`; flag(btn, 'wait', c > 0); flag(key, 'wait', c > 0);
@@ -164,6 +187,11 @@ export function createHud() {
     clock += dt; const slow = (slowT -= dt) <= 0; if (slow) slowT = .1;
     band(dt);
     if (body.dataset.screen !== 'play' || !s) return;
+    const c = s.chain && s.chain.n > 0 ? s.chain : null, ce = $('chain'); flag(ce, 'on', c); kick = Math.max(0, kick - dt * 5);
+    if (c) {
+      if (c.n > chainN) kick = 1; if (c.n !== chainN) { chainN = c.n; text(ce.firstElementChild, String(c.n)); text(ce.lastElementChild, c.bonus >= .005 ? `+${Math.round(c.bonus * 100)}% speed` : 'in a row'); }
+      const z = (.62 + .5 * clamp((c.bonus || 0) / .3, 0, 1) + (calm ? 0 : .22 * kick)).toFixed(3); if (ce._z !== z) { ce._z = z; ce.firstElementChild.style.transform = `scale(${z})`; }
+    } else chainN = 0;
     drawIris(s, dt); drawTargets(s.targets || [], slow);
     const p = s.prograde, pe = $('prograde'); if (pe._on !== !!p) { pe._on = !!p; pe.style.display = p ? '' : 'none'; } if (p) pe.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px)`;
     hurtA = Math.max(0, hurtA - dt * 1.8); hitA = Math.max(0, hitA - dt * 5);

@@ -1,4 +1,4 @@
-# Browser prototype 0.4: Hespera
+# Browser prototype 0.5: Hespera
 
 **Purpose:** a playable vertical slice of [the Game Guideline](game-guideline.md): one world, one defense doctrine, a visible mass
 battle, a strategic network, adaptation, and the destruction of the planet. It shares no code with the Unreal project. What carries
@@ -12,18 +12,33 @@ Hespera is defended by the Compact. Its doctrine is the Lattice: no unit fights 
 2. **Interception.** A layered vanguard moves across your lane.
 3. **The Lattice.** Dismantle the network in any order:
    - four **shield anchors** on the orbital ring hold the planetary shield,
-   - three **command relays** coordinate the formations around them; without one, those ships lose cohesion and stop firing volleys,
+   - three **command relays** coordinate the formations around them; without one, those ships lose cohesion and stop firing volleys.
+     A relay also **feeds** its anchors, and any two relays feed the Citadel. A fed target takes 45% damage, so order matters,
    - the **Citadel** above the pole aims the lance and runs the adaptation programme,
    - **wardens** hold you with tethers, **carriers** launch reinforcements.
-4. **Last stand.** The shield is down or breached, and what is left of the fleet masses over the nearest core tap.
+4. **Last stand.** The shield is down or breached, and what is left of the fleet masses over the nearest core tap. The
+   wardens hold an **Aegis** over the taps: destroy wardens until two are left, or strike above 10,500 m/s.
 5. **The end.** Ram a core tap in overdrive. The probe goes through the planet, and the planet does not survive it.
 
 Ways through: kill all four anchors; or kill some and breach the weakened shield at speed (7,900 m/s with two left); or evolve Deep
 overdrive and go through an intact shield (11,200 m/s).
 
+## Mass combat
+
+Every formation is made of one kind of ship:
+
+| Kind | Reads as | Answer |
+|---|---|---|
+| Dart | amber blade, fires volleys | anything |
+| Bulwark | pale gold plate, tight walls | bolts bounce off; ram it |
+| Sapper | pulsing red cage, loose swarm that lunges at you | do not ram it; one bolt sets off its neighbours |
+
+Ships rammed within four seconds of each other build a **chain**, which raises overdrive's top speed by up to 30%. A formation is a
+runway: rake it first, and the shield or the Aegis breaks at the end of it.
+
 ## What changed from 0.3, and why
 
-| Guideline | 0.3 | 0.4 |
+| Guideline | 0.3 | Now |
 |---|---|---|
 | Not a fragile fighter with a health bar (3) | hull bar | no hull. Hits drain **energy** and raise **containment**. You lose by being held, not shot down |
 | Featureless droplet (3) | fins, light ring, exhaust | a mirror teardrop with no parts |
@@ -73,18 +88,21 @@ browser console, `game.s` returns the current state.
 2. **Contact radius sells the mass battle.** At 9,000 m/s a ship-sized collision radius hit almost nothing. A 270 m overdrive shock front
    takes dozens of ships in one pass through layered formations.
 3. **Fast probe, slow enemy needs a tracking rule.** Guns that cannot turn fast enough lag behind, which also draws the tracer curtains.
-4. **Formation logic is cheap.** 2,560 steered ships cost under 1 ms of CPU per frame in the test container.
-5. **Speeds:** 2,000 m/s cruise and 9,000 m/s overdrive fit a 40 km planet with a 58 km ring. The planet is far smaller than a real one so
+4. **Formation logic is cheap.** 2,560 steered ships of mixed kinds cost 0.75 to 0.9 ms of CPU per frame in the test container.
+5. **Structures need the shock radius too.** With a 14 m contact radius the probe slipped through thin lattices at full speed without a hit.
+6. **Containment needs a speed limit.** Several holds at once took a pilot from free to lost in five seconds. It now climbs by at most 10 a
+   second after a burst of 40. A breached shield also stays open to the probe; it used to seal behind it.
+7. **Speeds:** 2,000 m/s cruise and 9,000 m/s overdrive fit a 40 km planet with a 58 km ring. The planet is far smaller than a real one so
    that crossing its face takes seconds.
 
 ## Playtest status
 
 Scripted pilots only, in a software-rendered headless browser, threat level 1. They aim much faster than a person:
 
-- **siege** (four anchors, then a tap): wins in about 2 minutes.
-- **breach** (two anchors, then through the shield): wins in about 1 minute.
-- **bolts** (never rams until the end): still working on the anchors after 7 minutes.
-- **naive** (flies straight in): contained within about 40 seconds.
+- **siege** (relays, four anchors, wardens, then a tap): wins in about 3.5 minutes.
+- **breach** (two anchors, through the shield, wardens, then a tap): wins in about 2 minutes 15 seconds.
+- **bolts** (never rams until the end): has not won; still flying after 7 minutes in one run, contained after 5 in another.
+- **naive** (flies straight in): contained within about 30 seconds.
 
 **Not tested:** a human, a real phone or GPU, frame rate, how it sounds, and threat levels above 2. Difficulty for people is therefore a guess.
 

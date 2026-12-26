@@ -29,3 +29,6 @@ export const QUALITY = {
   high: { ships: 2560, particles: 3200, bloom: true, planetTex: 2048, dust: 420 }
 };
 export const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+// Which relay feeds each anchor. Any two living relays feed the Citadel.
+export const FEED = [0, 1, 1, 2];

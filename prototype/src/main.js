@@ -95,7 +95,7 @@ async function boot() {
   function finish() {
     const won = cine.won, s = g.stats, hit = tnt(s.topHit), used = [...new Set(g.net.used)]; post.dim = won ? .35 : .85; H.cine(null); g.finish(won); cine.held = true;
     H.results({ won, title: won ? 'Hespera is gone' : 'Contained', text: used.length ? `The Compact answered with ${used.join(', ').toLowerCase()}. ${won ? 'Someone was listening. Your next approach starts against half of what they learned.' : 'It keeps half of what it learned about you.'}` : won ? 'It ended before they understood what you were.' : 'You never let them learn anything. Take more room next time.',
-      rows: [['Time', mm(g.time)], ['Fastest', g.save.best ? mm(g.save.best) : 'None yet'], ['Ships destroyed', s.ships.toLocaleString('en-US')], ['Most in one pass', String(Math.max(s.bestPass, s.pass))], ['Structures destroyed', String(s.objects)], ['Hardest impact', `${hit < 10 ? hit.toFixed(1) : Math.round(hit)} t of TNT`], ['Top speed', `${Math.round(s.topV).toLocaleString('en-US')} m/s`], ['Firing solutions broken', s.missed.toLocaleString('en-US')]], next: won ? `Again, threat level ${g.save.level}` : 'Arrive again' });
+      rows: [['Time', mm(g.time)], ['Fastest', g.save.best ? mm(g.save.best) : 'None yet'], ['Ships destroyed', s.ships.toLocaleString('en-US')], ['Most in one pass', String(Math.max(s.bestPass, s.pass))], ['Longest chain', String(s.bestChain)], ['Structures destroyed', String(s.objects)], ['Hardest impact', `${hit < 10 ? hit.toFixed(1) : Math.round(hit)} t of TNT`], ['Top speed', `${Math.round(s.topV).toLocaleString('en-US')} m/s`], ['Firing solutions broken', s.missed.toLocaleString('en-US')]], next: won ? `Again, threat level ${g.save.level}` : 'Arrive again' });
     show('end');
   }
 
@@ -122,21 +122,22 @@ async function boot() {
   function project(p) { v3.copy(p).applyMatrix4(camera.matrixWorldInverse); const k = Hh / 2 / Math.tan(camera.fov * Math.PI / 360); scr.k = k; scr.z = -v3.z; const z = Math.max(1, scr.z); scr.x = W / 2 + v3.x / z * k; scr.y = Hh / 2 - v3.y / z * k; scr.on = scr.z > 1 && scr.x > 16 && scr.x < W - 16 && scr.y > 16 && scr.y < Hh - 16; scr.ang = Math.atan2(-v3.y, v3.x); }
   const item = key => { let o = pool.get(key); if (!o) pool.set(key, o = { key }); list.push(o); return o; };
   const fill = (o, p, r) => { project(p); o.x = scr.x; o.y = scr.y; o.on = scr.on; o.ang = scr.ang; o.dist = p.distanceTo(g.pos); o.size = clamp(r * 2 / Math.max(1, scr.z) * scr.k, 14, 260); };
-  const snap = { cooldowns: {}, reticle: {}, targets: list, anchors: [0, 0, 0, 0], relays: [0, 0, 0] }, pro = { x: 0, y: 0 }, planetV = V();
+  const snap = { cooldowns: {}, reticle: {}, targets: list, anchors: [0, 0, 0, 0], relays: [0, 0, 0] }, pro = { x: 0, y: 0 }, planetV = V(), chainS = { n: 0, t: 0, bonus: 0 };
   function hudFrame(dt) {
     list.length = 0; const goal = g.goal(), s = snap;
     for (const e of g.targets()) {
-      const d = e.pos.distanceTo(g.pos), main = e === goal; if (e.type === 'tap' && (g.sealed(e) && !main && g.sel !== e || g.hiddenByPlanet(e.pos, d))) continue; if ((e.type === 'warden') && d > 30000 && e !== g.sel) continue; if (e.type === 'relay' && d > 90000 && e !== g.sel) continue;
+      const d = e.pos.distanceTo(g.pos), main = e === goal; if (e.type === 'tap' && (g.sealed(e) && !main && g.sel !== e || g.hiddenByPlanet(e.pos, d))) continue; if ((e.type === 'warden') && !main && d > 30000 && e !== g.sel) continue; if (e.type === 'relay' && d > 90000 && e !== g.sel) continue;
       const o = item(e.type + e.index); fill(o, e.det === 3 && e.weak?.[0] && e === g.sel ? e.weak.reduce((x, y) => x.distanceTo(g.pos) < y.distanceTo(g.pos) ? x : y) : e.pos, e.r); if (!o.on && !main && e !== g.sel && !(e.type === 'warden' && e.tether)) { list.pop(); continue; }
-      o.kind = e.type; o.name = e.name; o.det = e.det; o.focus = e === g.sel || e === g.scanE; o.hp = e.hp / e.max; o.primary = main; o.threat = !!e.tether || e === S.citadel && g.lance > 0; o.info = g.hiddenByPlanet(e.pos, d) ? 'Behind Hespera' : e.det === 3 && e.weak?.length && e.type !== 'tap' ? 'Weak point marked' : e.tether ? 'Tether attached' : '';
+      o.kind = e.type; o.name = e.name; o.det = e.det; o.focus = e === g.sel || e === g.scanE; o.hp = e.hp / e.max; o.linked = !!e.linked; o.primary = main; o.threat = !!e.tether || e === S.citadel && g.lance > 0; o.info = g.hiddenByPlanet(e.pos, d) ? 'Behind Hespera' : e.det === 3 && e.weak?.length && e.type !== 'tap' ? 'Weak point marked' : e.tether ? 'Tether attached' : '';
     }
     let k = 0; const fs = F.formations; for (const f of fs) { if (f.alive < 4) continue; const d = f.center.distanceTo(g.pos), foc = f === g.selForm && !g.sel || f === g.scanE; if (!foc && (d > 22000 || k > 4)) continue; k++; const o = item('f' + f.id); fill(o, f.center, f.radius); if (!o.on && !foc && !f.engaged) { list.pop(); k--; continue; }
-      o.kind = 'formation'; o.name = f.subverted ? 'Subverted' : { envelop: 'Closing shell', strike: 'Strike formation' }[f.engaged ? f.shell ? 'envelop' : 'strike' : ''] || 'Formation'; o.det = f.analyzed ? 3 : 2; o.focus = foc; o.hp = f.alive / f.size; o.primary = false; o.threat = !!f.engaged; o.info = `${f.alive} ships`; }
+      o.kind = 'formation'; o.name = f.subverted ? 'Subverted' : { envelop: 'Closing shell', strike: 'Strike formation' }[f.engaged ? f.shell ? 'envelop' : 'strike' : ''] || 'Formation'; o.det = f.analyzed ? 3 : 2; o.ship = f.kind || 'dart'; o.focus = foc; o.hp = f.alive / f.size; o.primary = false; o.threat = !!f.engaged; o.info = `${f.alive} ships`; }
     if (g.stage === 0 && !g.decoded || g.scanE === 'planet') { const o = item('planet'); fill(o, planetV, WORLD.planetR); o.kind = 'planet'; o.name = 'Hespera'; o.det = g.decoded ? 3 : 1; o.focus = true; o.hp = 1; o.primary = true; o.threat = false; o.info = g.scanE === 'planet' ? 'Reading traffic' : 'Unread'; }
     const [ob, hint] = g.objective(); s.speed = g.vel.length(); s.mode = g.starved ? 'Starved' : g.boosting ? 'Overdrive' : s.speed > 60 ? opt.assist ? 'Powered' : 'Inertial' : 'Holding';
     s.energy = g.energy / T.energy; s.contain = g.contain / 100; s.reserve = opt.auto ? T.reserve : 0; s.tethers = g.tethers; s.tracked = Math.round(g.smooth || 0); s.stage = g.stage; s.stageName = STAGES[g.stage][0]; s.objective = ob; s.hint = hint; s.ships = F.aliveCount; s.killed = g.stats.ships; s.contacts = list.length;
     S.anchors.forEach((e, i) => { s.anchors[i] = e.alive ? 1 : 0; }); S.relays.forEach((e, i) => { s.relays[i] = e.alive ? 1 : 0; }); s.citadel = S.citadel.alive ? 1 : 0; s.shield = g.inside ? 0 : g.anchorsUp() / 4; s.breachSpeed = T.breach[g.anchorsUp()];
     s.counters = Object.keys(g.net.act).map(c => COUNTERS[c]); s.threatLevel = g.threat(); s.evoPoints = g.save.points; s.cooldowns.pulse = clamp(g.pulseT / T.pulseGap, 0, 1); s.cooldowns.snap = g.has('snap') ? clamp(g.snapT / T.snapGap, 0, 1) : null; s.cooldowns.scan = g.scanE ? 1 : 0; 
+    s.chain = g.chain > 2 ? chainS : null; chainS.n = g.chain; chainS.t = clamp(g.chainT / T.chainTime, 0, 1); chainS.bonus = g.bonus(); s.aegis = g.aegis() ? g.wardensUp() : null;
     s.scanP = g.scanE ? clamp(g.scanP, 0, 1) : null; s.reticle.on = !!g.sel || !!g.selForm; s.reticle.locked = !!g.sel && g.selAng < .05; s.boosting = g.boosting; s.prograde = null;
     if (s.speed > 80) { project(c1.copy(g.vel).multiplyScalar(5000 / s.speed).add(camera.position)); if (scr.on) { pro.x = scr.x; pro.y = scr.y; s.prograde = pro; } } H.update(dt, s);
   }
@@ -156,6 +157,8 @@ async function boot() {
     camera.updateProjectionMatrix(); camera.updateMatrixWorld();
     P.update(d, clock); S.update(d, clock, g.pos); X.update(d, camera.position, g.vel); probe.update(d, { pos: g.pos, quat: g.quat, vel: g.vel, boosting: g.boosting && state === 'play', t: clock });
     mix.stage = state === 'cine' || state === 'end' ? 4 : g.stage; mix.intensity = clamp((g.smooth || 0) / 6 * .5 + g.contain / 100 * .4 + (g.lance > 0 ? .3 : 0) + g.stage * .06, 0, 1); mix.speed = g.vel.length(); mix.boosting = g.boosting; mix.energy = g.energy / T.energy; mix.contain = g.contain / 100; mix.near = clamp((WORLD.ringR * 1.6 - g.pos.length()) / WORLD.ringR, 0, 1); mix.silence = state === 'cine' && cine.won ? (cine.t < 2.2 ? 1 : .6) : state === 'intro' ? .5 : 0; A.update(dt, mix);
+    if (post.look) { const k = state === 'cine' || state === 'end' ? 'aftermath' : g.stage === 3 ? 'laststand' : g.stage > 0 && state === 'play' ? 'battle' : 'calm'; post.look(k, 1); }
+    if (state !== 'play') { X.chain(0); X.entry(0); } // the encounter no longer updates these
     if (state === 'play') hudFrame(dt);
   }
   // Lowers resolution when the device cannot hold the frame rate, raises it when it can

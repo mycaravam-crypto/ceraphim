@@ -17,6 +17,10 @@ export const T = {
   weakR: 800, weakMul: 2, analyzedMul: 1.35,
   bolt: 14000, boltDmg: .11, fireGap: .1, gun: 9500,
   breach: [0, 7000, 7900, 9600, 11200],                         // m/s to go through the shield, by anchors alive
+  linked: .45,                                                  // share of damage that gets through while a relay feeds the target
+  chainTime: 4, chainStep: .006, chainMax: .3,                  // each ship rammed in a row adds to overdrive's top speed
+  sapDrain: 9, sapHold: 5, sapGap: .25, sapR: 430,              // ramming a sapper; how far one sets off the next
+  aegisMin: 3, aegisBreak: 10500,                               // wardens needed to hold the dome; m/s that goes through it anyway
   tap: 6300,                                                    // m/s to go through the planet
   // The Compact. Fast rounds, slow turning: a gun follows only a limited angular speed (rad/s).
   slug: 4300, track: { ship: .5, gun: .36, lance: .1 }, spread: .006,
@@ -25,6 +29,7 @@ export const T = {
   lanceReach: 95000, lanceCharge: 3.4, lanceGap: 24, lanceHold: 26, lanceDrain: 35,
   tetherReach: 6800, tetherBreak: 8600, tetherHold: 5.2, tetherDrag: .74, wardenSpeed: 420,
   shellHold: 3.2, debrisHold: 5,
+  holdRate: 10, holdBurst: 40,                                  // however much hits you, containment climbs no faster than this per second, after one burst
   release: 8, releaseAfter: 1.3,                                // containment lost per second once nothing holds you
   launchGap: 38
 };
@@ -87,6 +92,11 @@ export const LINES = {
   open: ['Ring Authority', 'Shield is down. All of it.'],
   last: ['Compact Fleet', 'To every ship: put yourself between it and the core.'],
   taps: ['Core Survey', 'If it hits a tap at that speed, the crust will not hold.'],
+  linked: ['Lattice Control', 'Relay is feeding the anchor. The plating holds.'],
+  aegis: ['Warden Second', 'All wardens, raise the Aegis. This is the last thing we have.'],
+  aegis0: ['Warden Second', 'The Aegis is gone. God help Hespera.'],
+  sapper: ['Squadron lead', 'Sappers, let it hit you.'],
+  chain: ['Gunnery', 'It gets faster when it hits us. Get out of its way.'],
   low: ['Lattice Control', 'It is slowing. It can be held. Again.'],
   impact: ['Defense analysis', 'It is the weapon. Plate everything.'],
   bolt: ['Defense analysis', 'Its light burns. Coat the hulls.'],

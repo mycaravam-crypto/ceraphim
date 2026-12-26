@@ -1,12 +1,19 @@
 // CERAPHIM - the fleet. Every ship is real: typed arrays, CPU steering, instanced drawing, all of them can be hit.
 // Sections: tables, geometry, shaders, state, slots, orders, steering, fire control, queries, drawing.
 import * as THREE from 'three';
-import { WORLD, SUN, COL } from './config.js';
+import { WORLD, SUN, COL, calm } from './config.js';
 
-const TAU = Math.PI * 2, GOLD = 2.399963229728653, MAXF = 72, SHIP_R = 40;
+const TAU = Math.PI * 2, GOLD = 2.399963229728653, MAXF = 72;
 const FLOOR = WORLD.planetR + 700, CLEAR = WORLD.shieldR + 2500;       // members stay above FLOOR, transits go around CLEAR
 const TRANSIT = 1100, CEN_ACC = 260, AGILE = 620, ACC = 950;           // m/s, m/s2: what a formation and a member can do
 const CHARGE = .8, WAVE = .55, VOLLEY = 3.4;                           // s: the tell, its travel through the ranks, time between volleys
+// Three kinds. top, agile, acc: factors on the values above. r: hit radius, m. tight: spacing. share: part in volleys
+const KIND = {
+  dart: { id: 0, top: 1, agile: 1, acc: 1, r: 40, tight: 1, share: 1, lod: 1 },
+  bulwark: { id: 1, top: .62, agile: .62, acc: .7, r: 72, tight: .8, share: .35, lod: .4, only: 'wall' },   // a slow wall of shields
+  sapper: { id: 2, top: 1.1, agile: 1.25, acc: 1.3, r: 42, tight: 1.05, share: 0, lod: 1, only: 'swarm' }   // a living mine: never shoots, throws itself at you
+};
+const LUNGE = { from: 4600, speed: 1550, acc: 1700, max: 9 };          // m, m/s, m/s2, ships of one formation at a time
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, smooth = x => x * x * (3 - 2 * x), rnd = (a, b) => a + Math.random() * (b - a);
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
@@ -17,84 +24,123 @@ const HEXN = 1024, hexX = new Float32Array(HEXN), hexY = new Float32Array(HEXN);
   for (let k = 1; i < HEXN; k++) { let q = k, r = 0; for (const [dq, dr] of D) for (let s = 0; s < k && i < HEXN; s++) { hexX[i] = q + r * .5; hexY[i++] = r * .8660254; q += dq; r += dr; } }
 }
 
-// ---------- Geometry: K 0 hull, 1 eye, 2 engine, 3 armour plate (hidden until deployed) ----------
+// ---------- Geometry: K 0 hull, 1 eye, 2 engine, 3 armour plate (hidden until deployed). piece: 0-2, what it breaks into ----------
 function fuse(parts) {
-  const P = [], N = [], C = [], K = [], c = new THREE.Color(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
-  for (const [g0, col, k, x = 0, y = 0, z = 0, a = 0, b = 0, d = 0] of parts) {
+  const P = [], N = [], C = [], K = [], c = new THREE.Color(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), box = [0, 1, 2].map(() => new THREE.Box3()), id = [], v = V();
+  for (const [g0, col, k, piece = 0, x = 0, y = 0, z = 0, a = 0, b = 0, d = 0] of parts) {
     const g = g0.index ? g0.toNonIndexed() : g0.clone(); g.applyMatrix4(m.compose(V(x, y, z), q.setFromEuler(e.set(a, b, d)), V(1, 1, 1))); g.computeVertexNormals(); c.set(col);
-    P.push(...g.attributes.position.array); N.push(...g.attributes.normal.array); for (let i = 0; i < g.attributes.position.count; i++) { C.push(c.r, c.g, c.b); K.push(k); }
+    P.push(...g.attributes.position.array); N.push(...g.attributes.normal.array); for (let i = 0; i < g.attributes.position.count; i++) { C.push(c.r, c.g, c.b); K.push(k); id.push(piece); box[piece].expandByPoint(v.fromBufferAttribute(g.attributes.position, i)); }
   }
-  return { P: new Float32Array(P), N: new Float32Array(N), C: new Float32Array(C), K: new Float32Array(K) };
+  const mid = box.map(b => b.getCenter(V())), W = []; for (const i of id) W.push(mid[i].x, mid[i].y, mid[i].z, i);
+  return [['position', new Float32Array(P), 3], ['normal', new Float32Array(N), 3], ['color', new Float32Array(C), 3], ['k', new Float32Array(K), 1], ['pc', new Float32Array(W), 4]];
 }
 // A swept blade, extruded in y. pts: [x, z]
 function blade(pts, h) { const s = new THREE.Shape(); pts.forEach(([x, z], i) => i ? s.lineTo(x, z) : s.moveTo(x, z)); return new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false }).rotateX(Math.PI / 2).translate(0, h / 2, 0); }
-const Box = (x, y, z) => new THREE.BoxGeometry(x, y, z), HP = Math.PI / 2;
-const mirror = pts => pts.map(([x, z]) => [-x, z]).reverse();
-const WING = [[5, 14], [34, -12], [37, -30], [30, -27], [5, -20]], FORK = [[4, 8], [11, 10], [9.5, 40], [7, 40]];
-function nearGeo() {
-  const L = COL.hullLight, M = COL.hullMid, K = COL.hullDark, S = COL.stripe;
-  return fuse([
-    [new THREE.CylinderGeometry(3.2, 8.5, 46, 6), L, 0, 0, 0, 1, HP], [new THREE.CylinderGeometry(8.5, 6, 14, 6), M, 0, 0, 0, -29, -HP, 0, 0],
-    [Box(7, 5, 26), K, 0, 0, 6.5, -10], [Box(3, 9, 12), M, 0, 0, 11, -20], [Box(9, 3, 30), K, 0, 0, -6.5, -8],
-    [blade(WING, 2.4), L, 0], [blade(mirror(WING), 2.4), L, 0], [blade(FORK, 3), M, 0], [blade(mirror(FORK), 3), M, 0],
-    [Box(9, 2.9, 9), S, 0, 24, 0, -16, 0, .75], [Box(9, 2.9, 9), S, 0, -24, 0, -16, 0, -.75], [Box(3, 6, 20), K, 0, 35.5, 0, -22], [Box(3, 6, 20), K, 0, -35.5, 0, -22],
-    [new THREE.OctahedronGeometry(3.6, 1), COL.ember, 1, 0, 0, 25], [Box(8, 1.2, 1.6), COL.ember, 1, 0, 4.6, 14],
-    [new THREE.CylinderGeometry(4.6, 4.6, 1.5, 8), COL.gold, 2, 0, 0, -36.5, HP], [Box(3, 3, 1.5), COL.gold, 2, 35.5, 0, -32.5], [Box(3, 3, 1.5), COL.gold, 2, -35.5, 0, -32.5],
-    [Box(17, 2, 22), 0xc79a58, 3, 0, 14, 12, .5], [Box(17, 2, 22), 0xc79a58, 3, 0, -14, 12, -.5], [Box(2, 15, 24), 0xc79a58, 3, 16, 0, 14, 0, -.34], [Box(2, 15, 24), 0xc79a58, 3, -16, 0, 14, 0, .34]
-  ]);
-}
-function midGeo() { // a dart: ten triangles for the hull, four for the wings
-  const L = COL.hullLight, tri = (a, b, c) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([...a, ...b, ...c], 3)); return g; };
+const Box = (x, y, z) => new THREE.BoxGeometry(x, y, z), Cyl = (a, b, h, n, open, t0, tl) => new THREE.CylinderGeometry(a, b, h, n, 1, open, t0, tl), HP = Math.PI / 2, PLATE = 0xc79a58;
+const mirror = pts => pts.map(([x, z]) => [-x, z]).reverse(), both = f => [-1, 1].flatMap(f);
+const { hullLight: LT, hullMid: MD, hullDark: DK, stripe: ST, ember: EM, gold: GD } = COL;
+const tri = (a, b, c) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([...a, ...b, ...c], 3)); return g; };
+
+// Dart: a forked blade
+const WING = [[5, 14], [34, -12], [37, -30], [30, -27], [5, -20]], FORK = [[4, 8], [11, 10], [9.5, 42], [7.4, 40]];
+const dartNear = () => fuse([
+  [Cyl(3.2, 6.6, 26, 8), LT, 0, 0, 0, 0, 12, HP], [Cyl(6.8, 8.6, 21, 8), LT, 0, 1, 0, 0, -12, HP], [Cyl(8.6, 6, 13, 8), MD, 0, 1, 0, 0, -29, HP], [Cyl(9.3, 9.3, 1.6, 8), DK, 0, 1, 0, 0, -21.5, HP],
+  [Box(6.4, 4, 13), DK, 0, 0, 0, 5.4, 6, .16], [Box(7, 5.5, 16), DK, 0, 1, 0, 7, -14], [Box(1.5, 13, 13), LT, 0, 1, 0, 13, -22, -.5], [Box(1.7, 3, 10), ST, 0, 1, 0, 18, -25, -.5], [Box(8, 3, 30), DK, 0, 1, 0, -7, -8],
+  [blade(mirror(WING), 2.4), LT, 0, 1], [blade(WING, 2.4), LT, 0, 2], [blade(mirror(FORK), 3), MD, 0, 0], [blade(FORK, 3), MD, 0, 0],
+  ...both(s => { const w = s < 0 ? 1 : 2; return [[Box(9, 2.9, 9), ST, 0, w, s * 24, 0, -16, 0, s * .75], [Box(3.2, 6.5, 21), DK, 0, w, s * 35.5, 0, -22], [Box(6, 5.5, 17), MD, 0, 1, s * 9.5, -1.5, -6, 0, s * .12], [Box(4.4, 3.6, .8), 0x0b0e10, 0, 1, s * 9.7, -1.5, 3], [Cyl(.8, 1.1, 24, 5), DK, 0, w, s * 17, -2.6, 8, HP], [Box(12, .9, 1.6), DK, 0, w, s * 20, 1.5, -20, 0, s * .1],
+    [Cyl(2.2, 1.6, 4, 6), DK, 0, w, s * 35.5, 0, -33, HP], [Box(3, 3, 1), GD, 2, w, s * 35.5, 0, -35.4]]; }),
+  [new THREE.OctahedronGeometry(3.6, 1), EM, 1, 0, 0, 0, 26], [Box(8, 1.2, 1.6), EM, 1, 0, 0, 5.8, 13], [Cyl(6.2, 5.2, 4, 10, true), DK, 0, 1, 0, 0, -36.5, HP], [Cyl(4.8, 4.8, 1, 10), GD, 2, 1, 0, 0, -36, HP],
+  [Box(17, 2, 22), PLATE, 3, 0, 0, 14, 12, .5], [Box(17, 2, 22), PLATE, 3, 0, 0, -14, 12, -.5], [Box(2, 15, 24), PLATE, 3, 2, 16, 0, 14, 0, -.34], [Box(2, 15, 24), PLATE, 3, 1, -16, 0, 14, 0, .34]]);
+function dartMid() {
   const W = [[4, 0, 14], [37, 0, -28], [4, 0, -20]], w2 = W.map(([x, y, z]) => [-x, y, z]);
-  return fuse([[new THREE.ConeGeometry(9, 72, 4, 1, true), L, 0, 0, 0, 2, HP], [new THREE.CircleGeometry(8, 4), COL.gold, 2, 0, 0, -34, 0, Math.PI],
-    [tri(...W), L, 0, 0, 1], [tri(W[0], W[2], W[1]), COL.hullMid, 0, 0, -1], [tri(w2[0], w2[2], w2[1]), L, 0, 0, 1], [tri(...w2), COL.hullMid, 0, 0, -1],
-    [new THREE.OctahedronGeometry(4.5, 0), COL.ember, 1, 0, 0, 25], [Box(34, 26, 3), 0xc79a58, 3, 0, 0, 26]]);
+  return fuse([[new THREE.ConeGeometry(8, 34, 4, 1, true), LT, 0, 0, 0, 0, 21, HP], [Cyl(8, 9, 36, 4, true), LT, 0, 1, 0, 0, -14, HP], [new THREE.CircleGeometry(8, 4), GD, 2, 1, 0, 0, -32, 0, Math.PI],
+    [tri(...W), LT, 0, 2, 0, 1], [tri(W[0], W[2], W[1]), MD, 0, 2, 0, -1], [tri(w2[0], w2[2], w2[1]), LT, 0, 1, 0, 1], [tri(...w2), MD, 0, 1, 0, -1], [new THREE.OctahedronGeometry(4.5, 0), EM, 1, 0, 0, 0, 25], [Box(34, 26, 3), PLATE, 3, 0, 0, 0, 40]]);
 }
+// Bulwark: a hexagonal shield with a tug behind it. The shield splits in three
+const PALE = 0xcdb787, PALED = 0x8c7a55, third = i => [0, i * TAU / 3, TAU / 3];
+const bulNear = () => fuse([
+  ...[0, 1, 2].flatMap(i => { const [, t, l] = third(i); return [[Cyl(58, 66, 7, 2, false, t, l), PALE, 0, i, 0, 0, 34, HP], [Cyl(36, 47, 5, 2, false, t, l), PALED, 0, i, 0, 0, 40, HP], [Cyl(20, 27, 4, 2, false, t, l), PALE, 0, i, 0, 0, 44.4, HP], [Cyl(69, 69, 2.4, 2, true, t, l), DK, 0, i, 0, 0, 32, HP]]; }),
+  ...Array.from({ length: 6 }, (_, i) => { const a = i / 6 * TAU, x = Math.sin(a), y = -Math.cos(a), w = i >> 1; return [[Box(5, 5, 8), GD, 1, w, x * 61, y * 61, 36], [Box(4, 52, 5), DK, 0, w, x * 33, y * 33, 27, 0, 0, a], [Box(3, 3, 34), MD, 0, w, x * 24, y * 24, 10, 0, 0, a]]; }).flat(),
+  [Cyl(7, 7, 2, 6), GD, 1, 0, 0, 0, 46.6, HP], [Box(26, 22, 58), MD, 0, 0, 0, 0, 0], [Box(34, 12, 40), DK, 0, 0, 0, 0, -8], [Box(14, 34, 30), LT, 0, 0, 0, 0, -10], [Box(27, 4, 12), ST, 0, 0, 0, 9.6, 8],
+  ...both(s => [[Box(12, 12, 38), LT, 0, s < 0 ? 1 : 2, s * 27, 0, -18], [Cyl(6.8, 5.6, 6, 8, true), DK, 0, s < 0 ? 1 : 2, s * 27, 0, -39, HP], [Cyl(5.4, 5.4, 1, 8), GD, 2, s < 0 ? 1 : 2, s * 27, 0, -38, HP]]),
+  [Cyl(8, 6.5, 6, 8, true), DK, 0, 0, 0, 0, -31, HP], [Cyl(6.2, 6.2, 1, 8), GD, 2, 0, 0, 0, -30, HP],
+  ...[0, 1, 2].map(i => [Cyl(50, 52, 4, 2, false, third(i)[1] + TAU / 12, TAU / 3), PLATE, 3, i, 0, 0, 54, HP])]);
+const bulMid = () => fuse([...[0, 1, 2].map(i => [Cyl(46, 66, 10, 2, false, third(i)[1], TAU / 3), PALE, 0, i, 0, 0, 36, HP]), [Cyl(11, 11, 3, 6), GD, 1, 0, 0, 0, 42, HP], [Box(60, 14, 60), MD, 0, 0, 0, 0, 0], [Box(62, 9, 1), GD, 2, 0, 0, 0, -31.5], [Cyl(40, 40, 3, 6), PLATE, 3, 0, 0, 0, 52, HP]]);
+// Sapper: a burning core in a cage of spikes
+const SP = 0x4a3230, SPD = 0x241a1c, spikes = n => Array.from({ length: n }, (_, i) => { const y = 1 - 2 * (i + .5) / n, q = Math.sqrt(1 - y * y), a = i * GOLD; return V(Math.cos(a) * q, y, Math.sin(a) * q); });
+const spike = (d, r0, r1, w, n) => { const g = new THREE.ConeGeometry(w, r1 - r0, n, 1, true); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d)); return g.translate(d.x * (r0 + r1) / 2, d.y * (r0 + r1) / 2, d.z * (r0 + r1) / 2); };
+const part = d => d.z > .25 ? 0 : d.x < 0 ? 1 : 2;
+const sapNear = () => fuse([[new THREE.IcosahedronGeometry(12.5, 1), EM, 1, 0], ...spikes(18).flatMap((d, i) => [[spike(d, 18, i % 3 ? 37 : 50, 2.7, 5), i % 3 ? SP : DK, 0, part(d)], [Box(5, 5, 5).translate(d.x * 19, d.y * 19, d.z * 19), SPD, 0, part(d)]]),
+  [new THREE.TorusGeometry(20, 1.7, 5, 18), SP, 0, 0], [new THREE.TorusGeometry(20, 1.7, 5, 18), SP, 0, 1, 0, 0, 0, HP], [new THREE.TorusGeometry(20, 1.7, 5, 18), SPD, 0, 2, 0, 0, 0, 0, HP], [Cyl(5, 7, 10, 8, true), DK, 0, 1, 0, 0, -25, HP], [Cyl(4.6, 4.6, 1, 8), EM, 2, 1, 0, 0, -27, HP],
+  ...spikes(6).map(d => [Box(20, 20, 3).lookAt(d).translate(d.x * 29, d.y * 29, d.z * 29), PLATE, 3, part(d)])]);
+const sapMid = () => fuse([[new THREE.OctahedronGeometry(14, 0), EM, 1, 0], ...spikes(9).map((d, i) => [spike(d, 10, i % 3 ? 38 : 50, 5, 3), SP, 0, part(d)]), [Box(26, 26, 3), PLATE, 3, 0, 0, 0, 30]]);
 
 // ---------- Shaders ----------
 const BASIS = `attribute vec3 iPos,iDir,iUp;attribute vec4 iS;
 mat3 basis(){vec3 z=normalize(iDir),x=normalize(cross(iUp,z)+vec3(1e-5,0.,0.)),y=cross(z,x);return mat3(x,y,z);}
 float lit(vec3 p,vec3 s){float b=dot(p,s);return b>0.?1.:smoothstep(${WORLD.planetR}.*.985,${WORLD.planetR}.*1.02,length(p-s*b));}`;
-const HULL_V = `${BASIS}
-attribute vec3 color;attribute float k;uniform float t,plated;uniform vec3 sun;varying vec3 vN,vC,vW;varying vec4 vS;varying float vK,vL;
-void main(){mat3 B=basis();vec3 p=position;float seed=fract(iS.w);p*=iS.w>=2.?1.75:1.12;vec3 n=normal;
+const KINDS = `float kindOf(float z){return floor(z*.5+.0005);}
+vec3 lampOf(float kd,float sub){vec3 c=kd<.5?vec3(1.7,.42,.1):kd<1.5?vec3(1.7,1.25,.58):vec3(2.3,.1,.05);return mix(c,vec3(.5,1.4,2.),sub);}
+float beat(float t,float seed){float p=.5+.5*sin(t*7.+seed*1.6);return ${calm ? '.75+.25*p' : 'p*p*p'};}`;
+const HULL_V = `${BASIS}${KINDS}
+attribute vec3 color;attribute float k;attribute vec4 pc;uniform float t,plated;uniform vec3 sun;varying vec3 vN,vC,vW,vO,vM;varying vec4 vS;varying float vK,vL,vD;
+mat3 spin(vec3 a,float x){float c=cos(x),s=sin(x),o=1.-c;return mat3(o*a.x*a.x+c,o*a.x*a.y+a.z*s,o*a.x*a.z-a.y*s,o*a.x*a.y-a.z*s,o*a.y*a.y+c,o*a.y*a.z+a.x*s,o*a.x*a.z+a.y*s,o*a.y*a.z-a.x*s,o*a.z*a.z+c);}
+void main(){mat3 B=basis();vec3 p=position,n=normal;float seed=fract(iS.w),kd=kindOf(iS.z);vO=position;vM=normal;
  if(k>2.5)p*=plated;
- if(iS.y>0.){float a=iS.y*(4.+seed*9.)*3.,c=cos(a),s=sin(a);mat3 r=mat3(c,s,0.,-s,c,0.,0.,0.,1.);float d=a*(.3+seed*.7),c2=cos(d),s2=sin(d);mat3 r2=mat3(1.,0.,0.,0.,c2,s2,0.,-s2,c2);p=r2*r*p;n=r2*r*n;p*=1.-smoothstep(.72,1.,iS.y);p+=n*iS.y*sin(seed*91.+position.z)*7.;}
- if(k>.5&&k<1.5)p+=normal*(iS.x*4.);
- vec3 w=B*p+iPos;vN=B*n;vC=color;vK=k;vS=vec4(iS.xyz,seed);vW=w;vL=lit(iPos,sun);gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`;
-const HULL_F = `uniform float t,coated;uniform vec3 sun;varying vec3 vN,vC,vW;varying vec4 vS;varying float vK,vL;
+ if(iS.y>0.){ // three pieces, each with its own way to go; the torn edges glow
+  float a=iS.y*3.8,s2=fract(seed*17.3+pc.w*.37);vec3 ax=normalize(vec3(sin(seed*40.+pc.w*2.),cos(seed*71.+pc.w*3.),sin(seed*97.+pc.w)));
+  vec3 out3=normalize(pc.xyz+vec3(sin(seed*31.+pc.w*2.1),cos(seed*53.+pc.w*4.2),sin(seed*13.+pc.w*1.3))*9.+1e-3);mat3 r=spin(ax,a*(1.2+s2*4.5));
+  p=r*(p-pc.xyz)*(1.-smoothstep(.8,1.,iS.y))+pc.xyz+out3*a*(26.+s2*60.);n=r*n;if(kd>1.5&&k>.5&&k<1.5)p*=0.;}
+ if(k>.5&&k<1.5)p+=normal*(iS.x*4.+(kd>1.5?beat(t,seed)*3.5:0.));
+ p*=iS.w>=2.?(kd<.5?1.75:1.4):1.12;
+ vec3 w=B*p+iPos;vN=B*n;vC=color;vK=k;vS=vec4(iS.xy,iS.z-2.*kd,seed);vD=kd;vW=w;vL=lit(iPos,sun);gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`;
+const HULL_F = `${KINDS}uniform float t,coated;uniform vec3 sun;varying vec3 vN,vC,vW,vO,vM;varying vec4 vS;varying float vK,vL,vD;
+float h2(vec2 p){p=fract(p*vec2(.1031,.1130)+.17);p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*43.);}
 void main(){vec3 n=normalize(vN),e=normalize(cameraPosition-vW);if(!gl_FrontFacing)n=-n;
- vec3 toP=normalize(-vW);vec3 alb=mix(vC,vec3(.13,.24,.46),coated*.75);alb=mix(alb,vec3(.42,.62,.72),vS.z*.7);
- float d=max(dot(n,sun),0.),sp=pow(max(dot(n,normalize(sun+e)),0.),42.),f=pow(1.-max(dot(n,e),0.),3.);
- vec3 c=alb*(d*1.75*vL*vec3(1.,.93,.84)+vec3(.05,.065,.085)+vec3(.05,.15,.21)*max(dot(n,toP),0.)*(.3+vL));
- c+=sp*vL*mix(vec3(1.3,1.15,.95),vec3(.6,1.2,2.6),coated)+f*vL*mix(vec3(.16,.2,.24),vec3(.1,.45,1.2),coated);
- vec3 eye=mix(vec3(1.7,.36,.09),vec3(.5,1.4,2.),vS.z);
- if(vK>.5&&vK<1.5)c=eye*(1.+vS.x*vS.x*9.);else if(vK>1.5&&vK<2.5)c=mix(vec3(3.2,1.7,.7),vec3(1.,2.2,3.2),vS.z);else c+=eye*vS.x*vS.x*.35;
- if(vS.y>0.){float h=1.-vS.y;float fl=.65+.35*sin(t*31.+vS.w*60.+vW.x*.2);c=c*(.35+.3*h)+vec3(3.2,.85,.18)*h*h*fl*(.4+f);}
+ vec3 lamp=lampOf(vD,vS.z),toP=normalize(-vW),alb=mix(vC,vec3(.13,.24,.46),coated*.75);alb=mix(alb,vec3(.42,.62,.72),vS.z*.7);
+ // panel lines and plate tones in object space; they dissolve before they can shimmer
+ vec3 m=abs(vM);vec2 uv=(m.x>m.y&&m.x>m.z?vO.zy:m.y>m.z?vO.zx:vO.xy*vec2(.8,.4))/vec2(15.,6.5)+vS.w*7.;uv.x+=h2(vec2(floor(uv.y),3.))*5.;vec2 fw=fwidth(uv)+1e-4;float fine=1.-smoothstep(.12,.45,max(fw.x,fw.y));
+ float gloss=.5,seam=0.,cell=0.;if(fine>0.){vec2 g=min(fract(uv),1.-fract(uv))/fw;seam=(1.-smoothstep(.3,1.3,min(g.x,g.y)))*fine;float c=h2(floor(uv));alb*=1.+(c-.5)*.24*fine;gloss=mix(.5,fract(c*7.3),fine);cell=step(.86,fract(c*13.7));}
+ alb*=1.-seam*.4;
+ float d=max(dot(n,sun),0.),ndh=max(dot(n,normalize(sun+e)),0.),sp=pow(ndh,mix(24.,90.,gloss))*mix(.7,1.7,gloss),f=pow(1.-max(dot(n,e),0.),4.);
+ vec3 r=reflect(-e,n);float pl=smoothstep(.35,.85,dot(r,toP)),day=.25+.75*smoothstep(-.2,.4,dot(-toP,sun)); // the world below, mirrored in the hull
+ vec3 c=alb*(d*1.85*vL*vec3(1.,.93,.84)+vec3(.035,.045,.062)+vec3(.06,.17,.24)*max(dot(n,toP),0.)*day);
+ c+=sp*vL*(1.-seam)*mix(vec3(1.3,1.15,.95),vec3(.6,1.2,2.6),coated);c+=pl*day*vec3(.05,.13,.18)*(.35+gloss*.5+f*2.);c+=f*vL*mix(vec3(.2,.24,.28),vec3(.1,.45,1.2),coated);
+ float live=1.-step(1e-4,vS.y);c+=alb*lamp*live*(smoothstep(-16.,-42.,vO.z)*.5+vS.x*vS.x*.6*smoothstep(-10.,34.,vO.z)); // engine and eye light on its own skin
+ if(vD>1.5)c+=lamp*live*(.12+.5*beat(t,vS.w))*alb*smoothstep(46.,12.,length(vO))*3.;
+ if(vK>.5&&vK<1.5)c=(vD>1.5?lamp*(.5+1.5*beat(t,vS.w)+vS.x*vS.x*4.):lamp*(1.+vS.x*vS.x*9.))*live;else if(vK>1.5&&vK<2.5)c=(lamp*1.5+.35)*live;
+ if(live<.5){float h=1.-vS.y;h*=h;float r0=vD>.5&&vD<1.5?.045:.1,hot=exp(-length(vO)*r0)*.8;hot+=seam*.3+cell*fine*.3; // charred, with glowing tears and seams
+  c=c*(.22+.3*h)+vec3(5.,1.15,.18)*hot*h*(.8+.2*sin(t*23.+vS.w*60.));}
  gl_FragColor=vec4(c,1.);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }`;
-// Two quads per ship: a glint that never gets smaller than a pixel or two, and an engine trail that shows motion
-const LIGHT_V = `${BASIS}
-attribute vec3 q;uniform float px,t;varying vec2 u;varying vec3 vC;varying float vT;
-void main(){float seed=fract(iS.w),lead=step(2.,iS.w),dead=iS.y;vec3 z=normalize(iDir);vec3 e=iPos-z*39.*(1.+lead*.7);u=q.xy;vT=q.z;
- vec3 warm=mix(vec3(1.,.5,.17),vec3(1.,.66,.36),seed);warm=mix(warm,vec3(1.,.8,.5),lead*.6);warm=mix(warm,vec3(.35,.85,1.2),iS.z);
- vec4 c=viewMatrix*vec4(e,1.);float dist=max(1.,-c.z),pix=dist*px;
- if(q.z<.5){ // glint
-  vec4 g=mix(c,viewMatrix*vec4(iPos+z*30.,1.),step(.02,iS.x)*.999);float ch=iS.x*iS.x;
-  float w=(11.+ch*36.+lead*8.),mn=pix*(1.9+lead*1.1+ch*2.4);float s=max(w,mn);float hold=clamp(w/mn,0.,1.);
-  if(dead>0.){s=max(60.*(1.-dead),pix*2.);g=viewMatrix*vec4(iPos,1.);vC=vec3(3.4,1.1,.25)*(1.-dead)*(1.-dead)*(.7+.3*sin(t*40.+seed*50.));}
-  else vC=warm*mix(.5,1.5,hold)+mix(vec3(3.6,.75,.18),vec3(.5,1.8,3.),iS.z)*ch;
-  g.xy+=q.xy*s;gl_Position=projectionMatrix*g;
- }else{ // trail. iUp carries the velocity here
-  float sp=length(iUp);vec3 bk=e-iUp/max(sp,1.)*min(sp*.42,520.)*(dead>0.?.5:1.);vec4 b=viewMatrix*vec4(bk,1.);vec4 p=mix(c,b,q.y);
-  vec2 dir=b.xy/max(1.,-b.z)-c.xy/max(1.,-c.z);float l=length(dir);dir=l>1e-6?dir/l:vec2(1.,0.);float w=6.5+lead*4.,ww=max(w,-p.z*px*.75);
-  p.xy+=vec2(-dir.y,dir.x)*q.x*ww;vC=(dead>0.?vec3(1.6,.5,.12)*(1.-dead):warm*.85)*pow(clamp(w/ww,0.,1.),.45)*smoothstep(40.,500.,sp);gl_Position=projectionMatrix*p;
- }}`;
-const LIGHT_F = `varying vec2 u;varying vec3 vC;varying float vT;
-void main(){float a;if(vT<.5){float d=length(u);a=max(0.,1.-d);a=a*a*(1.+2.*a*a);}else{float x=1.-abs(u.x);a=x*x*(1.-u.y)*(1.-u.y);}
- gl_FragColor=vec4(vC*a,1.);
+// One glint per ship, never smaller than a pixel or two. Dart: an amber point. Bulwark: a pale gold bar. Sapper: a red heartbeat
+const LIGHT_V = `${BASIS}${KINDS}
+attribute vec2 q;uniform float px,t;varying vec2 u;varying vec3 vC;
+void main(){float kd=kindOf(iS.z),sub=iS.z-2.*kd,seed=fract(iS.w),lead=step(2.,iS.w),dead=iS.y,ch=iS.x*iS.x,bar=kd>.5&&kd<1.5?1.:0.;vec3 z=normalize(iDir);u=q;
+ vec4 g=viewMatrix*vec4(kd>1.5?iPos:iPos+z*(iS.x>.02?31.:-39.*(1.+lead*.7)),1.);float pix=max(1.,-g.z)*px;vec3 col=lampOf(kd,sub);float b=beat(t,seed);
+ float w=kd>1.5?15.+20.*b+ch*12.:bar>.5?15.+ch*20.:11.+ch*36.;w+=lead*8.;float mn=pix*(kd>1.5?1.7+1.9*b:1.8+bar*.3)+pix*(lead*1.1+ch*2.4);float s=max(w,mn),hold=clamp(w/mn,0.,1.);
+ if(dead>0.){s=max(26.*(1.-dead),pix*1.8);g=viewMatrix*vec4(iPos,1.);vC=vec3(3.,.95,.22)*(1.-dead)*(1.-dead)*(.8+.2*sin(t*30.+seed*50.));bar=0.;}
+ else{vC=col*mix(.42,.95,hold)*(1.+lead*.5);if(kd>1.5)vC*=.45+1.3*b;vC+=mix(vec3(3.6,.75,.18),vec3(.5,1.8,3.),sub)*ch*(kd>.5?.5:1.);}
+ vec2 o=q*s;if(bar>.5){vec2 x=(viewMatrix*vec4(basis()[0],0.)).xy;float l=length(x);x=l>.05?x/l:vec2(1.,0.);o=x*q.x*s*3.4+vec2(-x.y,x.x)*q.y*s*.75;}
+ g.xy+=o;gl_Position=projectionMatrix*g;}`;
+const LIGHT_F = `varying vec2 u;varying vec3 vC;
+void main(){float a=max(0.,1.-length(u));gl_FragColor=vec4(vC*a*a*(1.+2.*a*a),1.);
+#include <tonemapping_fragment>
+#include <colorspace_fragment>
+}`;
+// Engine ribbon: a curve through where the ship is, was, and was before that. iDir and iUp carry the two older points
+const RIB_V = `${BASIS}${KINDS}
+attribute vec2 q;uniform float px,t;varying vec2 u;varying vec3 vC;
+vec3 at(float s){return iPos*(2.*s*s-3.*s+1.)+iDir*(4.*s-4.*s*s)+iUp*(2.*s*s-s);}
+void main(){float kd=kindOf(iS.z),sub=iS.z-2.*kd,seed=fract(iS.w),lead=step(2.,iS.w),dead=iS.y,s=q.y;float len=length(iPos-iUp);u=q;
+ float s0=min(.6,42./max(len,1.))*step(0.,-dead);s=s0+(1.-s0)*s;vec3 a=at(s),b=at(s+.04);
+ if(kd>1.5)a+=normalize(cross(iPos-iUp,vec3(.3,1.,.2))+1e-3)*sin(s*15.-t*8.+seed*40.)*s*22.;
+ vec4 c=viewMatrix*vec4(a,1.),d=viewMatrix*vec4(b,1.);vec2 v=d.xy/max(1.,-d.z)-c.xy/max(1.,-c.z);float l=length(v);v=l>1e-7?v/l:vec2(1.,0.);
+ float w=(kd<.5?6.5:kd<1.5?12.:5.)*(1.+lead*.7)*(1.-.75*s),ww=max(w,-c.z*px*.8);c.xy+=vec2(-v.y,v.x)*q.x*ww;
+ vC=(dead>0.?vec3(1.7,.5,.12)*(1.-dead):lampOf(kd,sub)*.46)*pow(clamp(w/ww,0.,1.),.4)*smoothstep(50.,420.,len)*smoothstep(80.,900.,-c.z)*(1.-s)*(1.-s*.55);gl_Position=projectionMatrix*c;}`;
+const RIB_F = `varying vec2 u;varying vec3 vC;void main(){float x=1.-abs(u.x);gl_FragColor=vec4(vC*x*x,1.);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }`;
@@ -103,7 +149,7 @@ export function createFleet(ctx) {
   const { scene, camera, renderer, q: Q } = ctx, N = Q?.ships || 1536;
 
   // ---------- State ----------
-  const pos = new Float32Array(N * 3), vel = new Float32Array(N * 3), dir = new Float32Array(N * 3), tgt = new Float32Array(N * 3), acc = new Float32Array(N * 3);
+  const pos = new Float32Array(N * 3), vel = new Float32Array(N * 3), dir = new Float32Array(N * 3), tgt = new Float32Array(N * 3), acc = new Float32Array(N * 3), t1 = new Float32Array(N * 3), t2 = new Float32Array(N * 3), lun = new Float32Array(N); // t1, t2: the ribbon's older points. lun: > 0 lunging, < 0 catching breath
   const st = new Uint8Array(N);                               // 0 free, 1 flying, 2 wreck
   const seed = new Float32Array(N), slot = new Float32Array(N), chg = new Float32Array(N), wait = new Float32Array(N), stun = new Float32Array(N), death = new Float32Array(N), span = new Float32Array(N), fresh = new Uint8Array(N);
   const owner = new Array(N).fill(null), free = new Int32Array(N); let nFree = 0, clock = 0, ids = 0, tokens = 0, inReach = 1;
@@ -130,7 +176,7 @@ export function createFleet(ctx) {
   // ---------- Formations and orders ----------
   const SHAPE = { patrol: 'helix', screen: 'wall', strike: 'cone', envelop: 'shell', wall: 'wall', scatter: 'swarm' };
   function morph(f, shape, r) {
-    if (r) f.rGoal = r; if (f.shape === shape) return;
+    const K = f.spec; if (r) f.rGoal = (K.id === 1 ? Math.min(r, f.baseR) : r) * K.tight; if (K.only && shape !== 'shell') shape = K.only; if (f.shape === shape) return;
     // Interrupted morphs start from where the ships really are: steering hides the jump
     f.from = f.shape; f.shape = shape; f.mT = 0;
   }
@@ -141,18 +187,19 @@ export function createFleet(ctx) {
     if (o.guard) f.guard = o.guard; if (o.dist) f.dist = o.dist;
     if (name === 'patrol') { f.pR = o.radius || f.pR || WORLD.ringR; f.pH = o.height ?? f.pH ?? 0; f.pS = o.speed ?? f.pS ?? 420; if (!same) f.pA = Math.atan2(f.center.x, f.center.z); }
     if (!same) { f.state = name === 'strike' ? 'gather' : name === 'envelop' ? 'chase' : name; f.sT = 0; if (name === 'envelop') f.shell = o.r || 2700; }
-    const s = o.shape || (same && f.shape) || SHAPE[name]; if (s) morph(f, s, o.r); else if (o.r) f.rGoal = o.r; if (!same && !o.r && name !== 'hold') f.rGoal = f.baseR * (name === 'scatter' ? 1.7 : 1);
+    const s = o.shape || (same && f.shape) || SHAPE[name]; if (s) morph(f, s, o.r); else if (o.r) f.rGoal = o.r * f.spec.tight; if (!same && !o.r && name !== 'hold') f.rGoal = f.baseR * f.spec.tight * (name === 'scatter' && f.kind !== 'bulwark' ? 1.7 : 1);
     return f;
   }
-  function spawn({ n = 64, at, shape = 'sphere', tag = '', region = 0, order: ord, guard = null, r, from = null, face = null } = {}) {
+  function spawn({ n = 64, at, shape = 'sphere', tag = '', region = 0, order: ord, guard = null, r, from = null, face = null, kind = 'dart' } = {}) {
+    const spec = KIND[kind] || KIND.dart; if (spec === KIND.dart) kind = 'dart'; if (spec.only && shape !== 'shell') shape = spec.only;
     n = Math.min(n | 0, nFree, HEXN - 2); if (n < 1 || formations.length >= MAXF) return null;
-    const f = { id: ++ids, tag, alive: n, size: n, center: V().copy(from || at), vel: V(), radius: r || 128 * Math.sqrt(n), extent: 0, shape, from: shape, mT: 9, region, order: 'hold', guard, dist: 6000, coord: coordOf.get(region) ?? 1, subverted: 0, state: 'hold', analyzed: false, detected: false,
+    const f = { id: ++ids, tag, kind, spec, lunging: 0, alive: n, size: n, center: V().copy(from || at), vel: V(), radius: r || 128 * Math.sqrt(n), extent: 0, shape, from: shape, mT: 9, region, order: 'hold', guard, dist: 6000, coord: coordOf.get(region) ?? 1, subverted: 0, state: 'hold', analyzed: false, detected: false,
       at: V().copy(at), face: V(), hasFace: false, fx: V(1, 0, 0), fy: V(0, 1, 0), fz: V(0, 0, 1), m: new Int32Array(n), slots: n, cd: rnd(1, VOLLEY), sT: 0, reT: 0, dirty: false, leader: -1, headless: 0, probeDist: 1e9, closure: 0, shell: 2700, rGoal: 0, baseR: 0, pR: 0, pH: undefined, pS: undefined, pA: 0, phase: Math.random() * 40, foeT: 0, prey: null, charging: 0, speed: 0 };
-    f.baseR = f.rGoal = f.radius; f.fz.copy(face || (at.lengthSq() ? at : w1.set(0, 0, 1))).normalize(); square(f, w1.set(0, 1, 0));
+    f.baseR = f.radius; f.rGoal = f.radius *= spec.tight; f.fz.copy(face || (at.lengthSq() ? at : w1.set(0, 0, 1))).normalize(); square(f, w1.set(0, 1, 0));
     for (let j = 0; j < n; j++) {
       const i = free[--nFree], k = i * 3; f.m[j] = i; owner[i] = f; st[i] = 1; seed[i] = Math.random(); slot[i] = j; chg[i] = stun[i] = death[i] = 0; wait[i] = -1; fresh[i] = 1; vel.fill(0, k, k + 3); acc.fill(0, k, k + 3);
       if (from) { w1.randomDirection().multiplyScalar(60 + j * 5); } else { slotAt(shape, j, n, f.radius, seed[i], clock + f.phase); w1.set(0, 0, 0).addScaledVector(f.fx, sx).addScaledVector(f.fy, sy).addScaledVector(f.fz, sz); }
-      w1.add(f.center).toArray(pos, k); w1.toArray(tgt, k); f.fz.toArray(dir, k);
+      w1.add(f.center).toArray(pos, k); w1.toArray(tgt, k); w1.toArray(t1, k); w1.toArray(t2, k); lun[i] = 0; f.fz.toArray(dir, k);
     }
     f.leader = f.m[0]; f.extent = f.radius * 2; formations.push(f); if (ord || guard) order(f, ord || 'screen', { guard, at, shape: ord && ord !== 'hold' ? undefined : shape, r }); return f;
   }
@@ -185,6 +232,7 @@ export function createFleet(ctx) {
     drive(f, dt, top, slew);
   }
   function drive(f, dt, top, slew) {
+    top *= f.spec.top;
     const c = f.center; w1.copy(goal).sub(c); let L = w1.length();
     if (L > 1500) { // around the planet, never through it
       w2.copy(w1).divideScalar(L); const t = -c.dot(w2); if (t > 0 && t < L) { w3.copy(c).addScaledVector(w2, t); const m = w3.length(); if (m < CLEAR) { if (m < 1) w3.set(0, 1, 0); else w3.divideScalar(m); w1.copy(w3).multiplyScalar(CLEAR + 5000).sub(c); L = Math.max(w1.length(), 3000); w1.setLength(L); } }
@@ -224,7 +272,7 @@ export function createFleet(ctx) {
     const ragged = 1 - f.coord, co = (coordOf.get(f.region) ?? 1) * (f.leader < 0 ? .35 : 1) * (f.order === 'scatter' ? .15 : 1); f.coord += (co - f.coord) * (1 - Math.exp(-1.1 * dt));
     const T = clock + f.phase, R = f.radius, cx = f.center.x, cy = f.center.y, cz = f.center.z, vx = f.vel.x, vy = f.vel.y, vz = f.vel.z, fx = f.fx, fy = f.fy, fz = f.fz;
     const N1 = f.slots, morphing = f.mT < 4, sameA = f.shape === f.from, idt = 1 / Math.max(dt, 1e-3), engaged = f.probeDist < F.reach * 1.5 && f.state !== 'break' && f.order !== 'scatter' && f.order !== 'patrol';
-    const close = f.probeDist < f.extent + 1000, fast = pSpeed > 2600, gain = 1.15 * (1 - .62 * ragged), agile = AGILE * (f.state === 'break' ? 1.35 : 1), am = ACC * dt, turn = 1 - Math.exp(-3.4 * dt), damp = 1 - Math.exp(-6 * dt); let ext = 0;
+    const close = f.probeDist < f.extent + 1000, fast = pSpeed > 2600, gain = 1.15 * (1 - .62 * ragged), K = f.spec, agile = AGILE * K.agile * (f.state === 'break' ? 1.35 : 1), am = ACC * K.acc * dt, bomb = K.id === 2 && f.subverted <= 0 && F.fireRate > 0 && f.probeDist < f.extent + LUNGE.from, turn = 1 - Math.exp(-3.4 * dt), damp = 1 - Math.exp(-6 * dt); let ext = 0, diving = 0;
     for (let j = 0; j < n; j++) {
       const i = m[j], k = i * 3, sd = seed[i];
       const s = slot[i]; slotAt(f.shape, s, N1, R, sd, T); let lx = sx, ly = sy, lz = sz;
@@ -232,7 +280,11 @@ export function createFleet(ctx) {
       if (ragged > .02) { const a = sd * 77, g = ragged * 520; lx += Math.sin(T * .5 + a) * g; ly += Math.sin(T * .43 + a * 2.3) * g; lz += Math.cos(T * .37 + a * 3.1) * g; }
       const tx = cx + fx.x * lx + fy.x * ly + fz.x * lz, ty = cy + fx.y * lx + fy.y * ly + fz.y * lz, tz = cz + fx.z * lx + fy.z * ly + fz.z * lz;
       let x = pos[k], y = pos[k + 1], z = pos[k + 2], ux = vel[k], uy = vel[k + 1], uz = vel[k + 2];
-      if (stun[i] > 0) { stun[i] -= dt; const q = Math.exp(-.35 * dt); ux *= q; uy *= q; uz *= q; }
+      if (stun[i] > 0) { stun[i] -= dt; const q = Math.exp(-.35 * dt); ux *= q; uy *= q; uz *= q; lun[i] = Math.min(lun[i], 0); }
+      else if (lun[i] > 0) { // straight at where the probe will be, all it has
+        const X = pp.x - x, Y = pp.y - y, Z = pp.z - z, eta = Math.min(1.6, Math.sqrt(X * X + Y * Y + Z * Z) / LUNGE.speed); let ax = X + pv.x * eta, ay = Y + pv.y * eta, az = Z + pv.z * eta, l = LUNGE.speed / (Math.sqrt(ax * ax + ay * ay + az * az) + 1);
+        ax = ax * l - ux; ay = ay * l - uy; az = az * l - uz; l = Math.sqrt(ax * ax + ay * ay + az * az); const q = Math.min(1, LUNGE.acc * dt / (l + 1e-6)); ux += ax * q; uy += ay * q; uz += az * q; if ((lun[i] -= dt) <= 0) lun[i] = -rnd(2, 5); else diving++;
+      }
       else {
         // follow the moving slot: its own velocity plus the error, within what a ship can do
         let ax = fresh[i] ? 0 : (tx - tgt[k]) * idt - vx, ay = fresh[i] ? 0 : (ty - tgt[k + 1]) * idt - vy, az = fresh[i] ? 0 : (tz - tgt[k + 2]) * idt - vz, l = ax * ax + ay * ay + az * az; if (l > 250000) { l = 500 / Math.sqrt(l); ax *= l; ay *= l; az *= l; }
@@ -240,12 +292,14 @@ export function createFleet(ctx) {
         ax += vx - ux; ay += vy - uy; az += vz - uz; l = Math.sqrt(ax * ax + ay * ay + az * az); const q = l > am ? am / l : 1; ax *= q; ay *= q; az *= q; ux += ax; uy += ay; uz += az;
         const e = idt * damp; acc[k] += ax * e - acc[k] * damp; acc[k + 1] += ay * e - acc[k + 1] * damp; acc[k + 2] += az * e - acc[k + 2] * damp;
       }
+      if (lun[i] < 0) lun[i] = Math.min(0, lun[i] + dt);
       fresh[i] = 0; tgt[k] = tx; tgt[k + 1] = ty; tgt[k + 2] = tz;
       const dx = pp.x - x, dy = pp.y - y, dz = pp.z - z;
+      if (bomb && lun[i] === 0 && f.lunging + diving < LUNGE.max * 2 && diving < LUNGE.max && dx * dx + dy * dy + dz * dz < LUNGE.from * LUNGE.from && Math.random() < dt * .35) { lun[i] = rnd(2.2, 3.4); diving++; if (!f.lunging) F.onLunge(f); }
       if (close && fast) { const d2 = dx * dx + dy * dy + dz * dz; if (d2 < 360000) { // the ranks burst open around it, sideways from its path
         const a = (dx * pv.x + dy * pv.y + dz * pv.z) / (pSpeed * pSpeed), ox = a * pv.x - dx, oy = a * pv.y - dy, oz = a * pv.z - dz, l = Math.sqrt(ox * ox + oy * oy + oz * oz) + 1, h = (1 - Math.sqrt(d2) / 600) * 14000 * dt / l; ux += ox * h; uy += oy * h; uz += oz * h; if (h * l > 40) { chg[i] = 0; wait[i] = -1; } } }
       x += ux * dt; y += uy * dt; z += uz * dt; const h2 = x * x + y * y + z * z; if (h2 < FLOOR * FLOOR) { const h = FLOOR / Math.sqrt(h2 + 1); x *= h; y *= h; z *= h; }
-      pos[k] = x; pos[k + 1] = y; pos[k + 2] = z; vel[k] = ux; vel[k + 1] = uy; vel[k + 2] = uz;
+      pos[k] = x; pos[k + 1] = y; pos[k + 2] = z; vel[k] = ux; vel[k + 1] = uy; vel[k + 2] = uz; trail(k, dt);
       const ex = x - f.center.x, ey = y - f.center.y, ez = z - f.center.z, e2 = ex * ex + ey * ey + ez * ez; if (e2 > ext) ext = e2;
       // nose: at the probe in a fight, along the flight path otherwise
       let hx, hy, hz; const v2 = ux * ux + uy * uy + uz * uz; if (engaged || chg[i] > 0) { hx = dx; hy = dy; hz = dz; } else if (v2 > 6400) { hx = ux; hy = uy; hz = uz; } else { hx = fz.x; hy = fz.y; hz = fz.z; }
@@ -254,13 +308,18 @@ export function createFleet(ctx) {
       if (wait[i] >= 0 && (wait[i] -= dt) < 0) { wait[i] = -1; chg[i] = .001; }
       if (chg[i] > 0) { chg[i] += dt / CHARGE; if (chg[i] >= 1) { chg[i] = 0; if (tokens >= 1 && f.subverted <= 0 && F.fireRate > 0) { tokens--; w1.set(x + dir[k] * 34, y + dir[k + 1] * 34, z + dir[k + 2] * 34); F.onFire(w1, f, f.coord); } } }
     }
-    f.extent = Math.sqrt(ext);
+    f.extent = Math.sqrt(ext); f.lunging = diving;
+  }
+  // Two points that follow the ship with a delay. Hard turns stretch the ribbon
+  function trail(k, dt) {
+    const a = Math.sqrt(acc[k] * acc[k] + acc[k + 1] * acc[k + 1] + acc[k + 2] * acc[k + 2]), g = 1 - Math.exp(-dt / (.42 + .5 * Math.min(1, a / 260)));
+    for (let j = k; j < k + 3; j++) { t1[j] += (pos[j] - t1[j]) * g; t2[j] += (t1[j] - t2[j]) * g; }
   }
 
   // ---------- Fire control: synchronised volleys while the lattice holds, single nervous shots when it does not ----------
   function fire(f, dt) {
-    if (F.fireRate <= 0 || f.subverted > 0 || !f.alive || f.probeDist > F.reach + f.extent * .5 || f.order === 'scatter' && f.coord < .05) return false;
-    if ((f.cd -= dt * F.fireRate) > 0) return true; const sync = f.coord > .5, share = F.budget * VOLLEY / F.fireRate / Math.max(inReach, 1) * .9;
+    if (F.fireRate <= 0 || !f.spec.share || f.subverted > 0 || !f.alive || f.probeDist > F.reach + f.extent * .5 || f.order === 'scatter' && f.coord < .05) return false;
+    if ((f.cd -= dt * F.fireRate) > 0) return true; const sync = f.coord > .5, share = F.budget * VOLLEY / F.fireRate / Math.max(inReach, 1) * .9 * f.spec.share;
     if (sync) { const n = Math.min(f.alive, Math.max(3, Math.min(share, 46))), step = f.alive / n, off = Math.random() * step; let any = false;
       for (let j = off; j < f.alive; j += step) { const i = f.m[j | 0], k = i * 3; if (stun[i] > 0 || chg[i] > 0) continue; const x = pos[k] - pp.x, y = pos[k + 1] - pp.y, z = pos[k + 2] - pp.z; if (x * x + y * y + z * z > F.reach * F.reach) continue; wait[i] = slot[i] / f.slots * WAVE; any = true; }
       f.cd = VOLLEY * rnd(.92, 1.1); if (any) { f.charging = CHARGE + WAVE; F.onCharge(f); }
@@ -271,14 +330,14 @@ export function createFleet(ctx) {
   // ---------- Queries and consequences ----------
   const hitP = V(), hitV = V(), found = { i: -1, pos: V(), vel: V(), dist: 0, ang: 0, formation: null, leader: false };
   function sweep(o, p, rad, cb) {
-    const ax = p.x - o.x, ay = p.y - o.y, az = p.z - o.z, L = ax * ax + ay * ay + az * az, iL = L > 0 ? 1 / L : 0, r = rad + SHIP_R; let hits = 0;
-    for (let a = 0; a < formations.length; a++) { const f = formations[a]; if (!f.alive) continue; const c = f.center, B = f.extent + r + 60; let x = c.x - o.x, y = c.y - o.y, z = c.z - o.z, t = clamp((x * ax + y * ay + z * az) * iL, 0, 1); x -= ax * t; y -= ay * t; z -= az * t; if (x * x + y * y + z * z > B * B) continue;
+    const ax = p.x - o.x, ay = p.y - o.y, az = p.z - o.z, L = ax * ax + ay * ay + az * az, iL = L > 0 ? 1 / L : 0, iK = rad; let hits = 0;
+    for (let a = 0; a < formations.length; a++) { const f = formations[a]; if (!f.alive) continue; const r = iK + f.spec.r, c = f.center, B = f.extent + r + 60; let x = c.x - o.x, y = c.y - o.y, z = c.z - o.z, t = clamp((x * ax + y * ay + z * az) * iL, 0, 1); x -= ax * t; y -= ay * t; z -= az * t; if (x * x + y * y + z * z > B * B) continue;
       for (let j = 0, m = f.m, n = f.alive; j < n; j++) { const i = m[j]; if (st[i] !== 1 || owner[i] !== f) continue; const k = i * 3, X = pos[k] - o.x, Y = pos[k + 1] - o.y, Z = pos[k + 2] - o.z; t = clamp((X * ax + Y * ay + Z * az) * iL, 0, 1); x = X - ax * t; y = Y - ay * t; z = Z - az * t; const rr = i === f.leader ? r + 25 : r; if (x * x + y * y + z * z > rr * rr) continue;
         hits++; hitP.fromArray(pos, k); hitV.fromArray(vel, k); if (cb(i, hitP, hitV, f) === false) return hits; } }
     return hits;
   }
   function kill(i, imp, kind = 'bolt') {
-    if (st[i] !== 1) return false; const k = i * 3, f = owner[i]; st[i] = 2; death[i] = .001; span[i] = rnd(2.2, 3.8); chg[i] = 0; wait[i] = -1; vel[k] *= .7; vel[k + 1] *= .7; vel[k + 2] *= .7; if (imp) { vel[k] += imp.x; vel[k + 1] += imp.y; vel[k + 2] += imp.z; }
+    if (st[i] !== 1) return false; const k = i * 3, f = owner[i]; st[i] = 2; death[i] = .001; span[i] = rnd(2.8, 4.4); lun[i] = 0; chg[i] = 0; wait[i] = -1; vel[k] *= .7; vel[k + 1] *= .7; vel[k + 2] *= .7; if (imp) { vel[k] += imp.x; vel[k + 1] += imp.y; vel[k + 2] += imp.z; }
     F.aliveCount--; F.killed++; killV.fromArray(pos, k); killW.fromArray(vel, k); F.onKill(killV, killW, f, kind); return true;
   }
   const killV = V(), killW = V();
@@ -294,7 +353,7 @@ export function createFleet(ctx) {
   const pushAt = V(); let pushR = 0, pushS = 0, pushT = 0;
   const shove = (i, p) => { const k = i * 3, x = p.x - pushAt.x, y = p.y - pushAt.y, z = p.z - pushAt.z, l = Math.sqrt(x * x + y * y + z * z) + 1, s = pushS * (1 - .7 * l / pushR) / l; vel[k] += x * s; vel[k + 1] += y * s; vel[k + 2] += z * s; stun[i] = Math.max(stun[i], pushT * (1 - .5 * l / pushR)); chg[i] = 0; wait[i] = -1; };
 
-  // ---------- Drawing: two hull meshes by distance, one pass of lights for every ship ----------
+  // ---------- Drawing: per kind two hull meshes by distance; one pass of lights and one of ribbons for every ship. 8 calls at most ----------
   const STRIDE = 13, U = { t: { value: 0 }, sun: { value: SUN }, plated: { value: 0 }, coated: { value: 0 }, px: { value: .002 } };
   function layer(geo, mat, order) {
     const buf = new THREE.InstancedInterleavedBuffer(new Float32Array(N * STRIDE), STRIDE, 1); buf.setUsage(THREE.DynamicDrawUsage); const g = new THREE.InstancedBufferGeometry();
@@ -303,24 +362,26 @@ export function createFleet(ctx) {
   }
   const hullM = new THREE.ShaderMaterial({ vertexShader: HULL_V, fragmentShader: HULL_F, uniforms: U, side: THREE.DoubleSide });
   const lightM = new THREE.ShaderMaterial({ vertexShader: LIGHT_V, fragmentShader: LIGHT_F, uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
-  const hull = g => [['position', g.P, 3], ['normal', g.N, 3], ['color', g.C, 3], ['k', g.K, 1]];
-  const quad = new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, -1, 0, 1, 1, 0, -1, 1, 0, -1, 0, 1, 1, 0, 1, 1, 1, 1, -1, 0, 1, 1, 1, 1, -1, 1, 1]);
-  const nearL = layer(hull(nearGeo()), hullM, 0), midL = layer(hull(midGeo()), hullM, 0), lights = layer([['position', new Float32Array(36), 3], ['q', quad, 3]], lightM, 5), size = new THREE.Vector2();
-  const NEAR2 = 3200 ** 2, MID2 = 15000 ** 2, NEAR_MAX = N > 2000 ? 700 : 300;
+  const ribM = new THREE.ShaderMaterial({ vertexShader: RIB_V, fragmentShader: RIB_F, uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+  const SEG = N > 2000 ? 10 : 6, strip = []; for (let i = 0; i < SEG; i++) { const a = i / SEG, b = (i + 1) / SEG; strip.push(-1, a, 1, a, 1, b, -1, a, 1, b, -1, b); }
+  const flat = a => [['position', new Float32Array(a.length / 2 * 3), 3], ['q', new Float32Array(a), 2]], size = new THREE.Vector2();
+  const nearL = [dartNear, bulNear, sapNear].map(g => layer(g(), hullM, 0)), midL = [dartMid, bulMid, sapMid].map(g => layer(g(), hullM, 0)), lights = layer(flat([-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1]), lightM, 6), ribs = layer(flat(strip), ribM, 5);
+  const layers = [...nearL, ...midL, lights, ribs], NEAR2 = 3000 ** 2, MID2 = 15000 ** 2, NEAR_MAX = N > 2000 ? 420 : 160;
   function put(L, k, ux, uy, uz, c, d, t, w) { const a = L.a; let o = L.n++ * STRIDE; a[o++] = pos[k]; a[o++] = pos[k + 1]; a[o++] = pos[k + 2]; a[o++] = dir[k]; a[o++] = dir[k + 1]; a[o++] = dir[k + 2]; a[o++] = ux; a[o++] = uy; a[o++] = uz; a[o++] = c; a[o++] = d; a[o++] = t; a[o] = w; }
+  function ribbon(k, c, d, t, w) { const a = ribs.a; let o = ribs.n++ * STRIDE; a[o++] = pos[k]; a[o++] = pos[k + 1]; a[o++] = pos[k + 2]; a[o++] = t1[k]; a[o++] = t1[k + 1]; a[o++] = t1[k + 2]; a[o++] = t2[k]; a[o++] = t2[k + 1]; a[o++] = t2[k + 2]; a[o++] = c; a[o++] = d; a[o++] = t; a[o] = w; }
   function draw() {
-    nearL.n = midL.n = lights.n = 0; const c = camera.position, e = camera.matrixWorld.elements, bx = e[8], by = e[9], bz = e[10];
+    for (const L of layers) L.n = 0; let close = 0; const c = camera.position, e = camera.matrixWorld.elements, bx = e[8], by = e[9], bz = e[10];
     renderer.getDrawingBufferSize(size); U.px.value = 2 * Math.tan(camera.fov * Math.PI / 360) / Math.max(size.y, 1) * Math.max(1, size.y / 900); U.t.value = clock % 1000;
     for (let i = 0; i < N; i++) {
-      if (!st[i]) continue; const k = i * 3, f = owner[i], dead = st[i] === 2 ? death[i] : 0, sub = f && f.subverted > 0 ? Math.min(1, f.subverted) : 0, w = seed[i] * .999 + (f && f.leader === i ? 2 : 0); let ch = chg[i];
-      if (!dead && f) { const s = Math.sin(clock * 2.1 - slot[i] / f.slots * 8 + f.phase); if (s > .8) { const p = (s - .8) * 1.5 * f.coord; if (p > ch) ch = p; } } // one pulse of light travelling through all of them
+      if (!st[i]) continue; const k = i * 3, f = owner[i], dead = st[i] === 2 ? death[i] : 0, K = f ? f.spec : KIND.dart, sub = K.id * 2 + (f && f.subverted > 0 ? Math.min(1, f.subverted) : 0), w = seed[i] * .999 + (f && f.leader === i ? 2 : 0); let ch = lun[i] > 0 ? .95 : chg[i];
+      if (!dead && f && !K.id) { const s = Math.sin(clock * 2.1 - slot[i] / f.slots * 8 + f.phase); if (s > .8) { const p = (s - .8) * 1.5 * f.coord; if (p > ch) ch = p; } } // one pulse of light travelling through all of them
       const x = pos[k] - c.x, y = pos[k + 1] - c.y, z = pos[k + 2] - c.z, d2 = x * x + y * y + z * z, behind = x * bx + y * by + z * bz; if (behind > 700 || dead && d2 < 25600) continue;
-      put(lights, k, vel[k], vel[k + 1], vel[k + 2], ch, dead, sub, w); if (d2 > MID2) continue;
-      const a = f ? f.fy : THREE.Object3D.DEFAULT_UP, g = 1 / 520; put(d2 < NEAR2 && nearL.n < NEAR_MAX ? nearL : midL, k, a.x + acc[k] * g, a.y + acc[k + 1] * g, a.z + acc[k + 2] * g, ch, dead, sub, w);
+      put(lights, k, f ? f.fy.x : 0, f ? f.fy.y : 1, f ? f.fy.z : 0, ch, dead, sub, w); ribbon(k, ch, dead, sub, w); const dl = d2 * K.lod; if (dl > MID2) continue;
+      const a = f ? f.fy : THREE.Object3D.DEFAULT_UP, g = 1 / 520; put(dl < NEAR2 && close < NEAR_MAX && ++close ? nearL[K.id] : midL[K.id], k, a.x + acc[k] * g, a.y + acc[k + 1] * g, a.z + acc[k + 2] * g, ch, dead, sub, w);
     }
     for (const L of layers) { L.g.instanceCount = L.n; L.m.visible = L.n > 0; L.range.count = L.n * STRIDE; const r = L.buf.updateRanges; if (r) { r.length = 0; r[0] = L.range; } L.buf.needsUpdate = true; }
   }
-  const layers = [nearL, midL, lights], ZERO = V();
+  const ZERO = V();
 
   function reset() {
     nFree = 0; for (let i = N - 1; i >= 0; i--) { free[nFree++] = i; st[i] = 0; owner[i] = null; } formations.length = 0; coordOf.clear(); F.aliveCount = F.killed = 0; tokens = 0; F.fireRate = 1; look.pT = look.cT = 0; for (const L of layers) L.g.instanceCount = 0;
@@ -331,16 +392,16 @@ export function createFleet(ctx) {
     let near = 0;
     for (let a = formations.length - 1; a >= 0; a--) { const f = formations[a]; if (f.charging > 0) f.charging -= dt; command(f, dt); fly(f, dt); if (!f.alive) { formations.splice(a, 1); F.onFormationLost(f); continue; } if (fire(f, dt)) near++; }
     inReach = near; F.charging = 0; for (const f of formations) if (f.charging > 0) F.charging++;
-    for (let i = 0; i < N; i++) if (st[i] === 2) { const k = i * 3; death[i] += dt / span[i]; if (death[i] >= 1) { st[i] = 0; owner[i] = null; free[nFree++] = i; continue; } pos[k] += vel[k] * dt; pos[k + 1] += vel[k + 1] * dt; pos[k + 2] += vel[k + 2] * dt; }
+    for (let i = 0; i < N; i++) if (st[i] === 2) { const k = i * 3; death[i] += dt / span[i]; if (death[i] >= 1) { st[i] = 0; owner[i] = null; free[nFree++] = i; continue; } pos[k] += vel[k] * dt; pos[k + 1] += vel[k + 1] * dt; pos[k + 2] += vel[k + 2] * dt; trail(k, dt); }
     draw();
   }
 
   const nop = () => {};
   const F = {
     formations, aliveCount: 0, killed: 0, capacity: N, charging: 0, reach: 9000, fireRate: 1, budget: 90,
-    onFire: nop, onKill: nop, onCharge: nop, onSubFire: nop, onLeaderLost: nop, onFormationLost: nop,
+    onFire: nop, onKill: nop, onCharge: nop, onSubFire: nop, onLunge: nop, onLeaderLost: nop, onFormationLost: nop,
     spawn(o) { const f = spawn(o); if (f) F.aliveCount += f.size; return f; }, order, update, sweep, kill, pick, within, reset, draw,
-    get(i, p, v) { p?.fromArray(pos, i * 3); v?.fromArray(vel, i * 3); return st[i] === 1; }, isLeader: i => owner[i]?.leader === i, formationOf: i => st[i] === 1 ? owner[i] : null,
+    get(i, p, v) { p?.fromArray(pos, i * 3); v?.fromArray(vel, i * 3); return st[i] === 1; }, isLeader: i => owner[i]?.leader === i, lunging: i => st[i] === 1 && lun[i] > 0, formationOf: i => st[i] === 1 ? owner[i] : null,
     push(p, r, speed, s = 2) { pushAt.copy(p); pushR = r; pushS = speed; pushT = s; return within(p, r, shove); },
     subvert(f, s) { if (f) { f.subverted = s; f.prey = null; f.foeT = 0; } }, setCoord(region, v) { coordOf.set(region, clamp(v, 0, 1)); },
     setLook({ plated, coated } = {}) { if (plated !== undefined) look.pT = plated ? 1 : 0; if (coated !== undefined) look.cT = coated ? 1 : 0; }, _pos: pos, _vel: vel, _state: st

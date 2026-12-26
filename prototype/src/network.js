@@ -18,7 +18,7 @@ export function createNetwork(g) { // g: the game object, see game.js
 
   N.reset = save => {
     N.mem = {}; N.raw = {}; for (const k in OBS) N.mem[k] = (save.mem[k] || 0) * .5;
-    N.act = {}; N.used = []; N.plan = N.last = null; N.evalT = 6; N.thinkT = 0; N.launchT = 16; N.budget = 85 + save.level * 15; N.approach.set(0, 0, 0); N.watched = N.lane = false; dress();
+    N.act = {}; N.used = []; N.plan = N.last = null; N.evalT = 6; N.thinkT = 0; N.launchT = 16; N.wave = 0; N.budget = 85 + save.level * 15; N.approach.set(0, 0, 0); N.watched = N.lane = false; dress();
   };
 
   // ---------- Learning ----------
@@ -56,14 +56,14 @@ export function createNetwork(g) { // g: the game object, see game.js
 
   // ---------- Deployment ----------
   const nearRelay = p => { let i = 0, m = 1e12; g.S.relays.forEach((r, k) => { const d = r.pos.distanceTo(p); if (d < m) { m = d; i = k; } }); return i; };
-  const add = (n, at, shape, tag, order, guard, r, home) => { const f = g.F.spawn({ n, at, shape, tag, order, guard, r, region: nearRelay(at) }); if (f) { f.home = home || guard; f.base = order; f.busy = 0; } return f; };
+  const add = (n, at, shape, tag, order, guard, r, home, kind = 'dart') => { const f = g.F.spawn({ n, at, kind, shape, tag, order, guard, r, region: nearRelay(at) }); if (f) { f.home = home || guard; f.base = order; f.busy = 0; } return f; };
   N.deploy = level => {
     const n = g.unit, S = g.S, dir = WORLD.start.clone().normalize(), side = new THREE.Vector3().crossVectors(dir, new THREE.Vector3(0, 1, 0)).normalize(), up = new THREE.Vector3().crossVectors(side, dir);
     // Vanguard: five formations across the arrival lane
-    [[-250, 100, 121000, 'wall'], [300, -150, 117500, 'disc'], [0, 250, 114000, 'ring'], [-200, -200, 110000, 'wall'], [150, 100, 106000, 'sphere']].forEach(([x, y, d, s]) => {
-      const f = add(Math.floor(n * 1.5), dir.clone().multiplyScalar(d).addScaledVector(side, x).addScaledVector(up, y), s, 'vanguard', 'hold', null, 860); if (f) { f.home = f.center.clone(); g.F.order(f, 'hold', { at: f.center.clone(), face: dir }); f.lane = d; } });
-    const around = (e, k, shapes, dist) => { for (let i = 0; i < k; i++) { const ang = i / k * 6.283 + .6; const out = e.pos.clone().normalize(), u = new THREE.Vector3(0, 1, 0).cross(out).lengthSq() > .01 ? new THREE.Vector3(0, 1, 0).cross(out).normalize() : new THREE.Vector3(1, 0, 0), v = out.clone().cross(u); add(n, e.pos.clone().addScaledVector(u, Math.cos(ang) * dist).addScaledVector(v, Math.sin(ang) * dist).addScaledVector(out, dist * .5), shapes[i % shapes.length], e.type, 'screen', e.pos, 760, e.pos); } };
-    S.anchors.forEach(e => around(e, 3, ['wall', 'ring', 'sphere'], 5200)); S.relays.forEach(e => around(e, 2, ['disc', 'helix'], 4600)); around(S.citadel, 4, ['ring', 'wall', 'sphere', 'cone'], 10500);
+    [[-250, 100, 121000, 'wall'], [300, -150, 117500, 'disc'], [0, 250, 114000, 'ring'], [-200, -200, 110000, 'wall', 'bulwark'], [150, 100, 106000, 'sphere']].forEach(([x, y, d, s, k]) => {
+      const f = add(Math.floor(n * 1.5), dir.clone().multiplyScalar(d).addScaledVector(side, x).addScaledVector(up, y), s, 'vanguard', 'hold', null, 860, null, k); if (f) { f.home = f.center.clone(); g.F.order(f, 'hold', { at: f.center.clone(), face: dir }); f.lane = d; } });
+    const around = (e, k, shapes, dist, kinds) => { for (let i = 0; i < k; i++) { const ang = i / k * 6.283 + .6; const out = e.pos.clone().normalize(), u = new THREE.Vector3(0, 1, 0).cross(out).lengthSq() > .01 ? new THREE.Vector3(0, 1, 0).cross(out).normalize() : new THREE.Vector3(1, 0, 0), v = out.clone().cross(u); add(n, e.pos.clone().addScaledVector(u, Math.cos(ang) * dist).addScaledVector(v, Math.sin(ang) * dist).addScaledVector(out, dist * .5), shapes[i % shapes.length], e.type, 'screen', e.pos, 760, e.pos, kinds[i % kinds.length]); } };
+    S.anchors.forEach(e => around(e, 3, ['wall', 'ring', 'sphere'], 5200, ['bulwark', 'dart', 'sapper'])); S.relays.forEach(e => around(e, 2, ['disc', 'swarm'], 4600, ['dart', 'sapper'])); around(S.citadel, 4, ['ring', 'wall', 'sphere', 'cone'], 10500, ['dart', 'bulwark', 'sapper', 'dart']);
     for (let i = 0; i < 4; i++) { const an = (i / 4 * 360 + 12) * Math.PI / 180, r = WORLD.ringR + 2600; const f = add(n, new THREE.Vector3(Math.sin(an) * r, 1600, Math.cos(an) * r), i % 2 ? 'helix' : 'disc', 'patrol', 'patrol', null, 900); if (f) { g.F.order(f, 'patrol', { radius: r, height: i % 2 ? -1800 : 1800, speed: 700 * (i % 2 ? 1 : -1) }); f.patrol = { radius: r, height: i % 2 ? -1800 : 1800, speed: 700 * (i % 2 ? 1 : -1) }; } }
     // Two wardens watch the outer relays at first; the rest arrive with the alarm
     S.wardens.forEach((w, i) => { w.alive = w.obj.visible = i < 2 + Math.min(2, level - 1); const e = [S.relays[0], S.relays[2], S.anchors[1], S.anchors[2], S.citadel, S.citadel][i]; w.post = e; w.pos.copy(e.pos).addScaledVector(a.copy(e.pos).normalize(), 3600).add(b.set(0, i % 2 ? 900 : -900, 0)); w.vel.set(0, 0, 0); w.obj.lookAt(WORLD.start); });
@@ -75,7 +75,7 @@ export function createNetwork(g) { // g: the game object, see game.js
   N.command = dt => {
     const F = g.F, S = g.S; for (const f of F.formations) if (f.busy > 0) f.busy -= dt;
     if (g.stage === 2 || g.stage === 3) {                               // carriers refill the lattice while they live
-      if ((N.launchT -= dt) <= 0) { N.launchT = T.launchGap / (1 + .15 * (g.save.level - 1)); for (const c of S.carriers) if (c.alive && F.aliveCount < g.q.ships - g.unit * 2) { const e = g.goal() || S.taps[0]; add(g.unit, c.pos, 'swarm', 'reserve', 'screen', e.pos, 1100, e.pos); } }
+      if ((N.launchT -= dt) <= 0) { N.launchT = T.launchGap / (1 + .15 * (g.save.level - 1)); for (const c of S.carriers) if (c.alive && F.aliveCount < g.q.ships - g.unit * 2) { const e = g.goal() || S.taps[0]; add(g.unit, c.pos, 'swarm', 'reserve', 'screen', e.pos, 1100, e.pos, ['dart', 'bulwark', 'dart', 'sapper'][N.wave++ % 4]); } }
     }
     if ((N.thinkT -= dt) > 0) return; N.thinkT = .7;
     if (g.stage === 0) return;

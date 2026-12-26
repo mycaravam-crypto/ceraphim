@@ -38,6 +38,8 @@ b{font-weight:600}
 #hint,#count{font-size:14px;line-height:1.25;color:var(--dim);margin-top:3px}
 #count{font-variant-numeric:tabular-nums}
 #hint{transition:opacity .6s}#hint.old{opacity:0}
+#aegis{display:flex;align-items:center;margin-top:8px;font-size:14px;color:#ffc080}#aegis.down{color:var(--ice)}
+#aegis::before{content:"";flex:none;width:54px;height:10px;margin-right:9px;background:linear-gradient(90deg,#ffb067 calc(var(--n)*9px),#cfeaff40 0);-webkit-mask:repeating-linear-gradient(90deg,#000 0 6px,#0000 6px 9px);mask:repeating-linear-gradient(90deg,#000 0 6px,#0000 6px 9px)}
 #counters{display:flex;flex-wrap:wrap;gap:2px 16px;margin-top:8px;font-size:14px;color:var(--amber)}
 #counters span::before{content:"";display:inline-block;width:7px;height:7px;margin-right:7px;border:1.5px solid;transform:rotate(45deg)}
 
@@ -79,6 +81,11 @@ kbd{font:inherit;font-size:13px;color:var(--dim);border:1px solid var(--line);bo
 #evolve b{width:32px;height:32px;border-radius:50%;background:var(--ink);color:var(--ice);display:grid;place-items:center}
 #evolve kbd{color:var(--ink);border-color:#0006;margin:0}
 
+/* The ram chain: its time is the upper half of the eye, its count sits beside it */
+#chain{position:absolute;left:calc(50% + var(--R) + 40px);top:50%;translate:0 -50%;opacity:0;transition:opacity .25s;white-space:nowrap;line-height:1}
+#chain.on{opacity:1;transition:none}
+#chain b{display:block;width:max-content;font-size:40px;font-weight:700;font-stretch:112%;font-variant-numeric:tabular-nums;transform-origin:0 100%;will-change:transform}
+#chain span{display:block;margin-top:4px;font-size:14px}
 /* Contacts */
 .mk{position:absolute;left:0;top:0;will-change:transform;color:var(--amber);opacity:.85}
 .mk svg,.mk i{filter:drop-shadow(0 0 2px #000)}
@@ -87,8 +94,8 @@ kbd{font:inherit;font-size:13px;color:var(--dim);border:1px solid var(--line);bo
 .mk i{position:absolute;left:-6px;top:-5px;width:0;height:0;border:5px solid #0000;border-left:12px solid currentColor;border-right:0}
 .mk span{position:absolute;left:15px;top:-9px;font-size:13px;line-height:18px;white-space:nowrap;color:var(--ice);font-variant-numeric:tabular-nums}
 .mk.left span{left:auto;right:15px}
-.mk.p{opacity:1}.mk.f{opacity:1;color:var(--ice)}.mk.f svg{opacity:0}.mk.th{color:var(--red);opacity:1}.mk.d1{color:var(--dim)}
-.mk.k-formation svg{width:14px;height:14px;left:-7px;top:-7px}
+.mk.p{opacity:1}.mk.f{opacity:1;color:var(--ice)}.mk.f svg{opacity:0}.mk.k-formation.f svg{opacity:1}.mk.th{color:var(--red);opacity:1}.mk.d1{color:var(--dim)}
+.mk.k-formation svg{width:16px;height:16px;left:-8px;top:-8px}
 
 /* Touch */
 #stick{position:absolute;left:calc(var(--l) + 60px);top:calc(100% - var(--b) - 60px);width:120px;height:120px;margin:-60px;border-radius:50%;border:1px solid #cfeaff66;background:radial-gradient(#0a161e22 55%,#cfeaff1c)}
@@ -170,6 +177,8 @@ noscript{position:fixed;inset:auto 20px 20px}
  #evolve{flex-direction:column;gap:3px;padding:0;right:calc(var(--r) - 8px);width:44px;font-size:13px;background:none;color:var(--ice);text-shadow:0 0 5px #000}
  #evolve b{width:44px;height:44px;font-size:18px;color:var(--ink);text-shadow:none;background:linear-gradient(#fff,#a9c3d0 46%,#6f8c9b 52%,#dceef7)}
 }
+@media(max-width:520px){#endR{gap:13px 20px;margin-top:22px}#endR dt{font-size:14px}#endR dd{font-size:22px}}
+@media(orientation:landscape){#endR{grid-template-columns:repeat(5,minmax(0,1fr))}}
 /* Poster on wide screens: words keep to the left half, the droplet and the world have the right */
 @media(orientation:landscape){
  #intro{background:linear-gradient(90deg,#04070bb0 20%,#04070b00 56%)}
@@ -188,6 +197,7 @@ noscript{position:fixed;inset:auto 20px 20px}
  h2{font-size:34px}
  .sheet .lead{margin-top:8px;font-size:16px}.go{min-height:52px;margin-top:14px;border-radius:220px 26px 26px 220px/26px}
  #keys{margin-top:14px;gap:6px 20px;font-size:14px;line-height:1.2}
+ #chain b{font-size:34px}#chain span{font-size:13px}#aegis{margin-top:4px;font-size:13px}#endR dt{font-size:13px}
  .cols,#endR{margin-top:18px}.acts{margin-top:16px}#endR{gap:8px 24px}#endR dd{font-size:21px}#evoList{margin-top:12px}
  #cine::before,#cine::after{height:7vh}#cine p{bottom:calc(7vh + 50px)}
 }

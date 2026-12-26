@@ -40,35 +40,50 @@ const plateTex = () => dataTex(256, (d, n) => {
 });
 
 // ---------- Geometry kit ----------
-// aux = (chunk, glow strength, glow kind). kind 0 steady, 1 follows `charge`, 2 blinks, 3 engine
+// aux = (chunk, glow strength, glow kind, material). kind 0 steady, 1 follows `charge`, 2 blinks, 3 engine, 4 running landing light
+// material 0 plating, 1 pale ceramic, 2 bare bronze, 3 ribbed radiator
 const BP = [], BN = [], BU = []; // unit box: 24 vertices
 for (const [n, u, v] of [[[1, 0, 0], [0, 0, -1], [0, 1, 0]], [[-1, 0, 0], [0, 0, 1], [0, 1, 0]], [[0, 1, 0], [1, 0, 0], [0, 0, -1]], [[0, -1, 0], [1, 0, 0], [0, 0, 1]], [[0, 0, 1], [1, 0, 0], [0, 1, 0]], [[0, 0, -1], [-1, 0, 0], [0, 1, 0]]])
   for (const [a, b] of [[-.5, -.5], [.5, -.5], [.5, .5], [-.5, .5]]) { BP.push([0, 1, 2].map(i => n[i] * .5 + u[i] * a + v[i] * b)); BN.push(n); BU.push([u, v, a, b]); }
 const c0 = new THREE.Color(), v0 = V(), n0 = V(), e0 = new THREE.Euler(), m0 = new THREE.Matrix4(), q0 = new THREE.Quaternion(), s1 = V(1, 1, 1);
-const TONES = [0x878f94, COL.hullMid, COL.hullMid, 0x5c646a, 0x50585e, 0x454d53];
+const TONES = [0x8b9296, COL.hullMid, COL.hullMid, 0x5c646a, 0x50585e, 0x454d53, 0x6f6a62];
+let DT = 1; // detail: 1 = close range, below .3 = distant version (no ambient occlusion, fewer sides, little cladding)
+const DTN = n => Math.max(1, Math.round(n * DT));
 class Kit {
   constructor() { this.p = []; this.n = []; this.c = []; this.u = []; this.a = []; this.i = []; this.w = []; this.wc = []; this.m = new THREE.Matrix4(); this.ch = 0; this.solids = []; }
   at(x, y, z, rx, ry, rz, fn) { const o = this.m.clone(); this.m.multiply(new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), s1)); fn(); this.m = o; return this; }
   _m(x, y, z, o) { return m0.compose(v0.set(x, y, z), q0.setFromEuler(e0.set(o.rx || 0, o.ry || 0, o.rz || 0)), s1).premultiply(this.m); }
-  _tint(o) { c0.set(o.col ?? pick(TONES)); if (!o.glow) c0.multiplyScalar(o.tone ?? rnd(.78, 1.1)); return c0; }
+  _tint(o) { const k = R(); this.mt = o.mat ?? (o.glow || o.solid ? 0 : k < .1 ? 1 : k < .17 ? 2 : k < .25 ? 3 : 0); c0.set(o.col ?? pick(TONES)); if (!o.glow) c0.multiplyScalar(o.tone ?? rnd(.78, 1.1)); return c0; }
   _v(x, y, z, nx, ny, nz, u, v, m, c, o) {
     v0.set(x, y, z).applyMatrix4(m); n0.set(nx, ny, nz).transformDirection(m);
-    this.p.push(v0.x, v0.y, v0.z); this.n.push(n0.x, n0.y, n0.z); this.c.push(c.r, c.g, c.b); this.u.push(u, v); this.a.push(o.ch ?? this.ch, o.glow || 0, o.kind || 0);
+    this.p.push(v0.x, v0.y, v0.z); this.n.push(n0.x, n0.y, n0.z); this.c.push(c.r, c.g, c.b); this.u.push(u, v); this.a.push(o.ch ?? this.ch, o.glow || 0, o.kind || 0, this.mt);
   }
   _line(m, o, ...pts) { for (const p of pts) { v0.set(...p).applyMatrix4(m); this.w.push(v0.x, v0.y, v0.z); this.wc.push(o.ch ?? this.ch); } }
   // o: col, tone, glow, kind, ch, rx, ry, rz, solid, wire, taper (top scale)
   box(w, h, d, x = 0, y = 0, z = 0, o = {}) {
     const m = this._m(x, y, z, o), c = this._tint(o), b = this.p.length / 3, D = [w, h, d], tp = o.taper ?? 1, ou = rnd(0, 900), ov = Math.floor(R() * 40) * 7.5;
+    if (o.solid && !o.plain && Math.min(w, h, d) > 50) this._hull(D, m, c, o, tp, ou, ov); else {
     for (let i = 0; i < 24; i++) {
       const p = BP[i], n = BN[i], [u, v, a, bb] = BU[i], k = p[1] > 0 ? tp : 1, ul = Math.abs(u[0]) * w + Math.abs(u[1]) * h + Math.abs(u[2]) * d, vl = Math.abs(v[0]) * w + Math.abs(v[1]) * h + Math.abs(v[2]) * d;
       this._v(p[0] * D[0] * k, p[1] * D[1], p[2] * D[2] * k, n[0], n[1], n[2], (a + .5) * ul + ou, (bb + .5) * vl + ov, m, c, o);
     }
-    for (let f = 0; f < 6; f++) { const q = b + f * 4; this.i.push(q, q + 1, q + 2, q, q + 2, q + 3); }
+    for (let f = 0; f < 6; f++) { const q = b + f * 4; this.i.push(q, q + 1, q + 2, q, q + 2, q + 3); } }
     if (o.wire) { const P = (i, j, k) => [i * w / 2 * (j > 0 ? tp : 1), j * h / 2, k * d / 2 * (j > 0 ? tp : 1)]; for (const s of [-1, 1]) for (const t of [-1, 1]) this._line(m, o, P(-1, s, t), P(1, s, t), P(s, -1, t), P(s, 1, t), P(s, t, -1), P(s, t, 1)); }
     if (o.solid) this.solids.push({ k: 'b', inv: m.clone().invert(), a: w / 2 * (1 + tp) / 2, b: h / 2, c: d / 2 * (1 + tp) / 2, ch: o.ch ?? this.ch });
     return this;
   }
+  // Box with cut edges along its longest axis and drawn-in ends
+  _hull(D, m, c, o, tp, ou, ov) {
+    const L = D[1] >= D[0] && D[1] >= D[2] ? 1 : D[0] > D[2] ? 0 : 2, A = (L + 1) % 3, B = (L + 2) % 3, a = D[A] / 2, b = D[B] / 2, l = D[L] / 2, k = Math.min(a, b) * .3, e = o.open ? 0 : Math.min(k, l * .3);
+    const S = [[a, -b + k], [a, b - k], [a - k, b], [-a + k, b], [-a, b - k], [-a, -b + k], [-a + k, -b], [a - k, -b]], P = V(), Q = [V(), V(), V(), V()], N = V(), T1 = V();
+    const at = (i, t, sc, out) => { const s = S[i % 8]; P.setComponent(A, s[0] * sc).setComponent(B, s[1] * sc).setComponent(L, t); const y = tp === 1 ? 1 : lerp(1, tp, P.y / D[1] + .5); return out.set(P.x * y, P.y, P.z * y); };
+    const quad = (u0, u1, v0, v1) => { N.copy(Q[1]).sub(Q[0]).cross(T1.copy(Q[3]).sub(Q[0])).normalize(); const q = this.p.length / 3; Q.forEach((p, j) => this._v(p.x, p.y, p.z, N.x, N.y, N.z, (j === 1 || j === 2 ? u1 : u0) + ou, (j > 1 ? v1 : v0) + ov, m, c, o)); this.i.push(q, q + 1, q + 2, q, q + 2, q + 3); };
+    const se = 1 - e * .8 / Math.max(a, b), rows = e > 0 ? [[-l, se], [-l + e, 1], [l - e, 1], [l, se]] : [[-l, 1], [l, 1]]; let u = 0;
+    for (let i = 0; i < 8; i++) { const s = S[i], n = S[(i + 1) % 8], w = Math.hypot(n[0] - s[0], n[1] - s[1]); for (let r = 0; r < rows.length - 1; r++) { at(i, rows[r][0], rows[r][1], Q[0]); at(i + 1, rows[r][0], rows[r][1], Q[1]); at(i + 1, rows[r + 1][0], rows[r + 1][1], Q[2]); at(i, rows[r + 1][0], rows[r + 1][1], Q[3]); quad(u, u + w, rows[r][0] + l, rows[r + 1][0] + l); } u += w; }
+    if (!o.open) for (const t of [-1, 1]) { const q = this.p.length / 3; N.set(0, 0, 0).setComponent(L, t); for (let i = 0; i < 8; i++) { at(i, t * l, se, Q[0]); this._v(Q[0].x, Q[0].y, Q[0].z, N.x, N.y, N.z, S[i][0], S[i][1], m, c, o); } for (let i = 1; i < 7; i++) t > 0 ? this.i.push(q, q + i, q + i + 1) : this.i.push(q, q + i + 1, q + i); }
+  }
   cyl(rt, rb, h, seg, x = 0, y = 0, z = 0, o = {}) {
+    if (DT < .3) seg = Math.max(5, Math.round(seg * .55));
     const m = this._m(x, y, z, o), c = this._tint(o), b = this.p.length / 3, rr = Math.max(rt, rb), ny = (rb - rt) / h, ou = rnd(0, 900);
     for (let i = 0; i <= seg; i++) { const a = i / seg * TAU, s = Math.sin(a), k = Math.cos(a); for (const t of [0, 1]) this._v(s * (t ? rt : rb), (t - .5) * h, k * (t ? rt : rb), s, ny, k, i / seg * TAU * rr + ou, t * h, m, c, o); }
     for (let i = 0; i < seg; i++) { const q = b + i * 2; this.i.push(q, q + 2, q + 3, q, q + 3, q + 1); }
@@ -79,6 +94,7 @@ class Kit {
   }
   // Torus around local Y with a boxy section (w radial, h axial)
   hoop(r, w, h, seg, x = 0, y = 0, z = 0, o = {}) {
+    if (DT < .3) seg = Math.max(12, Math.round(seg * .5)); else if (DT < .7) seg = Math.max(16, Math.round(seg * .75));
     const m = this._m(x, y, z, o), c = this._tint(o).clone(), b = this.p.length / 3, S = [[-1, -1], [1, -1], [1, 1], [-1, 1]], N = [[0, -1], [1, 0], [0, 1], [-1, 0]], ou = rnd(0, 900);
     for (let i = 0; i <= seg; i++) { const a = i / seg * TAU, s = Math.sin(a), k = Math.cos(a); for (let f = 0; f < 4; f++) for (const e of [0, 1]) { const q = S[(f + e) % 4], rr = r + q[0] * w / 2, L = f % 2 ? h : w; this._v(s * rr, q[1] * h / 2, k * rr, s * N[f][0], N[f][1], k * N[f][0], i / seg * TAU * r + ou, e * L, m, c, o); } }
     for (let i = 0; i < seg; i++) for (let f = 0; f < 4; f++) { const q = b + i * 8 + f * 2; this.i.push(q, q + 8, q + 9, q, q + 9, q + 1); }
@@ -89,20 +105,30 @@ class Kit {
   // Scatter structure over the faces of a box: this density is what makes things read as large
   clad(w, h, d, x, y, z, n, lo, hi, o = {}) {
     const A = [h * d, h * d, w * d, w * d, w * h, w * h], T = A.reduce((a, b) => a + b);
-    for (let i = 0; i < n; i++) {
-      let t = R() * T, f = 0; while ((t -= A[f]) > 0 && f < 5) f++; const s = f % 2 ? -1 : 1, a = Math.pow(R(), 2) * (hi - lo) * .8 + lo * .8, b = a * rnd(.4, 4.2), k = Math.min(a, b) * rnd(.12, .7), u = rnd(-.46, .46), v = rnd(-.46, .46);
+    n = DTN(n); if (DT < .3) lo *= 2; for (let i = 0; i < n; i++) {
+      let t = R() * T, f = 0; while ((t -= A[f]) > 0 && f < 5) f++; const s = f % 2 ? -1 : 1, a = Math.pow(R(), 2) * (hi - lo) * .8 + lo * .8, b = a * rnd(.4, 4.2), k = Math.min(a, b) * rnd(.12, .7), u = rnd(-.41, .41), v = rnd(-.41, .41);
       if (f < 2) this.box(k, a, Math.min(b, d * .5), x + s * w / 2, y + u * h, z + v * d, o); else if (f < 4) this.box(a, k, Math.min(b, d * .5), x + u * w, y + s * h / 2, z + v * d, o); else this.box(Math.min(b, w * .5), a, k, x + u * w, y + v * h, z + s * d / 2, o);
     }
     return this;
   }
   cladCyl(rt, rb, h, x, y, z, n, lo, hi, o = {}) {
-    for (let i = 0; i < n; i++) { const t = R(), a = R() * TAU, r = lerp(rb, rt, t), s = Math.pow(R(), 2) * (hi - lo) + lo; this.box(s * rnd(.4, 1.6), s * rnd(.5, 3), s * rnd(.4, 1.2), x + Math.sin(a) * r, y + (t - .5) * h, z + Math.cos(a) * r, { ...o, ry: a }); }
+    n = DTN(n); if (DT < .3) lo *= 2; for (let i = 0; i < n; i++) { const t = R(), a = R() * TAU, r = lerp(rb, rt, t), s = Math.pow(R(), 2) * (hi - lo) + lo; this.box(s * rnd(.4, 1.6), s * rnd(.5, 3), s * rnd(.4, 1.2), x + Math.sin(a) * r, y + (t - .5) * h, z + Math.cos(a) * r, { ...o, ry: a }); }
     return this;
   }
   lamp(s, x, y, z, col = COL.danger, k = 7) { return this.box(s, s, s, x, y, z, { col, glow: k, kind: 2 }); }
+  // A row of landing lights that run in sequence from a to b
+  strip(n, a, b, s, col = COL.gold, k = 6) { if (DT < .3) return this; for (let i = 0; i < n; i++) { const t = i / (n - 1), q = this.u.length; this.box(s, s * .6, s, lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t), { col, glow: k, kind: 4 }); for (let j = q; j < this.u.length; j++) this.u[j] = t; } return this; }
+  // Antenna farm standing on a point, along +Y
+  masts(n, x, y, z, spread, lo, hi) { n = DTN(n); for (let i = 0; i < n; i++) { const h = rnd(lo, hi), X = x + rnd(-spread, spread), Z = z + rnd(-spread, spread), w = h * .018 + 1; this.box(w, h, w, X, y + h / 2, Z, { col: 0x9aa2a6, mat: 1, taper: .3 }); if (DT > .3) { if (R() < .6) this.box(h * .22, w * .8, w * .8, X, y + h * rnd(.45, .8), Z, { mat: 1 }); if (R() < .4) this.box(w * .8, w * .8, h * .3, X, y + h * rnd(.4, .9), Z, { mat: 1 }); } if (i % 3 === 0) this.lamp(w * 2.4, X, y + h, Z); } return this; }
+  // Ambient occlusion, baked per vertex against the solid parts: grooves, joints and undersides go dark
+  occlude(size) {
+    const d1 = size * .012, d2 = size * .05, P = V(), S = this.solids.filter(s => s.k !== 'dish').map(s => { const f = s.inv.clone().invert(), c = V().setFromMatrixPosition(f); return { s, c, r: Math.hypot(Math.max(s.a, s.k === 'b' ? 0 : s.c), s.b, s.k === 'b' ? s.c : 0) + (s.k === 't' ? s.c : 0) }; });
+    const occ = (i, d) => { P.set(this.p[i] + this.n[i] * d, this.p[i + 1] + this.n[i + 1] * d, this.p[i + 2] + this.n[i + 2] * d); let m = d; for (const q of S) { if (P.distanceTo(q.c) - q.r > m) continue; const x = sdf(q.s, P); if (x < m) m = x; } return clamp(m / d, 0, 1); };
+    for (let v = 0; v < this.p.length / 3; v++) { if (this.a[v * 4 + 1] > 0) continue; const k = (.34 + .66 * occ(v * 3, d1)) * (.45 + .55 * occ(v * 3, d2)); for (let j = 0; j < 3; j++) this.c[v * 3 + j] *= k; } return this;
+  }
   geo() {
     const g = new THREE.BufferGeometry(), f = (k, a, n) => g.setAttribute(k, new THREE.Float32BufferAttribute(a, n));
-    f('position', this.p, 3); f('normal', this.n, 3); f('color', this.c, 3); f('uv', this.u, 2); f('aux', this.a, 3); g.setIndex(this.i); g.computeBoundingSphere(); return g;
+    f('position', this.p, 3); f('normal', this.n, 3); f('color', this.c, 3); f('uv', this.u, 2); f('aux', this.a, 4); g.setIndex(this.i); g.computeBoundingSphere(); return g;
   }
   wires() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.w, 3)); g.setAttribute('ch', new THREE.Float32BufferAttribute(this.wc, 1)); return g; }
 }
@@ -115,26 +141,42 @@ const RINGV = `attribute vec3 iBr;
 vec4 rq(float id){vec3 a=normalize(fract(sin(vec3(id*12.98+iBr.z*7.1,id*78.2+iBr.z*3.7,id*37.7+iBr.z*9.2))*43758.5)-.5);float t=iBr.x*(.5+fract(id*.618+iBr.z*.31)*1.6);return vec4(a*sin(t*.5),cos(t*.5));}
 vec3 rc(float id){return vec3((mod(id,4.)-1.5)*${(SL / 4).toFixed(1)},0.,id<4.?-800.:800.);}
 vec3 qrot(vec4 q,vec3 v){return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v);}\n`;
-function hullMat(T, shared, u, ring) {
+function hullMat(T, shared, u, ring, hq) {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: .55, roughness: .58, vertexColors: true });
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, shared, u, { tW: { value: T.win }, tP: { value: T.plate } });
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec3 aux;varying vec3 vA;varying vec2 vU,vS;\n${ring ? RINGV : CHUNK}`)
-      .replace('#include <beginnormal_vertex>', ring ? 'vec4 cq=rq(aux.x);vec3 objectNormal=qrot(cq,normal);' : 'int ci=int(aux.x+.5);vec3 objectNormal=qrot(uQ[ci],normal);')
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 aux;varying vec4 vA;varying vec2 vU,vS;varying vec3 vO,vN;\n${ring ? RINGV : CHUNK}`)
+      .replace('#include <beginnormal_vertex>', ring ? 'vec4 cq=rq(aux.x);vec3 objectNormal=qrot(cq,normal);vO=position;vN=normal;' : 'int ci=int(aux.x+.5);vec3 objectNormal=qrot(uQ[ci],normal);vO=position;vN=normal;')
       .replace('#include <begin_vertex>', ring ? 'vec3 cc=rc(aux.x);vec3 transformed=qrot(cq,position-cc)+cc*(1.+iBr.x*.55)+vec3(0.,sin(aux.x*2.4+iBr.z)*iBr.x*420.,0.);vA=aux;vU=uv;vS=vec2(iBr.y,1.-iBr.y);'
         : 'vec3 transformed=qrot(uQ[ci],position-uP[ci].xyz)+uP[ci].xyz+uO[ci].xyz;vA=aux;vU=uv;vS=vec2(uP[ci].w,uO[ci].w);');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tW,tP;uniform float uT,uCharge,uCalm;varying vec3 vA;varying vec2 vU,vS;vec4 pl;float gl;')
-      .replace('#include <color_fragment>', `gl=step(.001,vA.y);pl=texture2D(tP,vU/310.);vec4 p2=texture2D(tP,vU/2300.+.37);diffuseColor.rgb*=vColor*(.4+pl.r*1.)*(.35+p2.r*1.1)*(1.-pl.g*.5)*(1.-gl);diffuseColor.rgb*=1.-.75*smoothstep(.0,.8,vS.x);`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(roughness*(.6+pl.b*.7),.2,1.);')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+uniform sampler2D tW,tP;uniform float uT,uCharge,uCalm,uLink;varying vec4 vA;varying vec2 vU,vS;varying vec3 vO,vN;vec4 pl;float gl,rib,cer,brz,rad;
+float hexEdge(vec2 p){const vec2 s=vec2(1.,1.7320508);vec4 h=floor(vec4(p,p-vec2(.5,1.))/s.xyxy)+.5;vec4 q=vec4(p-h.xy*s,p-(h.zw+.5)*s);vec2 a=dot(q.xy,q.xy)<dot(q.zw,q.zw)?q.xy:q.zw;a=abs(a);return .5-max(dot(a,s*.5),a.x);}`)
+      .replace('#include <color_fragment>', `gl=step(.001,vA.y);float dv=length(vViewPosition);pl=texture2D(tP,vU/310.);vec4 p2=texture2D(tP,vU/2300.+.37);
+ cer=step(.5,vA.w)*step(vA.w,1.5);brz=step(1.5,vA.w)*step(vA.w,2.5);rad=step(2.5,vA.w);
+ float plate=step(.80,texture2D(tP,vU/1240.+.11).b)*(1.-step(.5,vA.w)); // single plates of another alloy
+ rib=.5+.5*sin(vU.y*.42);rib=mix(1.,rib,smoothstep(9000.,2500.,dv));
+ vec3 b0=vColor*(.4+pl.r)*(.35+p2.r*1.1);b0=mix(b0,vec3(dot(vColor,vec3(.4)))*vec3(1.55,1.5,1.4)*(.8+pl.r*.4),cer);b0=mix(b0,vColor*vec3(1.25,.80,.48)*(.6+pl.r*.7),max(brz,plate*.7));b0=mix(b0,vColor*vec3(.35,.38,.42)*(.25+rib),rad);
+ float grime=smoothstep(.62,.3,texture2D(tP,vec2(vU.x/190.,vU.y/1500.)).a);b0*=1.-grime*.35;
+ diffuseColor.rgb=b0*(1.-pl.g*.5*(1.-rad))*(1.-gl);diffuseColor.rgb*=1.-.75*smoothstep(.0,.8,vS.x);`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(mix(mix(roughness*(.45+pl.b*.95),.42,cer),.36,brz),.2,1.);')
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=mix(mix(metalness,.05,cer),.9,brz);')
+      .replace('#include <normal_fragment_maps>', hq ? `{ // recessed seams and radiator ribs, faded out before they alias
+ float f=smoothstep(7000.,1200.,dv)*(1.-gl);if(f>.01){const float hp=1./200.;vec2 pu=vU/310.;vec4 pa=texture2D(tP,pu+vec2(hp,0.)),pb=texture2D(tP,pu+vec2(0.,hp)),pc=texture2D(tP,pu-vec2(hp,0.)),pd=texture2D(tP,pu-vec2(0.,hp));vec2 gh=vec2(pa.r-pc.r,pb.r-pd.r)*.5-vec2(pa.g-pc.g,pb.g-pd.g)*.5;gh=mix(gh*f*.75,vec2(0.,cos(vU.y*.42))*f*.55,rad);vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),r1=cross(sy,normal),r2=cross(normal,sx);float dt=dot(sx,r1);normal=normalize(abs(dt)*normal-sign(dt)*(dot(gh,dFdx(vU))*r1+dot(gh,dFdy(vU))*r2));}}` : '')
       .replace('#include <emissivemap_fragment>', `{
- vec3 w=texture2D(tW,vU/340.).rgb*1.5+texture2D(tW,vU/2100.+.13).rgb*.32;float dist=length(vViewPosition);
- float dead=step(vS.y,texture2D(tP,vU/900.).a*1.15-.1);totalEmissiveRadiance+=w*(1.-gl)*(1.-dead)*(.55+.75*smoothstep(2500.,40000.,dist));
- float k=vA.z<.5?1.:vA.z<1.5?.35+uCharge*2.6:vA.z<2.5?mix(.12,1.4,mix(step(.72,fract(uT*.55+vU.x*.013+vU.y*.007)),.5,uCalm)):.9+.1*sin(uT*9.*(1.-uCalm)+vU.x);
+ vec3 w=texture2D(tW,vU/340.).rgb*1.5+texture2D(tW,vU/2100.+.13).rgb*.32;w*=1.-max(cer,max(rad,brz))*.85;
+ float dead=step(vS.y,texture2D(tP,vU/900.).a*1.15-.1);totalEmissiveRadiance+=w*(1.-gl)*(1.-dead)*(.55+.75*smoothstep(2500.,40000.,dv));
+ totalEmissiveRadiance+=vec3(.20,.035,.008)*rad*rib*rib*vS.y*smoothstep(.45,.75,p2.a+.12);
+ float k=vA.z<.5?1.:vA.z<1.5?.35+uCharge*2.6:vA.z<2.5?mix(.12,1.4,mix(step(.72,fract(uT*.55+vU.x*.013+vU.y*.007)),.5,uCalm)):vA.z<3.5?.9+.1*sin(uT*9.*(1.-uCalm)+vU.x):.16+1.5*mix(smoothstep(.80,1.,fract(uT*.45-vU.x)),.3,uCalm);
  totalEmissiveRadiance+=pow(vColor,vec3(1.35))*vA.y*(vA.z<.5?.42:.8)*k*gl*(.04+.96*vS.y);
+ if(uLink>.004){ // the lattice holds the hull: hexagonal sheen, strongest at grazing angles, a slow wave through it
+  vec3 an=abs(vN);vec2 hp=an.x>an.y&&an.x>an.z?vO.zy:an.y>an.z?vO.xz:vO.xy;float sc=dv>14000.?620.:210.;float ed=hexEdge(hp/sc);float aa=fwidth(hp.x/sc)+fwidth(hp.y/sc);
+  float ln=smoothstep(.026+aa,.0,ed)*(1.-smoothstep(.25,.9,aa));float wv=pow(.5+.5*sin(length(vO)*.0035-uT*1.7),6.);float fr=pow(1.-abs(dot(normal,normalize(vViewPosition))),2.5);
+  totalEmissiveRadiance+=vec3(1.,.70,.32)*uLink*(1.-gl)*vS.y*(ln*(.045+.6*wv+fr*.35)+fr*.07+wv*.02);}
  float b=texture2D(tP,vU/260.+vec2(0.,uT*.003)).a*.45+texture2D(tP,vU/1100.).a*.55;float x=min(vS.x,1.);float e=smoothstep(.74-x*.26,.90-x*.22,b)*step(.01,x);
  float seam=pl.g*smoothstep(.35,.62,b+x*.12);totalEmissiveRadiance+=(mix(vec3(.55,.055,.006),vec3(2.9,.85,.16),e*e*x)*e+vec3(1.5,.24,.03)*seam*.8)*x*(1.-gl);}`);
   };
-  m.customProgramCacheKey = () => ring ? 'cer-ring' : 'cer-hull'; return m;
+  m.customProgramCacheKey = () => (ring ? 'cer-ring' : 'cer-hull') + (hq ? 1 : 0); return m;
 }
 const END = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n';
 // Energy column: open cylinder, unit length along +Y from the origin
@@ -144,6 +186,31 @@ const beamMat = (shared, tP, col, k, len) => new THREE.ShaderMaterial({
   vertexShader: 'varying vec2 u;varying vec3 n,e;void main(){u=uv;vec4 p=modelViewMatrix*vec4(position,1.);n=normalize(normalMatrix*vec3(position.x,0.,position.z));e=normalize(-p.xyz);gl_Position=projectionMatrix*p;}',
   fragmentShader: `uniform float uT,a,L;uniform sampler2D tP;uniform vec3 c;varying vec2 u;varying vec3 n,e;void main(){float f=pow(abs(dot(normalize(n),e)),2.);float s=texture2D(tP,vec2(u.x*2.,u.y*L-uT*.22)).a;float t=texture2D(tP,vec2(u.x,u.y*L*.4-uT*.5)).a;
   gl_FragColor=vec4(c*a*(f*(.35+.9*smoothstep(.45,.75,s))+pow(f,6.)*(1.+t))*smoothstep(0.,.02,u.y)*smoothstep(1.,.86,u.y),1.);${END}}`
+});
+// Energy conduit from a relay to what it protects. Keeps a minimum width on screen.
+const linkMat = shared => new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uT: shared.uT, a: { value: 0 }, A: { value: V() }, B: { value: V() } },
+  vertexShader: 'uniform vec3 A,B;varying vec2 u;varying float f,L;void main(){u=uv;vec3 d=B-A;L=length(d);d/=L;vec3 x=normalize(cross(d,abs(d.y)>.9?vec3(1.,0.,0.):vec3(0.,1.,0.))),y=cross(d,x);float t=position.y;vec3 c=mix(A,B,t);float w=max(46.,distance(c,cameraPosition)*.0011);vec3 n=x*position.x+y*position.z;vec3 p=c+n*w;f=abs(dot(n,normalize(cameraPosition-p)));gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}',
+  fragmentShader: `uniform float uT,a;varying vec2 u;varying float f,L;void main(){float s=u.y*L/5200.-uT*.55;float q=fract(s);float pk=smoothstep(.0,.06,q)*smoothstep(.34,.10,q);float br=.5+.5*sin(u.y*L*.02-uT*7.);
+  gl_FragColor=vec4((vec3(.62,.36,.13)*(.45+.25*br)+vec3(2.6,1.7,.75)*pk)*a*f*f*smoothstep(0.,.03,u.y)*smoothstep(1.,.98,u.y),1.);${END}}`
+});
+// Aegis: a geodesic dome of separate panels. As its strength drops, panels lose their hold, glow at the edges and fall out.
+const DOME = 3200;
+function domeGeo() {
+  const s = new THREE.IcosahedronGeometry(DOME, 7), p = s.attributes.position, P = [], C = [], B = [];
+  for (let i = 0; i < p.count; i += 3) { const y = (p.getY(i) + p.getY(i + 1) + p.getY(i + 2)) / 3; if (y < -420) continue; const x = (p.getX(i) + p.getX(i + 1) + p.getX(i + 2)) / 3, z = (p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2)) / 3, k = R(); for (let j = 0; j < 3; j++) { P.push(p.getX(i + j), p.getY(i + j), p.getZ(i + j)); C.push(x, y, z, k); B.push(j === 0 ? 1 : 0, j === 1 ? 1 : 0, j === 2 ? 1 : 0); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('c', new THREE.Float32BufferAttribute(C, 4)); g.setAttribute('b', new THREE.Float32BufferAttribute(B, 3)); s.dispose(); return g;
+}
+const domeMat = shared => new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uT: shared.uT, uCalm: shared.uCalm, v: { value: 0 }, hp: { value: V(0, 1, 0) }, ht: { value: 9 } },
+  vertexShader: `attribute vec4 c;attribute vec3 b;uniform float v,uT;varying vec3 B,n,e;varying vec2 q;varying float loose,hh;void main(){B=b;float hold=smoothstep(0.,.16,v-c.w*.86);loose=1.-hold;vec3 r=normalize(c.xyz);float dr=loose*loose;
+  vec3 p=mix(c.xyz,position,1.-dr*.55)+r*dr*(260.+420.*fract(c.w*7.))*sign(fract(c.w*13.)-.35);q=vec2(c.w,length(c.xyz-position));hh=dot(r,vec3(0.,1.,0.));n=normalize(normalMatrix*r);vec4 m=modelViewMatrix*vec4(p,1.);e=normalize(-m.xyz);gl_Position=projectionMatrix*m;q.y=distance(r,vec3(0.,1.,0.));}`,
+  fragmentShader: `uniform float uT,v,uCalm,ht;uniform vec3 hp;varying vec3 B,n,e;varying vec2 q;varying float loose,hh;void main(){float d=min(B.x,min(B.y,B.z));float w=fwidth(d);float ln=smoothstep(.010+w,.002,d);float fr=pow(1.-abs(dot(normalize(n),e)),2.2);
+  float wave=pow(.5+.5*sin(q.y*9.-uT*1.6),10.);float fl=mix(step(.35,fract(uT*(3.+q.x*5.)+q.x*17.)),.7,uCalm);float on=(1.-loose)+loose*fl*step(loose,.97);
+  float strain=(1.-v)*smoothstep(.10,.0,d)*step(.45,fract(q.x*29.));
+  vec3 c=vec3(1.,.56,.20)*(ln*(.26+1.3*wave+fr*.4)+fr*.16+.016+.07*wave)+vec3(1.9,.30,.05)*(loose*(smoothstep(.12,0.,d)*1.6+.18)+strain*.6);
+  c+=vec3(3.,1.9,.9)*exp(-ht*2.2)*(ln+.12);
+  gl_FragColor=vec4(c*on*smoothstep(-.14,.02,hh)*smoothstep(0.,.05,v),1.);${END}}`
 });
 const wireMat = () => new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, uniforms: { uQ: null, uP: null, uO: null, a: { value: 0 } },
@@ -182,17 +249,21 @@ function anchorModel() { // C-clamp on the ring, twin spires, focusing rings tow
   }
   for (const s of [-1, 1]) { k.ch = s > 0 ? 3 : 4; k.box(240, 1500, 620, s * 640, 0, 1500, { ...S, col: COL.hullMid }).clad(240, 1500, 620, s * 640, 0, 1500, 220, 16, 100); k.box(420, 160, 300, s * 420, 500, 1500, { solid: 1 }).box(420, 160, 300, s * 420, -500, 1500, { solid: 1 }).box(20, 1300, 60, s * 765, 0, 1500, { col: G, glow: 4 }).lamp(24, s * 760, 770, 1500); k.box(620, 30, 500, s * 1050, 330, 1500, { col: COL.hullDark, wire: 1 }).box(620, 30, 500, s * 1050, -330, 1500, { col: COL.hullDark, wire: 1 }); for (let i = 0; i < 9; i++) for (const y of [330, -330]) k.box(8, 6, 480, s * (790 + i * 66), y + 18, 1500, { col: E, glow: 2.2 }); }
   [[620, -1500], [500, -1950], [370, -2350]].forEach(([r, z], i) => { // focusing rings
-    k.ch = 5 + i; k.at(0, 0, z, Math.PI / 2, 0, 0, () => { k.hoop(r, 110, 150, 40, 0, 0, 0, { ...S, col: COL.hullLight }).hoop(r - 62, 14, 60, 40, 0, 0, 0, { col: E, glow: 8, kind: 1 }); for (let j = 0; j < 40; j++) { const a = j / 40 * TAU; k.box(rnd(40, 100), rnd(120, 210), rnd(30, 70), Math.sin(a) * (r + 50), 0, Math.cos(a) * (r + 50), { ry: a }); } for (let j = 0; j < 4; j++) { const a = j * TAU / 4 + .78; k.box(34, 460, 34, Math.sin(a) * r, 190, Math.cos(a) * r, { col: COL.hullDark }); } });
+    k.ch = 5 + i; k.at(0, 0, z, Math.PI / 2, 0, 0, () => { k.hoop(r, 110, 150, 40, 0, 0, 0, { ...S, col: COL.hullLight }).hoop(r - 62, 14, 60, 40, 0, 0, 0, { col: E, glow: 8, kind: 1 }); for (let j = 0, m = DTN(40); j < m; j++) { const a = j / m * TAU; k.box(rnd(40, 100), rnd(120, 210), rnd(30, 70), Math.sin(a) * (r + 50), 0, Math.cos(a) * (r + 50), { ry: a }); } for (let j = 0; j < 4; j++) { const a = j * TAU / 4 + .78; k.box(34, 460, 34, Math.sin(a) * r, 190, Math.cos(a) * r, { col: COL.hullDark }); } });
   });
+  k.ch = 0; k.strip(14, [0, 720, -880], [0, 720, 1180], 16).strip(14, [90, 720, -880], [90, 720, 1180], 16).masts(12, 0, 450, 1950, 200, 120, 420); k.at(0, -450, 1950, Math.PI, 0, 0, () => k.masts(8, 0, 0, 0, 200, 90, 300));
+  for (const s of [-1, 1]) { k.ch = s > 0 ? 3 : 4; k.masts(7, s * 640, 750, 1650, 90, 80, 330); for (const e of [-1, 1]) k.box(10, 1380, 10, s * 764, 0, 1500 + e * 230, { col: G, glow: 3 }); for (let i = 0; i < DTN(10); i++) k.cyl(26, 26, 210, 8, s * 690, -600 + i * 130, 1840, { rx: Math.PI / 2, mat: i % 3 ? 0 : 2 }); }
+  for (const s of [1, -1]) { k.ch = s > 0 ? 1 : 2; for (const e of [-1, 1]) k.box(12, 620, 12, e * 190, s * 1060, 1536, { col: G, glow: 4 }); k.cyl(300, 300, 60, 10, 0, s * 1420, 1250, { col: COL.hullLight }); }
   return { kit: k, name: 'Shield anchor', size: 3000, r: 2700, weak: [[0, 0, -1300, 0], [0, 1700, 1250, 1], [0, -1700, 1250, 2]], order: [[7, 1], [3, 6], [2, 4]], beam: { from: V(0, 0, -1300), len: WORLD.ringR - WORLD.shieldR - 1300, w: 190, rx: -Math.PI / 2, col: E, k: 1.6 } };
 }
 function relayModel() { // a flower of lattice dishes on a needle mast; the big dish turns
   const k = new Kit(), S = { solid: 1, wire: 1 };
-  const dish = (r, dep, ribs, hoops, th) => { const f = t => dep * t * t; for (let i = 0; i < ribs; i++) { const a = i / ribs * TAU; for (let j = 0; j < 6; j++) { const t0 = .08 + j / 6 * .92, t1 = t0 + .92 / 6, x = (t0 + t1) / 2 * r, y = (f(t0) + f(t1)) / 2, L = Math.hypot((t1 - t0) * r, f(t1) - f(t0)); k.at(0, 0, 0, 0, a, 0, () => k.box(L, th, th * .7, x, y, 0, { rz: Math.atan2(f(t1) - f(t0), (t1 - t0) * r), col: j % 2 ? COL.hullLight : COL.hullMid })); } } for (let j = 1; j <= hoops; j++) { const t = j / hoops; k.hoop(r * t, th * .8, th * (j === hoops ? 2.4 : .8), 48, 0, f(t), 0, { col: COL.hullLight, wire: j % 2 === 0 }); } k.hoop(r + th * 1.4, th * .4, th * .6, 48, 0, dep, 0, { col: G, glow: 4 }); };
+  const dish = (r, dep, ribs, hoops, th) => { const f = t => dep * t * t; if (DT < .3) { ribs /= 2; hoops = Math.ceil(hoops / 2); th *= 1.35; } const nj = DT < .3 ? 3 : 6; for (let i = 0; i < ribs; i++) { const a = i / ribs * TAU; for (let j = 0; j < nj; j++) { const t0 = .08 + j / nj * .92, t1 = t0 + .92 / nj, x = (t0 + t1) / 2 * r, y = (f(t0) + f(t1)) / 2, L = Math.hypot((t1 - t0) * r, f(t1) - f(t0)); k.at(0, 0, 0, 0, a, 0, () => k.box(L, th, th * .7, x, y, 0, { rz: Math.atan2(f(t1) - f(t0), (t1 - t0) * r), col: j % 2 ? COL.hullLight : COL.hullMid })); } } for (let j = 1; j <= hoops; j++) { const t = j / hoops; k.hoop(r * t, th * .8, th * (j === hoops ? 2.4 : .8), 48, 0, f(t), 0, { col: COL.hullLight, wire: j % 2 === 0 }); } k.hoop(r + th * 1.4, th * .4, th * .6, 48, 0, dep, 0, { col: G, glow: 4 }); };
   k.ch = 0; k.cyl(46, 70, 1900, 10, 0, 0, 0, { ...S, col: COL.hullDark }).cladCyl(52, 66, 1800, 0, 0, 0, 260, 10, 60); k.cyl(210, 150, 260, 14, 0, -120, 0, { ...S, col: COL.hullMid }).cladCyl(205, 155, 240, 0, -120, 0, 150, 14, 70).hoop(216, 10, 30, 40, 0, -60, 0, { col: G, glow: 4 });
   for (const y of [-560, -760]) k.cyl(120, 90, 90, 10, 0, y, 0, { ...S }).cladCyl(118, 92, 90, 0, y, 0, 50, 10, 46);
   for (let i = 0; i < 7; i++) { const a = i / 7 * TAU, r = i % 2 ? 60 : 105, h = rnd(300, 620); k.cyl(2, 6, h, 5, Math.sin(a) * r, 900 + h / 2, Math.cos(a) * r, { col: COL.hullLight }).lamp(14, Math.sin(a) * r, 905 + h, Math.cos(a) * r); }
   k.cyl(3, 8, 700, 5, 0, -1290, 0, { col: COL.hullLight }).lamp(20, 0, -1640, 0);
+  k.ch = 0; k.strip(12, [0, -240, 185], [0, 160, 130], 10).strip(10, [0, -1290, 8], [0, -960, 12], 12, COL.gold, 7).masts(9, 0, -20, 0, 170, 50, 210);
   k.ch = 1; k.at(0, 300, 260, 1.18, 0, 0, () => { dish(860, 330, 24, 7, 20); k.cyl(24, 60, 330, 8, 0, 120, 0, { ...S, col: COL.hullDark }).cyl(62, 62, 80, 14, 0, 470, 0, { ...S, col: G, glow: 9, kind: 1 }); for (let i = 0; i < 3; i++) { const a = i / 3 * TAU; k.at(0, 0, 0, 0, a, 0, () => k.box(10, 640, 10, 270, 380, 0, { rz: 1.02, col: COL.hullLight })); } k.solids.push({ k: 'dish', inv: k.m.clone().invert(), a: 860, b: 330, ch: 1 }); });
   for (let i = 0; i < 4; i++) { k.ch = 2 + i; const a = i / 4 * TAU + .78; k.at(0, i % 2 ? -430 : -330, 0, 0, a, 0, () => { k.box(40, 40, 620, 0, 0, 420, { ...S, col: COL.hullDark }).clad(50, 50, 600, 0, 0, 420, 50, 8, 40); k.at(0, 40, 790, -.6 + i * .25, 0, 0, () => { dish(270, 110, 12, 4, 10); k.cyl(20, 20, 30, 10, 0, 150, 0, { col: G, glow: 7, kind: 1 }); k.solids.push({ k: 'dish', inv: k.m.clone().invert(), a: 270, b: 110, ch: 2 + i }); }); }); }
   return { kit: k, name: 'Command relay', size: 1900, r: 1700, weak: [[0, 478, 695, 1], [0, -120, 200, 0]], order: [[2, 4], [3, 5], [1]], spin: [{ ch: 1, y: .05, center: [0, 0, 0] }], near: true };
@@ -205,15 +276,17 @@ function citadelModel() { // inverted mountain under a crowned spire
   decks.forEach(([y, b, t], i) => { k.ch = i === 3 ? 0 : i === 2 ? 1 : 2; const h = i === 0 ? 1100 : 1080; k.cyl(t, b, h, 20 - i, 0, y, 0, { ...S, col: i % 2 ? COL.hullMid : COL.hullDark }).cladCyl(t, b, h, 0, y, 0, 190 + i * 90, 30, 190).hoop(t + 18, 40, 46, 48, 0, y + h / 2 - 40, 0, { col: COL.hullLight }).hoop(t + 42, 8, 20, 48, 0, y + h / 2 - 40, 0, { col: G, glow: 3.5 }); });
   k.ch = 2; k.cyl(150, 8, 1100, 10, 0, -5000, 0, { ...S, col: COL.hullDark }).lamp(44, 0, -5580, 0);
   // city of towers on the deck
-  k.ch = 0; for (let i = 0; i < 300; i++) { const a = R() * TAU, r = rnd(620, 1700), h = Math.pow(1 - r / 1900, 1.3) * 1500 * rnd(.35, 1) + 90, w = rnd(38, 120); k.box(w, h, w * rnd(.6, 1.5), Math.sin(a) * r, 540 + h / 2, Math.cos(a) * r, { ry: a, taper: rnd(.6, 1) }); if (i % 9 === 0) k.lamp(16, Math.sin(a) * r, 550 + h, Math.cos(a) * r); }
+  k.ch = 0; for (let i = 0, m = DTN(340); i < m; i++) { const a = R() * TAU, r = rnd(620, 1700), h = Math.pow(1 - r / 1900, 1.3) * 1500 * rnd(.35, 1) + 90, w = rnd(38, 120); k.box(w, h, w * rnd(.6, 1.5), Math.sin(a) * r, 540 + h / 2, Math.cos(a) * r, { ry: a, taper: rnd(.6, 1) }); if (i % 9 === 0) k.lamp(16, Math.sin(a) * r, 550 + h, Math.cos(a) * r); }
+  for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; k.at(0, 0, 0, 0, a, 0, () => { k.strip(9, [0, 20, 2230], [0, 20, 1950], 26).box(300, 60, 460, 0, -20, 2440, { col: COL.hullMid }).box(260, 8, 12, 0, 16, 2668, { col: G, glow: 5 }).strip(6, [-140, 16, 2640], [140, 16, 2640], 20, COL.danger, 5); k.box(120, 2700, 90, 0, -1500, 1500, { rx: -.36, mat: 0, col: COL.hullDark }).box(18, 2500, 10, 0, -1500, 1552, { rx: -.36, col: G, glow: 3 }); }); }
   // spire
   k.ch = 3; k.cyl(330, 620, 1700, 16, 0, 1380, 0, { ...S, col: COL.hullLight }).cladCyl(330, 610, 1660, 0, 1380, 0, 420, 24, 140); for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; k.at(0, 0, 0, 0, a, 0, () => k.box(70, 1900, 200, 0, 1350, 520, { rx: -.17, col: COL.hullDark }).box(12, 1700, 14, 0, 1380, 626, { rx: -.17, col: G, glow: 4 })); }
   k.ch = 4; k.cyl(120, 330, 1500, 12, 0, 2980, 0, { ...S, col: COL.hullMid }).cladCyl(130, 320, 1450, 0, 2980, 0, 240, 16, 90); for (let i = 0; i < 6; i++) k.hoop(370 - i * 38, 26, 30, 28, 0, 2360 + i * 220, 0, { col: COL.hullLight });
   k.ch = 5; k.cyl(36, 118, 1500, 8, 0, 4480, 0, { ...S, col: COL.hullDark }).cyl(26, 26, 400, 8, 0, 5400, 0, { col: E, glow: 10, kind: 1 }); for (let i = 0; i < 4; i++) k.hoop(210 - i * 34, 18, 26, 24, 0, 4300 + i * 330, 0, { col: E, glow: 5, kind: 1 });
   // the crown: eight blades rising round the spire
   for (let i = 0; i < 8; i++) { k.ch = 6 + i; const a = (i + .5) / 8 * TAU, H = i % 2 ? .82 : 1; k.at(0, 0, 0, 0, a, 0, () => { k.box(420, 420, 620, 0, -30, 2380, { ...S, col: COL.hullDark }).clad(420, 420, 620, 0, -30, 2380, 50, 30, 130); k.at(0, 160, 2600, .16, 0, 0, () => k.box(360, 1300 * H, 260, 0, 620 * H, 0, { ...S, col: COL.hullLight, taper: .84 }).clad(330, 1200 * H, 240, 0, 620 * H, 0, 80, 24, 110).box(26, 1150 * H, 12, 0, 620 * H, -138, { col: G, glow: 4 })); k.at(0, 160 + 1270 * H, 2600 + 200 * H, -.2, 0, 0, () => k.box(300, 1500 * H, 210, 0, 700 * H, 0, { ...S, col: COL.hullMid, taper: .2 }).clad(200, 1200 * H, 150, 0, 560 * H, 0, 60, 18, 80).box(16, 1300 * H, 10, 0, 680 * H, -90, { col: G, glow: 5 }).lamp(34, 0, 1470 * H, 0)); }); }
+  k.ch = 3; k.masts(16, 0, 2180, 0, 260, 120, 520); k.ch = 4; k.strip(14, [0, 2300, 330], [0, 3650, 140], 22, COL.danger, 6);
   // slow halo
-  k.ch = 14; k.hoop(3500, 150, 120, 90, 0, -900, 0, { ...S, col: COL.hullLight }).hoop(3420, 10, 40, 90, 0, -900, 0, { col: G, glow: 4 }); for (let i = 0; i < 90; i++) { const a = i / 90 * TAU; k.box(rnd(90, 200), rnd(90, 260), rnd(70, 170), Math.sin(a) * 3520, -900, Math.cos(a) * 3520, { ry: a }); }
+  k.ch = 14; k.hoop(3500, 150, 120, 90, 0, -900, 0, { ...S, col: COL.hullLight }).hoop(3420, 10, 40, 90, 0, -900, 0, { col: G, glow: 4 }); for (let i = 0, m = DT < .3 ? 30 : 90; i < m; i++) { const a = i / m * TAU; k.box(rnd(90, 200), rnd(90, 260), rnd(70, 170), Math.sin(a) * 3520, -900, Math.cos(a) * 3520, { ry: a }); }
   for (let i = 0; i < 3; i++) { const a = i / 3 * TAU; k.box(60, 60, 1500, Math.sin(a) * 2700, -900, Math.cos(a) * 2700, { ry: a, col: COL.hullDark }); }
   return { kit: k, name: 'Citadel', size: 11000, r: 6200, weak: [[0, 5400, 0, 5], [0, 2360, 0, 4], [0, -900, 1550, 0], [0, -4300, 0, 2]], order: [[6, 9, 12], [14, 7, 10, 2], [5, 8, 11, 13]], spin: [{ ch: 14, y: .02, center: [0, -900, 0] }], muzzle: [0, 5600, 0, 5] };
 }
@@ -223,6 +296,7 @@ function wardenModel() { // tuning fork: two prongs hold the tether emitter
   k.cyl(70, 90, 80, 14, 0, 0, 25, { ...S, rx: Math.PI / 2, col: COL.hullDark }).cyl(44, 44, 24, 14, 0, 0, 72, { rx: Math.PI / 2, col: E, glow: 10, kind: 1 });
   for (const x of [-75, 0, 75]) k.cyl(30, 40, 60, 12, x, -10, -395, { rx: -Math.PI / 2, col: COL.hullDark }).cyl(26, 26, 12, 12, x, -10, -428, { rx: -Math.PI / 2, col: G, glow: 9, kind: 3 });
   for (const s of [-1, 1]) { k.ch = s > 0 ? 1 : 2; k.box(150, 80, 150, s * 175, 0, -40, { ...S, col: COL.hullDark }); k.at(s * 240, 0, 170, 0, -s * .1, 0, () => { k.box(76, 120, 560, 0, 0, 0, { ...S, col: COL.hullLight }).clad(76, 120, 560, 0, 0, 0, 140, 6, 34).box(6, 24, 480, -s * 41, 0, 10, { col: E, glow: 5, kind: 1 }).box(80, 20, 200, 0, 40, -80, { col: COL.stripe, tone: 1 }).lamp(9, s * 40, 62, 270); }); k.ch = s > 0 ? 3 : 4; k.box(16, 330, 150, s * 120, 0, -290, { ...S, rz: -s * .35, col: COL.hullMid }).box(18, 300, 8, s * 122, 0, -210, { rz: -s * .35, col: G, glow: 2.5 }); }
+  k.ch = 0; k.masts(9, 0, 82, -60, 90, 30, 110).strip(8, [-60, 90, 0], [-60, 90, -130], 5).strip(8, [60, 90, 0], [60, 90, -130], 5); for (const x of [-1, 1]) for (let i = 0; i < 4; i++) k.box(10, 90, 40, x * 128, 0, -60 - i * 62, { mat: 3 }); k.cyl(96, 110, 40, 12, 0, 0, -30, { rx: Math.PI / 2, mat: 2 });
   return { kit: k, name: 'Warden', size: 900, r: 520, weak: [[0, 0, 80, 0], [0, -10, -400, 0]], order: [[3], [1], [4, 2]], muzzle: [0, 0, 100, 0], near: true };
 }
 function carrierModel() { // long slab, open lit bays, offset tower
@@ -232,6 +306,8 @@ function carrierModel() { // long slab, open lit bays, offset tower
   k.ch = 4; k.box(480, 330, 300, 0, 0, -960, { ...S, col: COL.hullDark }).clad(480, 330, 300, 0, 0, -960, 130, 14, 80); for (const x of [-150, 0, 150]) for (const y of [-80, 80]) k.cyl(56, 64, 70, 12, x, y, -1130, { rx: -Math.PI / 2, col: COL.hullDark }).cyl(48, 48, 12, 12, x, y, -1168, { rx: -Math.PI / 2, col: G, glow: 9, kind: 3 });
   k.ch = 1; k.box(110, 260, 300, 90, 250, -420, { ...S, col: COL.hullLight, taper: .7 }).clad(100, 240, 280, 90, 250, -420, 110, 8, 44).box(170, 40, 200, 90, 395, -400, { col: COL.hullMid }).cyl(3, 7, 260, 5, 90, 540, -420, {}).lamp(16, 90, 672, -420);
   for (const s of [-1, 1]) { k.ch = s > 0 ? 2 : 3; k.box(260, 26, 1360, s * 330, 105, -10, { ...S, col: COL.hullLight }).clad(260, 26, 1360, s * 330, 105, -10, 110, 10, 60).box(260, 26, 1360, s * 330, -105, -10, { ...S, col: COL.hullLight }).clad(260, 26, 1360, s * 330, -105, -10, 80, 10, 60); for (let i = 0; i < 9; i++) { const z = -690 + i * 170; k.box(262, 190, 22, s * 330, 0, z, { solid: 1, col: COL.hullDark }); if (i < 8) k.box(8, 130, 120, s * 206, 0, z + 85, { col: G, glow: 5 }).box(200, 5, 8, s * 340, -88, z + 40, { col: G, glow: 3 }).box(200, 5, 8, s * 340, -88, z + 130, { col: G, glow: 3 }).box(rnd(30, 60), 24, 60, s * rnd(290, 400), -74, z + 85, { col: COL.stripe }); } k.box(10, 30, 1340, s * 462, 105, -10, { col: COL.stripe, tone: 1 }); }
+  k.ch = 0; k.strip(22, [-60, 132, -800], [-60, 132, 760], 9).strip(22, [20, 132, -800], [20, 132, 760], 9).masts(8, -110, 125, 600, 60, 40, 170); k.at(0, -125, 200, Math.PI, 0, 0, () => k.masts(12, 0, 0, 0, 130, 50, 260)); for (let i = 0; i < 7; i++) k.box(90, 14, 150, -110, 130, -640 + i * 190, { mat: 3 });
+  k.ch = 5; k.strip(10, [-240, 100, 830], [-240, 100, 1130], 9).strip(10, [240, 100, 830], [240, 100, 1130], 9); for (const s of [-1, 1]) { k.ch = s > 0 ? 2 : 3; k.box(12, 10, 1300, s * 462, 122, -10, { col: G, glow: 3 }).strip(16, [s * 300, 121, -660], [s * 300, 121, 640], 8); }
   return { kit: k, name: 'Carrier', size: 2400, r: 1300, weak: [[90, 300, -420, 1], [0, 0, -1170, 4]], order: [[1], [2], [3, 5]], near: true };
 }
 function tapModel() { // +Y = away from the planet
@@ -241,30 +317,36 @@ function tapModel() { // +Y = away from the planet
   k.ch = 2; k.cyl(20, 145, 900, 10, 0, 2140, 0, { ...S, col: COL.hullLight }).cladCyl(30, 140, 850, 0, 2140, 0, 90, 10, 46).lamp(34, 0, 2610, 0);
   for (let i = 0; i < 3; i++) { k.ch = 3 + i; k.at(0, 0, 0, 0, i / 3 * TAU, 0, () => { k.box(210, 1900, 300, 0, 900, 640, { ...S, rx: -.42, col: COL.hullLight, taper: .5 }); k.at(0, 900, 640, -.42, 0, 0, () => k.clad(170, 1800, 240, 0, 0, 0, 130, 14, 80).box(20, 1700, 10, 0, 0, 142, { col: G, glow: 4 })); k.box(320, 420, 420, 0, 60, 1040, { solid: 1, col: COL.hullDark }).clad(320, 420, 420, 0, 60, 1040, 60, 16, 90); }); }
   k.ch = 0; const drop = r => -r * r / (2 * WORLD.planetR);
-  for (const [r0, r1, h] of [[1290, 1950, 60], [1940, 2700, 34]]) k.cyl(r0 + 60, r1, h, 40, 0, drop(r1) + h * .8, 0, { col: COL.hullDark, tone: .8 }).cyl(r1, r1 + 60, 420, 40, 0, drop(r1) - 180 + h * .3, 0, { col: COL.hullDark, tone: .6 }); // terraces
-  for (let i = 0; i < 760; i++) { const sec = Math.floor(R() * 9), f = R(), r = 1330 + Math.pow(R(), 1.3) * 1500, a = (sec + .09 + f * .82) / 9 * TAU + .2, h = Math.pow(R(), 2.2) * 420 * (1.35 - r / 3000) + 40, w = rnd(22, 74); k.box(w, h + 160, w * rnd(.6, 2), Math.sin(a) * r, drop(r) + h / 2 - 20, Math.cos(a) * r, { ry: a, taper: rnd(.7, 1) }); }
+  for (const [r0, r1, h] of [[1290, 1950, 60], [1940, 2700, 34]]) k.cyl(r0 + 60, r1, h, 40, 0, drop(r1) + h * .8, 0, { mat: 0, col: COL.hullDark, tone: .8 }).cyl(r1, r1 + 60, 420, 40, 0, drop(r1) - 180 + h * .3, 0, { mat: 0, col: COL.hullDark, tone: .6 }); // terraces
+  for (let i = 0, m = DTN(760); i < m; i++) { const sec = Math.floor(R() * 9), f = R(), r = 1330 + Math.pow(R(), 1.3) * 1500, a = (sec + .09 + f * .82) / 9 * TAU + .2, h = Math.pow(R(), 2.2) * 420 * (1.35 - r / 3000) + 40, w = rnd(22, 74) * (DT < .3 ? 2 : 1); k.box(w, h + 160, w * rnd(.6, 2), Math.sin(a) * r, drop(r) + h / 2 - 20, Math.cos(a) * r, { ry: a, taper: rnd(.7, 1) }); }
   for (let i = 0; i < 9; i++) { const a = i / 9 * TAU + .2; for (let j = 0; j < 5; j++) { const r = 1500 + j * 300; k.box(10, 14, 290, Math.sin(a) * r, drop(r) + 78 - j * 6, Math.cos(a) * r, { ry: a, rx: r / WORLD.planetR, col: G, glow: 2.4 }); } }
+  k.ch = 0; for (const [q, y] of [[1320, 60], [1950, 40], [2680, 4]]) k.hoop(q, 8, 10, 60, 0, drop(q) + y + 40, 0, { col: G, glow: 3 }); k.ch = 1; k.masts(10, 0, 1690, 0, 120, 80, 260);
   return { kit: k, name: 'Core tap', size: 2600, r: 2700, weak: [[0, 200, 0, 0]], order: [[2], [3, 1], [4, 5]], beam: { from: V(0, 200, 0), len: 7500, w: 330, rx: 0, col: COL.magma, k: 1.1 } };
 }
 // Ring segment. Local frame: X along the ring, Z outward, origin on the ring line. Long parts are split so they follow the arc.
-function ringSegment(near) {
-  const k = new Kit(), run = (w, h, y, z, o, n = 4) => { for (let i = 0; i < n * 1; i++) { const x = (i + .5) / n * SL - SL / 2; k.ch = (z < 0 ? 0 : 4) + Math.min(3, Math.floor(i / n * 4)); k.box(SL / n + 4, h, w, x, y, z, { ...o, ry: 0 }); } };
-  for (const s of [-1, 1]) { run(420, 300, 0, s * 800, { col: COL.hullMid, tone: 1 }); run(250, 470, 0, s * 800, { col: COL.hullLight, tone: .8 }); run(14, 20, 60, s * 1016, { col: G, glow: 3.4 }); }
-  run(230, 90, 0, 0, { col: COL.hullDark, tone: 1 }); run(34, 12, 52, 0, { col: G, glow: 5 }); run(34, 12, -52, 0, { col: G, glow: 3 });
+function ringSegment(lv) {
+  const near = lv > 1, k = new Kit(); DT = near ? (lv > 2 ? 1 : .5) : .2;
+  const run = (w, h, y, z, o, n = lv ? 4 : 2) => { for (let i = 0; i < n; i++) { const x = (i + .5) / n * SL - SL / 2; k.ch = (z < 0 ? 0 : 4) + Math.min(3, Math.floor(i / n * 4)); k.box(SL / n + 4, h, w, x, y, z, o); } };
+  for (const s of [-1, 1]) { run(430, 380, 0, s * 800, { col: COL.hullMid, tone: 1, solid: lv > 0, open: 1 }); if (lv) run(240, 470, 0, s * 800, { col: COL.hullLight, tone: .8 }); run(14, 20, 60, s * 1022, { col: G, glow: 3.4 }); if (near) { run(8, 10, 243, s * 684, { col: G, glow: 3 }); run(8, 10, -243, s * 684, { col: G, glow: 3 }); } }
+  run(230, 90, 0, 0, { col: COL.hullDark, tone: 1 }); run(34, 12, 52, 0, { col: G, glow: 5 }); if (lv) run(34, 12, -52, 0, { col: G, glow: 3 });
   const X = (c, u) => (c - 1.5 + u - .5) * SL / 4;
   for (let c = 0; c < 4; c++) for (const s of [-1, 1]) {
-    k.ch = c + (s < 0 ? 0 : 4);
-    for (let i = 0; i < (near ? 3 : 1); i++) k.box(near ? 60 : 120, near ? 70 : 60, 620, X(c, (i + .5) / (near ? 3 : 1)), 0, s * 380, { col: COL.hullDark });
-    if (near) { k.clad(SL / 4 - 30, 320, 430, X(c, .5), 0, s * 800, 62, 24, 130); for (let i = 0; i < 5; i++) { const h = rnd(80, 420), d = R() < .6 ? 1 : -1; k.box(rnd(30, 90), h, rnd(40, 120), X(c, rnd(.05, .95)), d * (235 + h / 2), s * rnd(720, 880), { taper: rnd(.6, 1) }); } k.box(rnd(200, 420), 130, 160, X(c, rnd(.25, .75)), rnd(-60, 60), s * 1080, { col: COL.hullLight }); }
-    else for (let i = 0; i < 2; i++) { const h = rnd(150, 430); k.box(rnd(70, 160), h, 130, X(c, rnd(.1, .9)), (i ? 1 : -1) * (200 + h / 2), s * 800, {}); }
+    k.ch = c + (s < 0 ? 0 : 4); if (!lv && (c + (s > 0 ? 1 : 0)) % 2) continue;
+    for (let i = 0; i < (near ? 3 : 1); i++) { const x = X(c, (i + .5) / (near ? 3 : 1)); k.box(near ? 60 : 120, near ? 70 : 60, 620, x, 0, s * 380, { col: COL.hullDark }); if (near) { k.box(18, 24, 660, x + 90, 0, s * 380, { ry: s * .5, mat: 2 }).box(18, 24, 660, x - 90, 0, s * 380, { ry: -s * .5, mat: 2 }); k.box(16, 412, 456, x, 0, s * 800, { col: COL.hullLight }); } }
+    if (near) {
+      k.clad(SL / 4 - 30, 380, 430, X(c, .5), 0, s * 800, 80, 16, 110); for (let i = 0; i < 5; i++) { const h = rnd(80, 420), d = R() < .6 ? 1 : -1; k.box(rnd(30, 90), h, rnd(40, 120), X(c, rnd(.05, .95)), d * (235 + h / 2), s * rnd(720, 880), { taper: d > 0 ? rnd(.4, .9) : 1 }); }
+      const bx = X(c, rnd(.25, .75)), by = rnd(-60, 60); k.box(rnd(200, 420), 130, 160, bx, by, s * 1080, { col: COL.hullLight }).strip(8, [bx - 90, by + 70, s * 1130], [bx + 90, by + 70, s * 1130], 9).box(150, 60, 8, bx, by, s * 1162, { col: G, glow: 4 }); k.masts(4, X(c, .3), 235, s * 800, 100, 60, 260);
+      const gx = X(c, rnd(.3, .7)); if (c % 2) k.at(gx, 0, s * 800, 0, 0, Math.PI / 2, () => k.hoop(330, 40, 70, 28, 0, 0, 0, { col: COL.hullLight }).hoop(352, 6, 20, 28, 0, 0, 0, { col: G, glow: 3 })); // docking collar around the tube
+    } else for (let i = 0; i < 2; i++) { const h = rnd(150, 430); k.box(rnd(70, 160), h, 130, X(c, rnd(.1, .9)), (i ? 1 : -1) * (200 + h / 2), s * 800, {}); }
     if (c % 2 === (s > 0 ? 1 : 0)) k.lamp(near ? 34 : 60, X(c, .5), 300, s * 800);
   }
+  if (near) k.occlude(5200); DT = 1;
   const Ro = WORLD.ringR; for (let i = 0; i < k.p.length; i += 3) { const a = k.p[i] / Ro, r = Ro + k.p[i + 2]; k.p[i] = Math.sin(a) * r; k.p[i + 2] = Math.cos(a) * r - Ro; } // bend
   return k.geo();
 }
 
 export function createStructures(ctx) {
-  seed = 7; const { scene, camera, renderer } = ctx;
+  const low = !!ctx.q && ctx.q.ships < 2200, hq = !low; seed = 7; const { scene, camera, renderer } = ctx;
   const T = { win: windowTex(), plate: plateTex() }, calmQ = matchMedia('(prefers-reduced-motion:reduce)').matches;
   const shared = { uT: { value: 0 }, uCalm: { value: calmQ ? 1 : 0 } };
   const root = new THREE.Group(); scene.add(root);
@@ -281,15 +363,19 @@ export function createStructures(ctx) {
 
   // ---------- Entities ----------
   const qa = new THREE.Quaternion(), ax = V(), wv = V();
-  function entity(type, model, geo, wires, index, name) {
-    const uQ = { value: Array.from({ length: CH }, () => new THREE.Vector4(0, 0, 0, 1)) }, uP = { value: Array.from({ length: CH }, () => new THREE.Vector4()) }, uO = { value: Array.from({ length: CH }, () => new THREE.Vector4(0, 0, 0, 1)) }, uCharge = { value: 0 };
-    const obj = new THREE.Group(), mat = hullMat(T, shared, { uQ, uP, uO, uCharge }), mesh = new THREE.Mesh(geo, mat); obj.add(mesh); root.add(obj); mesh.frustumCulled = true;
+  function entity(type, model, geo, far, wires, index, name) {
+    const uQ = { value: Array.from({ length: CH }, () => new THREE.Vector4(0, 0, 0, 1)) }, uP = { value: Array.from({ length: CH }, () => new THREE.Vector4()) }, uO = { value: Array.from({ length: CH }, () => new THREE.Vector4(0, 0, 0, 1)) }, uCharge = { value: 0 }, uLink = { value: 0 };
+    const obj = new THREE.Group(), mat = hullMat(T, shared, { uQ, uP, uO, uCharge, uLink }, false, hq), mesh = new THREE.Mesh(geo, mat); obj.add(mesh); root.add(obj); mesh.frustumCulled = true;
     const wm = wireMat(); Object.assign(wm.uniforms, { uQ, uP, uO }); const wire = new THREE.LineSegments(wires, wm); wire.visible = false; wire.renderOrder = 6; wire.frustumCulled = false; obj.add(wire);
     let beam = null; if (model.beam) { const b = model.beam; beam = new THREE.Mesh(beamGeo, beamMat(shared, T.plate, b.col, b.k, b.len)); beam.scale.set(b.w, b.len, b.w); beam.position.copy(b.from); beam.rotation.x = b.rx; beam.renderOrder = 4; obj.add(beam); }
-    const n = Math.max(...model.kit.solids.map(s => s.ch), ...model.kit.a.filter((_, i) => i % 3 === 0).reduce((s, c) => s.add(c), new Set())) + 1;
+    const n = Math.max(...model.kit.solids.map(s => s.ch), ...model.kit.a.filter((_, i) => i % 4 === 0).reduce((s, c) => s.add(c), new Set())) + 1;
     const ch = Array.from({ length: CH }, () => ({ off: false, t: 0, delay: 0, v: V(), w: V(), q: new THREE.Quaternion(), burn: 0, power: 1 }));
     let h = 1, dieT = 0, wireA = 0, analyzed = false; const inv = new THREE.Matrix4();
+    let link = null, dome = null, hitT = 9; const farAt = model.size * (low ? 7 : 13);
+    if (type === 'anchor' || type === 'citadel') { link = new THREE.Mesh(linkGeo, linkMat(shared)); link.frustumCulled = false; link.visible = false; link.renderOrder = 4; root.add(link); }
+    if (type === 'tap') { dome = new THREE.Mesh(domeG ||= domeGeo(), domeMat(shared)); dome.visible = false; dome.renderOrder = 5; obj.add(dome); }
     const e = {
+      linked: 0, linkFrom: null, aegis: 0, aegisR: DOME, aegisHit(p) { if (dome) { hitT = 0; } },
       type, name, index, obj, pos: obj.position, vel: V(), r: model.r, size: model.size, alive: true, charge: 0, mesh, near: !!model.near,
       weak: model.weak.map(() => V()), muzzle: model.muzzle ? V() : null,
       touch(o, p, rad = 0) {
@@ -304,11 +390,12 @@ export function createStructures(ctx) {
         for (let c = 0; c < n; c++) tear(c, .1 + c / n * 1.1, .055, dir); fire(e, 0, 0, 0, 0, model.size * 1.5, 2.6, 2.2); for (let i = 0; i < 7; i++) { const c = Math.floor(R() * n), p = piv[c]; fire(e, p.x * rnd(.6, 1.1), p.y * rnd(.6, 1.1), p.z * rnd(.6, 1.1), c, model.size * rnd(.12, .3), rnd(6, 16)); }
       },
       setAnalyzed(b) { analyzed = !!b; },
-      reset() { h = 1; dieT = 0; wireA = 0; analyzed = false; e.alive = true; e.charge = 0; e.vel.set(0, 0, 0); obj.visible = true; for (let i = fires.length - 1; i >= 0; i--) if (fires[i].e === e) fires.splice(i, 1); ch.forEach(c => { c.off = false; c.t = c.delay = c.burn = 0; c.power = 1; c.v.set(0, 0, 0); c.q.identity(); }); uO.value.forEach(o => o.set(0, 0, 0, 1)); uQ.value.forEach(o => o.set(0, 0, 0, 1)); uP.value.forEach((o, i) => { const p = piv[i]; o.set(p.x, p.y, p.z, 0); }); if (beam) { beam.userData.off = false; beam.material.uniforms.a.value = 1; } step(0, 0); },
+      reset() { h = 1; dieT = 0; wireA = 0; analyzed = false; e.alive = true; e.charge = 0; e.linked = e.aegis = uLink.value = 0; if (dome) dome.material.uniforms.v.value = 0; e.vel.set(0, 0, 0); obj.visible = true; for (let i = fires.length - 1; i >= 0; i--) if (fires[i].e === e) fires.splice(i, 1); ch.forEach(c => { c.off = false; c.t = c.delay = c.burn = 0; c.power = 1; c.v.set(0, 0, 0); c.q.identity(); }); uO.value.forEach(o => o.set(0, 0, 0, 1)); uQ.value.forEach(o => o.set(0, 0, 0, 1)); uP.value.forEach((o, i) => { const p = piv[i]; o.set(p.x, p.y, p.z, 0); }); if (beam) { beam.userData.off = false; beam.material.uniforms.a.value = 1; } step(0, 0); },
+      /** visual strength of the link, eased */ get linkGlow() { return uLink.value; },
       get wrecked() { return dieT > 0; }
     };
     // chunk pivots: mean vertex position, or a given spin centre
-    const piv = Array.from({ length: CH }, () => V()), cn = new Array(CH).fill(0); { const { p, a } = model.kit; for (let i = 0; i < p.length; i += 3) { const c = a[i]; piv[c].x += p[i]; piv[c].y += p[i + 1]; piv[c].z += p[i + 2]; cn[c]++; } piv.forEach((v, i) => cn[i] && v.divideScalar(cn[i])); }
+    const piv = Array.from({ length: CH }, () => V()), cn = new Array(CH).fill(0); { const { p, a } = model.kit; for (let i = 0; i < p.length; i += 3) { const c = a[i / 3 * 4]; piv[c].x += p[i]; piv[c].y += p[i + 1]; piv[c].z += p[i + 2]; cn[c]++; } piv.forEach((v, i) => cn[i] && v.divideScalar(cn[i])); }
     const spin = new Map((model.spin || []).map(s => [s.ch, s])); for (const s of spin.values()) piv[s.ch].set(...s.center);
     function tear(c, delay, k, dir) {
       const o = ch[c]; if (o.off && !dir) return; const p = piv[c], first = !o.off; o.off = true; if (first) { o.t = 0; o.delay = delay; }
@@ -329,26 +416,34 @@ export function createStructures(ctx) {
       }
       wireA += ((analyzed && e.alive ? 1 : 0) - wireA) * Math.min(1, dt * 3); wire.visible = wireA > .02; wm.uniforms.a.value = wireA;
       if (beam) { const a = beam.material.uniforms.a; if (beam.userData.off) a.value = Math.max(0, a.value - dt * 1.4); beam.visible = a.value > .01; }
+      const d2 = obj.position.distanceToSquared(camera.position), f = mesh.geometry === far; if (f ? d2 < (farAt * .92) ** 2 : d2 > farAt * farAt) mesh.geometry = f ? geo : far;
+      if (link) { const on = e.alive ? clamp(e.linked, 0, 1) : 0; uLink.value += (on - uLink.value) * Math.min(1, dt * (on ? 1.2 : 2.6)); if (uLink.value < .004) uLink.value = 0; const u = link.material.uniforms; if (e.linkFrom) { u.A.value.copy(e.linkFrom.pos); u.B.value.copy(obj.position); } link.visible = uLink.value > .004 && !!e.linkFrom; u.a.value = uLink.value * (on ? 1 : calmQ ? .6 : .45 + .55 * Math.sin(t * 31)); }
+      if (dome) { const u = dome.material.uniforms, on = e.alive ? clamp(e.aegis, 0, 1) : 0; u.v.value += clamp(on - u.v.value, -dt * .9, dt * .45); hitT += dt; u.ht.value = hitT; dome.visible = u.v.value > .004; }
       model.weak.forEach((w, i) => local(w, e.weak[i])); if (e.muzzle) local(model.muzzle, e.muzzle);
     }
     function local(w, out) { const c = w[3], Q = uQ.value[c], O = uO.value[c], p = piv[c]; out.set(w[0], w[1], w[2]).sub(p).applyQuaternion(qa.set(Q.x, Q.y, Q.z, Q.w)).add(p); out.x += O.x; out.y += O.y; out.z += O.z; return out.applyQuaternion(obj.quaternion).add(obj.position); }
     e._step = step; e._chunk = local; e._piv = piv; return e;
   }
   const dishD = (s, p) => { l0.copy(p).applyMatrix4(s.inv); const h = Math.hypot(l0.x, l0.z), t = Math.min(h / s.a, 1), sl = 2 * s.b * t / s.a, y = (Math.abs(l0.y - s.b * t * t) - 14) / Math.sqrt(1 + sl * sl); return h > s.a ? Math.hypot(h - s.a, Math.max(0, Math.abs(l0.y - s.b) - 14)) : y; }; // thin paraboloid shell
-  const make = (type, model, count, names) => { const g = model.kit.geo(), w = model.kit.wires(); g.boundingSphere.radius *= 3; return Array.from({ length: count }, (_, i) => entity(type, model, g, w, i, names ? names(i) : model.name)); };
-  const L = 'ABCDEF', anchors = make('anchor', anchorModel(), 4, i => 'Shield anchor ' + L[i]), relays = make('relay', relayModel(), 3, i => 'Command relay ' + (i + 1)), [citadel] = make('citadel', citadelModel(), 1, () => 'The Citadel');
-  const wardens = make('warden', wardenModel(), 6, i => 'Warden ' + (i + 1)), carriers = make('carrier', carrierModel(), 2, i => 'Carrier ' + (i + 1)), taps = make('tap', tapModel(), 3, i => 'Core tap ' + (i + 1));
+  const linkGeo = new THREE.CylinderGeometry(1, 1, 1, 10, 24, true).translate(0, .5, 0); let domeG = null;
+  const make = (type, build, count, names) => {
+    const s0 = seed; DT = low ? .5 : 1; const model = build(); model.kit.occlude(model.size); const g = model.kit.geo(), w = model.kit.wires();
+    seed = s0; DT = .13; const far = build().kit.geo(); DT = 1; g.boundingSphere.radius *= 3; far.boundingSphere.copy(g.boundingSphere);
+    model.kit.i = model.kit.n = model.kit.u = null; return Array.from({ length: count }, (_, i) => entity(type, model, g, far, w, i, names ? names(i) : model.name));
+  };
+  const L = 'ABCDEF', anchors = make('anchor', anchorModel, 4, i => 'Shield anchor ' + L[i]), relays = make('relay', relayModel, 3, i => 'Command relay ' + (i + 1)), [citadel] = make('citadel', citadelModel, 1, () => 'The Citadel');
+  const wardens = make('warden', wardenModel, 6, i => 'Warden ' + (i + 1)), carriers = make('carrier', carrierModel, 2, i => 'Carrier ' + (i + 1)), taps = make('tap', tapModel, 3, i => 'Core tap ' + (i + 1));
   const all = [...anchors, ...relays, citadel, ...wardens, ...carriers, ...taps];
 
   // ---------- The ring ----------
-  const NN = 12, gN = ringSegment(true), gF = ringSegment(false), rm = hullMat(T, shared, { uCharge: { value: 0 } }, true);
+  const NN = low ? 5 : 12, gN = ringSegment(low ? 2 : 3), gF = ringSegment(low ? 0 : 1), rm = hullMat(T, shared, { uCharge: { value: 0 }, uLink: { value: 0 } }, true, hq);
   const inst = (g, n) => { const im = new THREE.InstancedMesh(g, rm, n); im.frustumCulled = false; g.setAttribute('iBr', new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3)); im.count = 0; root.add(im); return im; };
   const iN = inst(gN, NN), iF = inst(gF, SEG);
   const segs = Array.from({ length: SEG }, (_, i) => { const a = i / SEG * TAU; return { a, home: V(Math.sin(a) * WORLD.ringR, 0, Math.cos(a) * WORLD.ringR), p: V(), q: new THREE.Quaternion(), qh: new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), a), v: V(), w: V(), br: 0, brV: 0, burn: 0, sag: 0, sagT: 0, burnT: 0, gone: false, delay: 0, d: 0 }; });
   let ringLive = false, collapsing = false, colT = 0; const near = new Set();
   function drawRing(force) {
     let ch = force; for (const s of segs) s.d = s.p.distanceToSquared(camera.position);
-    const ord = drawRing.o ||= segs.map((_, i) => i); ord.sort((a, b) => segs[a].d - segs[b].d); const lim = segs[ord[0]].d < 45000 ** 2 ? NN : 0;
+    const ord = drawRing.o ||= segs.map((_, i) => i); ord.sort((a, b) => segs[a].d - segs[b].d); const lim = segs[ord[0]].d < (low ? 22000 : 45000) ** 2 ? NN : 0;
     for (let i = 0; i < NN; i++) if (i < lim !== near.has(ord[i])) { ch = true; break; } if (!ch) return;
     near.clear(); for (let i = 0; i < lim; i++) near.add(ord[i]); let a = 0, b = 0; const A = iN.geometry.attributes.iBr, B = iF.geometry.attributes.iBr;
     segs.forEach((s, i) => { m0.compose(s.p, s.q, s1); if (near.has(i)) { A.setXYZ(a, s.br, s.burn, i); iN.setMatrixAt(a++, m0); } else { B.setXYZ(b, s.br, s.burn, i); iF.setMatrixAt(b++, m0); } });
