@@ -24,19 +24,18 @@ python3 -m http.server 8000 --directory prototype
 
 Open http://localhost:8000. It needs WebGL and loads three.js and a font from public CDNs.
 
+**The strike:** hold to stop time, sweep across ships, let go.
+
 | | Touch | Desktop |
 |---|---|---|
-| Fly and strafe | left thumb | WASD |
-| Up, down | Up, Down (flight assist off) | Space, C |
-| Roll | Roll L, Roll R (flight assist off) | Q, E |
-| Aim | right thumb | mouse |
-| Fire | automatic on target, or Fire | left button |
-| Overdrive and ram | Overdrive | Shift |
-| Gravity pulse | Pulse | R |
-| Scan | Scan | right button or F |
-| Brake | Brake (flight assist off) | X |
-| Chase view | pause menu | V |
-| Pause | pause button | P or Esc |
+| Strike | hold Strike and drag, release | hold left button and look, release |
+| Dash | tap Strike | click |
+| Gravity pulse | Pulse | right button or R |
+| Drift | left thumb | WASD, Space, C |
+| Look | right thumb | mouse |
+| Roll, brake | on screen when flight assist is off | Q, E, X |
+| Overdrive | | Shift |
+| Chase view, pause | pause menu, pause button | V, P or Esc |
 
 ## Repository layout
 

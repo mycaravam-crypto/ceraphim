@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Ceraphim</title>
-<meta name="claude:search" content="Ceraphim is a 3D space shooter for phone and desktop. You are a silver autonomous probe far faster than anything the enemy flies. You cut through hundreds of craft in formation, take a planetary defense network apart while it adapts, then destroy the planet. Upgrades carry over between sectors. Overdrive ramming runs at 9,000 m/s, a gravity pulse, frigates and missiles. Six-axis flight, twin-thumb touch controls or keyboard and mouse. Dark orbital look with cyan player fire and red enemies. Also: space combat game, The Orbital Gauntlet, formerly Null Vector, three.js arcade flight.">
+<meta name="claude:search" content="Ceraphim is a 3D space action game for phone and desktop. You are a small mirror-smooth droplet facing a planet's whole fleet. Hold to stop time, sweep a line through dozens of warships, let go and cut through them in one move, then take the defense network apart and destroy the planet. The enemy adapts. Also: slow-motion chain strike, time-stop, one versus hundreds, three.js.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@400;600;800&display=swap">
 <style>
@@ -27,7 +27,7 @@ button{cursor:pointer;touch-action:none}
 <style>
 #hud{pointer-events:none;text-shadow:0 1px 5px #000a}
 #hurt{position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse at center,transparent 45%,#ff3a1cb0)}
-#vit{position:absolute;top:var(--t);left:var(--l);width:min(40vw,210px)}
+#vit{position:absolute;top:var(--t);left:var(--l);width:min(35vw,210px)}
 #vit label{display:flex;justify-content:space-between;font-size:15px;font-weight:600;line-height:1.25}
 #vit div:not(.ln){height:7px;margin:1px 0 6px;background:#14303fcc;transform:skewX(-24deg);overflow:hidden}
 #vit i{display:block;height:100%;background:var(--cy);transform-origin:left}
@@ -40,7 +40,7 @@ button{cursor:pointer;touch-action:none}
 #pause{pointer-events:auto;width:44px;height:44px;background:#0b2230b0;border:1px solid #7cecff55;border-radius:50%;display:grid;place-items:center;padding:0}
 #pause svg{width:16px;fill:var(--ice)}
 #obj{position:absolute;top:calc(var(--t) + 122px);left:var(--l);right:var(--r);text-align:center;font-size:16px;font-weight:600}
-#obj em{font-style:normal;display:flex;gap:5px;justify-content:center;margin-top:4px}
+#obj small{font-size:14px;font-weight:400;color:#ffd060}#obj em{font-style:normal;display:flex;gap:5px;justify-content:center;margin-top:4px}
 #obj em i{width:26px;height:6px;transform:skewX(-24deg);background:var(--red)}#obj em i.off{background:#ffffff2e}
 
 #msg{position:absolute;top:27%;left:16px;right:16px;text-align:center;font-size:22px;font-weight:600;opacity:0;transition:opacity .25s}
@@ -57,18 +57,21 @@ button{cursor:pointer;touch-action:none}
 #stick.idle{opacity:.55}
 .act{position:absolute;pointer-events:auto;border-radius:50%;border:2px solid #7cecff77;background:#0b223099;font-weight:600;font-size:16px;padding:0;color:var(--ice)}
 .act.on{background:var(--cy);color:var(--ink)}
-#fire{width:92px;height:92px;right:calc(var(--r) + 6px);bottom:calc(var(--b) + 22px);font-size:21px;font-weight:800;border-color:var(--red);background:#5a1c1099}
-#fire.on{background:var(--red);color:#1d0501}
+#fire{width:112px;height:112px;right:var(--r);bottom:calc(var(--b) + 14px);font-size:25px;font-weight:800;border-color:var(--cy);background:#0b3a4c99}.act.low{opacity:.4}
+#path{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke-width:2}
+#hud::before{content:"";position:absolute;inset:0;opacity:0;transition:opacity .12s;background:radial-gradient(ellipse at center,#0000 38%,#02141fe6)}#hud.focus::before{opacity:1}#hud.still>*:not(#rad):not(#vit){opacity:0!important}#hud.focus #obj,#hud.focus #rad,#hud.focus #msg,#hud.focus #stick,#hud.focus #pulse{opacity:.15!important}
+#fire.on{background:var(--cy);color:var(--ink)}
 #boost{width:66px;height:66px;right:calc(var(--r) + 112px);bottom:calc(var(--b) + 12px)}
 #scan{width:66px;height:66px;right:calc(var(--r) + 80px);bottom:calc(var(--b) + 96px)}
 #boost{line-height:1}.sm{width:54px;height:54px;font-size:14px;bottom:calc(var(--b) + 164px)}#rise,#rollL{left:var(--l)}#sink,#rollR{left:calc(var(--l) + 62px)}#rollL,#rollR{bottom:calc(var(--b) + 224px)}
-#pulse{width:62px;height:62px;right:var(--r);bottom:calc(var(--b) + 128px)}#brake{width:54px;height:54px;right:calc(var(--r) + 160px);bottom:calc(var(--b) + 92px);font-size:14px}
+#pulse{width:62px;height:62px;right:var(--r);bottom:calc(var(--b) + 140px)}#brake{width:54px;height:54px;right:calc(var(--r) + 160px);bottom:calc(var(--b) + 92px);font-size:14px}
 #sens.hot{color:var(--red);font-weight:600}
 #rad{position:absolute;left:var(--l);right:var(--r);bottom:calc(var(--b) + 226px);text-align:center;font-size:16px;line-height:1.25;opacity:0;transition:opacity .4s;color:#ffcfb8}#rad b{display:block;font-size:14px;color:#ff9c7c}
 @media(max-height:480px){#obj{top:var(--t);left:31%;right:31%}#rad{bottom:calc(var(--b) + 4px);left:28%;right:36%}#msg{top:22%}#rollL{left:calc(var(--l) + 124px)}#rollR{left:calc(var(--l) + 186px)}#rollL,#rollR{bottom:calc(var(--b) + 164px)}}
 </style>
 <div id="hud" hidden>
  <div id="hurt"></div>
+ <svg id="path"></svg>
  <div id="marks"></div>
  <div id="ret"><svg viewBox="0 0 54 54"><path d="M27 2v11M27 41v11M2 27h11M41 27h11"/><circle cx="27" cy="27" r="1.5" fill="currentColor"/></svg></div>
  <div id="sweep" hidden></div><div id="pro" hidden><svg viewBox="0 0 30 30"><circle cx="15" cy="15" r="6"/><path d="M15 9V3M9 15H3M21 15h6"/></svg></div>
@@ -80,7 +83,7 @@ button{cursor:pointer;touch-action:none}
  <div id="rad"><b id="radW"></b><span id="radL"></span></div>
  <div id="touch" hidden>
   <div id="stick" class="idle"><i></i></div>
-  <button class="act" id="brake">Brake</button><button class="act" id="scan">Scan</button><button class="act" id="pulse">Pulse</button><button class="act" id="boost">Over<br>drive</button><button class="act sm" id="rise">Up</button><button class="act sm" id="sink">Down</button><button class="act sm" id="rollL">Roll L</button><button class="act sm" id="rollR">Roll R</button><button class="act" id="fire">Fire</button>
+  <button class="act" id="brake">Brake</button><button class="act" id="pulse">Pulse</button><button class="act sm" id="rise">Up</button><button class="act sm" id="sink">Down</button><button class="act sm" id="rollL">Roll L</button><button class="act sm" id="rollR">Roll R</button><button class="act" id="fire">Strike</button>
  </div>
 </div>
 
@@ -107,16 +110,14 @@ button{cursor:pointer;touch-action:none}
 </style>
 <main id="intro" class="sheet">
  <h1>CERAPHIM</h1>
- <p>A droplet of metal, two tonnes, sent to end a world. They will throw everything they have at you. Keep coming.</p>
+ <p>A droplet of metal, two tonnes, sent to end a world. They will throw everything they have at you. You think faster than they can fire.</p>
  <dl class="keys" id="keys"></dl>
  <button class="go" id="start" disabled>Loading…</button>
 </main>
 <section id="menu" class="sheet" hidden>
  <h2>Paused</h2>
  <div class="opts">
- <label class="opt">Auto-fire on target <input type="checkbox" id="oAuto"></label>
- <label class="opt">Flight assist (off = pure inertia) <input type="checkbox" id="oAssist"></label>
- <label class="opt">Design doc speeds (100 m/s²) <input type="checkbox" id="oSpec"></label>
+  <label class="opt">Flight assist (off = pure inertia) <input type="checkbox" id="oAssist"></label>
  <label class="opt">Chase view <input type="checkbox" id="oChase"></label>
  <label class="opt">Invert vertical <input type="checkbox" id="oInv"></label>
  <label class="opt">Sound <input type="checkbox" id="oSnd"></label>

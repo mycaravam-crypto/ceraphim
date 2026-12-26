@@ -11,22 +11,22 @@ from playwright.sync_api import sync_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent / "prototype"
 THREE_JS = os.environ.get("THREE_JS")
 
-# Pilots: ram dives in overdrive and withdraws to recharge, shoot weaves at cruise speed, naive parks at the first target.
-BOT="""([n,style])=>{const D=(c,on)=>dispatchEvent(new KeyboardEvent(on?'keydown':'keyup',{code:c}));const V3=game.station.obj.position;
- for(let i=0;i<n&&game.s.state=='play';i++){const s=game.s,me=V3.clone().fromArray(s.pos);window.k=(window.k||0)+.0166;const D2=t=>t.obj.position.distanceTo(me);
- if(s.stage==4||s.cine){D('KeyD',false);D('KeyA',false);if(!s.cine){game.aim(me.clone().add(game.pdir.clone().multiplyScalar(1000)));D('ShiftLeft',style!='shoot'||s.time%20>3)}game.step(.0166);continue}
- const act=s.act;let t=game.nodes.filter(x=>x.alive).sort((a,b)=>D2(a)-D2(b))[0]||game.station;const f=game.frigates.find(x=>x.alive&&D2(x)<9000);if(f&&style!='naive')t=f;
- if(style=='shoot'){const d=game.drones.filter(x=>x.alive&&D2(x)<4500).sort((a,b)=>D2(a)-D2(b))[0];if(d)t=d}
- const d=D2(t),p=t.obj.position.clone();
- let od=false,aim=p;if(style=='shoot'&&s.contain>25&&s.energy>15){od=true;aim=me.clone().multiplyScalar(2)}
- if(style=='ram'){ if(window.run){od=true; if(window.pass&&d>5000||s.energy<4||s.mode=='Overload'){window.run=false} if(d<900)window.pass=true;} else if(s.energy>=95&&d>3500){window.run=true;window.pass=false}
-   if(!window.run){ const a=me.clone().sub(p).normalize();aim=me.clone().add(new a.constructor(-a.z,.25*Math.sin(k*.6),a.x).multiplyScalar(1000)).addScaledVector(a,d<11000?2500:-500)} else if(window.pass)aim=me.clone().multiplyScalar(2).sub(p);}
- if(style=='naive')od=d>9000&&s.energy>40;
- const e=style=='ram'?.01*d:.02*d;aim=aim.clone();aim.x+=Math.sin(k*1.7)*e;aim.y+=Math.cos(k*2.3)*e;
- if(i%2==0)game.aim(aim);
- D('ShiftLeft',od);D('KeyW',style!='shoot'||d>3000);D('KeyD',style=='shoot'&&Math.sin(k*.9)>0);D('KeyA',style=='shoot'&&Math.sin(k*.9)<=0);
- if(i%200==20){D('KeyF',true)} if(style!='naive'&&s.energy>45&&((s.msg=='Missiles'||s.field>0||s.msg.startsWith('Sphere'))&&i%60==0)){D('KeyR',true)}else D('KeyR',false);
- game.step(.0166)}return game.s}"""
+# Pilots: fleet cuts through the lines first, careless ignores plated bows, network goes straight for the
+# installations. "pause" is the number of frames a pilot waits between strikes; 200 is roughly a person.
+BOT = """([n,style,pause])=>{window.slow=pause;return ((n,style)=>{const V3=game.station.obj.position;
+ for(let i=0;i<n&&game.s.state=='play';i++){const s=game.s,me=V3.clone().fromArray(s.pos);window.k=(window.k||0)+1;
+  if(s.cine||s.run){game.step(.0166);continue}
+  if(s.stage==4){game.hold();game.step(.0166);continue}
+  if(s.focus){const P=window.plan||[];if(!P.length||game.chain.length>=game.reach()){window.hold=(window.hold||0)+1;if(window.hold>6){game.letGo();window.hold=0}}
+   else{const t=P[0];game.aim(t.p||t.obj.position);window.dw=(window.dw||0)+1;if(window.dw>5){P.shift();window.dw=0}}
+   game.step(.0166);continue}
+  if(style=='idle'){game.step(.0166);continue}
+  if((s.energy>=60||s.energy>=26&&(s.contain>5||s.taken>(window.lt||0)+15))&&s.wakeT<=0&&k%(window.slow||30)==0){const L=game.ships.filter(x=>x.alive&&x.line.turned<=0&&x.p.distanceTo(me)<20000);
+    let P=[];const f0=game.ships.filter(x=>x.flag&&x.alive&&x.line.turned<=0&&x.p.distanceTo(me)<24000)[0];const nd=game.nodes.filter(x=>x.alive).sort((a,b)=>a.obj.position.distanceTo(me)-b.obj.position.distanceTo(me))[0];
+    if(style=='network'||L.length<20||s.stage>=3&&s.slain>80||(window.turnN=(window.turnN||0)+1)%3==0){P=[nd||game.station]; if(!nd&&game.open())P=[...game.turrets.filter(t=>t.alive).slice(0,3),game.station]}
+    else{let c=f0&&Math.random()<.6?f0:L[Math.floor(Math.random()*L.length)];const u=[...L];let at=c;P=[c];for(let j=0;j<8;j++){u.splice(u.indexOf(at),1);u.sort((a,b)=>a.p.distanceTo(at.p)-b.p.distanceTo(at.p));if(!u.length)break;at=style=='careless'?u[0]:(u.slice(0,5).find(x=>!x.bow)||u[0]);P.push(at)}}
+    window.plan=P;window.lt=s.taken;window.dw=0;window.hold=0;game.hold()}
+  game.step(.0166)}return game.s})(n,style)}"""
 FPS = """()=>{const o=[];for(const h of[1/30,1/60,1/144]){document.getElementById('start').click();
  for(const c of['KeyW','KeyD'])dispatchEvent(new KeyboardEvent('keydown',{code:c}));for(let i=0;i<Math.round(1/h);i++)game.step(h);
  for(const c of['KeyW','KeyD'])dispatchEvent(new KeyboardEvent('keyup',{code:c}));o.push(game.s.pos)}return o}"""
@@ -55,20 +55,17 @@ def main():
             pg.evaluate("game.auto=false")
             return pg
 
-        result = {}
-        for style in ("ram", "shoot", "naive"):
+        for style, pause in (("fleet", 200), ("careless", 200), ("network", 30)):
             pg = page()
             pg.tap("#start")
-            for _ in range(200):
-                s = pg.evaluate(BOT, [200, style])
+            for _ in range(700):
+                s = pg.evaluate(BOT, [60, style, pause])
                 if s["state"] != "play":
                     break
-            result[style] = s
-            print(f"{style}: {'cleared' if s['won'] else 'lost'} in {s['time']:.0f} s, energy lost to hits {s['taken']:.0f}, craft {s['kills']} ({s['raked']} in formation), rams {s['rams']}, "
-                  f"top speed {s['topV']:.0f} m/s, solutions broken {s['broken']}, countered by {sorted(set(s['used']))}")
-        assert result["ram"]["used"] and result["shoot"]["used"], "the network never adapted"
-        assert result["ram"]["won"] and result["shoot"]["won"], "both ways to play must be able to destroy the planet"
-        assert not result["naive"]["won"], "sitting still must not work"
+            print(f"{style}: {'planet destroyed' if s['won'] else 'contained'} in {s['time']:.0f} s, warships {s['slain']}, small craft {s['raked']}, "
+                  f"longest strike {s['bestChain']}, energy lost to hits {s['taken']:.0f}, countered by {sorted(set(s['used']))}")
+            assert s["won"], "every one of these ways to play must be able to destroy the planet"
+            assert style == "network" or s["used"], "the network never adapted"
         ends = page().evaluate(FPS)
         drift = max(abs(a - c) for e in ends for a, c in zip(e, ends[0]))
         print(f"position drift between 30, 60 and 144 fps after 1 s: {drift:.2f} m")
