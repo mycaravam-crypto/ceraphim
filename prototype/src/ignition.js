@@ -93,10 +93,10 @@ export function createIgnition(ctx, g, api) { // api: { hold, drain, feed, axes,
     const N = Math.min(GATES, ig.def.gates), first = 4600, gap = (D - first - 2600) / Math.max(1, N - 1); let kind = -1;
     gates.forEach((o, i) => { o.on = i < N; o.gone = false; o.d = first + i * gap; do { o.kind = Math.floor(Math.random() * 4); } while (o.kind === kind); kind = o.kind; if (i === 0) o.kind = 0; o.a = Math.random() * TAU; o.w = i < 2 ? 0 : (Math.random() < .5 ? -1 : 1) * (.15 + .3 * i / N) * ig.def.spin; o.m.forEach((m, j) => { m.visible = o.on; m.position.y = -o.d - j * 26; m.material.uniforms.kind.value = o.kind; m.material.uniforms.heat.value = i / N; }); });
     g.tethers = 0; g.shellOn = false; g.cam = null; g.lance = 0; g.sel = g.selForm = g.scanE = null; X.mine.clear(); X.foe.clear(); for (const cl of g.clouds) { cl.life = 0; X.cloud(cl.id, null); cl.on = false; } for (let i = 0; i < 6; i++) X.beam('t' + i, null); X.beam('lance', null);
-    show(true); I.dx = I.dy = 0; post.flash(.7); g.shake = 1; A.play('breach'); H.title('The shaft', 'Steer through the openings. Overdrive breaks gates, at a price', 3.4); g.radio('dive', 0, true);
+    show(true); I.dx = I.dy = 0; post.flash(.7); g.shake = 1; A.play('breach'); H.title('The shaft', 'Steer through the openings. Holding Strike breaks gates, at a price', 3.4); g.radio('dive', 0, true);
   };
   function dive(dt) {
-    const D = ig.def.depth, want = I.boost && !g.starved; g.boosting = want; if (want) api.drain(C.burn * dt); else api.feed(T.regen * .8 * dt); if (g.starved && g.energy > T.restart) g.starved = false;
+    const D = ig.def.depth, want = I.push && !g.starved; g.boosting = want; if (want) api.drain(C.burn * dt); else api.feed(T.regen * .8 * dt); if (g.starved && g.energy > T.restart) g.starved = false;
     ig.v += ((want ? C.fast : C.slow) - ig.v) * (1 - Math.exp(-2.2 * dt));
     // Look moves you across the shaft; so does the stick. Forward counts as up only once it has been let go after the plunge.
     if (I.z < .3) ig.armed = true; const lx = I.dx, ly = I.dy; I.dx = I.dy = 0; ig.tx += -lx * C.look + I.x * C.side * dt; ig.ty += ly * C.look + clamp(I.y + (ig.armed ? I.z : 0), -1, 1) * C.side * dt;
@@ -107,11 +107,11 @@ export function createIgnition(ctx, g, api) { // api: { hold, drain, feed, axes,
       if (gateOpen(o, ig.x, ig.y) > -14) { o.gone = true; ig.clean++; api.feed(C.clean); A.play('gate', { k: .5 + ig.clean / 16 }); H.hit('bolt'); continue; }
       place(o.d, ig.x, ig.y, a); ig.hits++;
       if (want) { o.gone = true; for (const m of o.m) m.visible = false; api.drain(C.smash); api.hold(3); ig.v *= .62; X.explosion(a, 2.2, { color: COL.ember, ring: false, debris: true }); A.play('bigRam', { k: .8 }); g.shake = 1; post.flash(.25); H.say('Straight through. That cost you.', 1.4, 'danger'); }
-      else { ig.s = o.d - 50; ig.v = -C.slow * .55; api.hold(4); A.play('ram', { k: .8 }); g.shake = .7; X.burst(a, { n: 14, speed: 500, size: 6, life: .5, color: COL.gold }); H.say('Blocked. Line up with the opening, or use overdrive.', 2, 'danger'); }
+      else { ig.s = o.d - 50; ig.v = -C.slow * .55; api.hold(4); A.play('ram', { k: .8 }); g.shake = .7; X.burst(a, { n: 14, speed: 500, size: 6, life: .5, color: COL.gold }); H.say('Blocked. Line up with the opening, or hold Strike to break through.', 2, 'danger'); }
     }
     const vx = (ig.x - ox) / Math.max(dt, .001), vy = (ig.y - oy) / Math.max(dt, .001); aimDown(vx, vy, dt); g.bank += (clamp(-vx / 900, -.6, .6) - g.bank) * (1 - Math.exp(-6 * dt)); place(ig.s, ig.x, ig.y, g.pos); g.old.copy(g.pos); g.vel.copy(n).multiplyScalar(-ig.v).addScaledVector(ex, vx).addScaledVector(ez, -vy);
     if (ig.s > D * .55) once('half', () => g.radio('deep', 0, true));
-    if (ig.s >= D) { ig.phase = 'seed'; ig.t = 0; g.boosting = false; I.unlatch(); H.title('', '', 0); }
+    if (ig.s >= D) { ig.phase = 'seed'; ig.t = 0; g.boosting = false; H.title('', '', 0); }
   }
   function aimDown(vx, vy, dt) { a.copy(n).multiplyScalar(-1).addScaledVector(ex, clamp(vx / 3800, -.22, .22)).addScaledVector(ez, clamp(-vy / 3800, -.22, .22)); m1.lookAt(b.set(0, 0, 0), a, c.copy(ez).negate()); q1.setFromRotationMatrix(m1); g.quat.slerp(q1, 1 - Math.exp(-14 * dt)); api.axes(); }
 
@@ -126,7 +126,7 @@ export function createIgnition(ctx, g, api) { // api: { hold, drain, feed, axes,
   }
   function surface() { // out the way it came, with the ground lit from below
     ig.phase = 'hold'; ig.t = 0; ig.cam = null; ig.shaft = 1; ig.crewT = 2.5 / (1 + ig.lost); ig.planted = true; seedM.visible = false; show(false); post.dim = 0; post.flash(calm ? .25 : .5);
-    g.pos.copy(ig.tap.pos).addScaledVector(n, 2700); g.old.copy(g.pos); g.vel.copy(n).multiplyScalar(5200); g.acc.set(0, 0, 0); m1.lookAt(b.set(0, 0, 0), n, c.copy(ez).negate()); g.quat.setFromRotationMatrix(m1); api.axes(); g.inside = g.breached = true; g.energy = T.energy; g.starved = false; g.contain = Math.min(g.contain, 40); g.shake = 1; g.chain = 0; g.yawV = g.pitchV = g.turnIn = 0;
+    g.pos.copy(ig.tap.pos).addScaledVector(n, 2700); g.old.copy(g.pos); g.vel.copy(n).multiplyScalar(5200); g.acc.set(0, 0, 0); m1.lookAt(b.set(0, 0, 0), n, c.copy(ez).negate()); g.quat.setFromRotationMatrix(m1); api.axes(); g.inside = g.breached = true; g.energy = T.energy; g.starved = false; g.contain = Math.min(g.contain, 40); g.shake = 1; g.chain = 0; g.yawV = g.pitchV = 0;
     P.ignite(ig.k * C.glow, n); X.explosion(a.copy(ig.tap.pos).addScaledVector(n, 200), 3.5, { color: COL.magma, ring: true, debris: true }); A.play('breach'); H.title('Hold the shaft open', 'Cutting crews are coming to collapse it', 4); g.radio('seeded', 0, true);
   }
 
@@ -159,7 +159,7 @@ export function createIgnition(ctx, g, api) { // api: { hold, drain, feed, axes,
   // ---------- Point of no return ----------
   function commit() {
     away(); ig.phase = 'escape'; ig.left = C.escape; ig.clear = false; ig.tap.destroy(n); P.rate = C.escapeRate; P.breakup(n.clone(), n.clone(), C.glow); g.energy = T.energy; g.starved = false; post.flash(calm ? .4 : 1); g.shake = 1; A.play('impactPlanet'); X.shock(ig.tap.pos, 11000, 1.6, COL.magma);
-    H.title('Point of no return', 'Get clear of Hespera', 4); g.radio('noreturn', 0, true); for (const f of F.formations) F.order(f, 'scatter', {}); S.wardens.forEach(w => { w.stun = Math.max(w.stun || 0, 3); });
+    H.title('Point of no return', 'Look away from Hespera. Hold Strike, let go, again', 4); g.radio('noreturn', 0, true); for (const f of F.formations) F.order(f, 'scatter', {}); S.wardens.forEach(w => { w.stun = Math.max(w.stun || 0, 3); });
   }
   function escape(dt) {
     const l0 = ig.left; ig.left -= dt; const d = g.pos.length(); g.shake = Math.max(g.shake, calm ? 0 : .22 + .25 * (1 - ig.left / C.escape));
@@ -177,7 +177,7 @@ export function createIgnition(ctx, g, api) { // api: { hold, drain, feed, axes,
     if (ig.phase === 'dive') return ['Reach the core', `${Math.max(0, (ig.def.depth - ig.s) / 1000).toFixed(0)} km to go`]; if (ig.phase === 'seed') return ['', ''];
     if (ig.phase === 'hold') { const k = ig.crews.length; return ['Keep the shaft open', k ? `Destroy the cutting ${k > 1 ? 'crews' : 'crew'} above it` : 'The seed is growing']; }
     if (ig.phase === 'escape') return ig.clear ? ['Clear. Look back', ''] : ['Get clear of Hespera', `${Math.max(0, Math.ceil((C.clear - g.pos.length()) / 1000))} km more, ${Math.max(0, Math.ceil(ig.left))} seconds`];
-    const best = S.taps.some(t => t.alive && t.det === 3); return best ? ['Dive into the core tap', `In overdrive, above ${T.tap.toLocaleString('en-US')} m/s`] : ['Scan a core tap to read its shaft', I.touch ? 'Aim at it and tap Scan' : 'F, or right mouse'];
+    const best = S.taps.some(t => t.alive && t.det === 3); return best ? ['Dive into the core tap', 'Strike it'] : ['Scan a core tap to read its shaft', I.touch ? 'Aim at it and tap Scan' : 'F, or right mouse'];
   };
   ig.warm = () => { root.visible = true; for (const o of gates) o.m[0].visible = true; }; ig.cool = () => { root.visible = false; };
   return ig;

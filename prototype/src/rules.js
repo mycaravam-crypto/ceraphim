@@ -2,14 +2,12 @@
 
 export const T = {
   // The probe. Nothing the Compact flies reaches its cruise speed.
-  cruise: 2000, over: 9000, accel: 2.4, overAccel: 1.55,        // flight assist on: m/s, and how fast it gets there (1/s)
+  cruise: 2000, over: 9000, accel: 2.4,                         // m/s flying, m/s an impact counts as in a strike, and how fast cruise is reached (1/s)
   // Steering, flight assist on. grip: how fast the path follows the nose (1/s). Turning keeps speed; only reversing gives it up.
-  grip: 6, overGrip: 4.2, turnMax: 4.6,                         // turnMax: fastest look, rad/s
-  carve: 1.25, carveSave: .45,                                  // overdrive: rad/s that sideways input turns you; share of overdrive's cost a hard turn saves
-  free: { acc: 1500, overA: 6500, top: 5000, over: 13000 },     // flight assist off: pure momentum
+  grip: 6, turnMax: 4.6,                                        // turnMax: fastest look, rad/s
+  free: { acc: 1500, top: 5000 },                               // flight assist off: pure momentum
   mass: 2000,                                                   // kg
-  energy: 100, regen: 13, overDrain: 11, boltCost: .8, scanCost: 8, pulseCost: 24, snapCost: 8,
-  reserve: .45,                                                 // auto-fire never spends below this: that is overdrive's share
+  energy: 100, regen: 13, scanCost: 8, pulseCost: 24, snapCost: 8,
   restart: 24,                                                  // energy needed to leave starvation
   pulseR: 2700, pulseGap: 3, snapGap: 4,
   pierce: 2500, ramShip: 1100, shock: 270,                                 // above these the probe goes straight through
@@ -18,10 +16,13 @@ export const T = {
   hp: { anchor: 42, relay: 24, citadel: 88, warden: 15, carrier: 28 },
   cap: { anchor: .4, relay: .55, citadel: .22, warden: 1, carrier: .6 },   // most one impact can take from an intact target
   weakR: 800, weakMul: 2, analyzedMul: 1.35,
-  bolt: 14000, boltDmg: .11, fireGap: .1, gun: 9500,
+  // The strike. focus: s of thought, crawl: how fast the battle moves meanwhile, interdict: share of thought left under that counter
+  focus: 5, crawl: .035, interdict: .45, strikeMax: 6, strikeCost: 7,          // targets per strike, energy per target
+  strikeV: 30000, strikeReach: 60000, strikeShock: 420, dash: 14000, dashGap: 4, // m/s along the line, m to a formation, m around the probe, m without a target, s between dashes on no energy
+  strikeHarvest: .15, wallCost: 16,                                            // energy from each ship on the line; for running into a wall of shields
   breach: [0, 7000, 7900, 9600, 11200],                         // m/s to go through the shield, by anchors alive
   linked: .45,                                                  // share of damage that gets through while a relay feeds the target
-  chainTime: 4, chainStep: .006, chainMax: .3,                  // each ship rammed in a row adds to overdrive's top speed
+  chainTime: 4, chainStep: .006, chainMax: .3,                  // each ship rammed in a row adds to the speed of the next hit
   sapDrain: 9, sapHold: 5, sapGap: .25, sapR: 430,              // ramming a sapper; how far one sets off the next
   aegisMin: 3, aegisBreak: 10500,                               // wardens needed to hold the dome; m/s that goes through it anyway
   // Core Ignition, the first planetary deletion method. Each shaft trades length against how long its seed takes.
@@ -61,12 +62,12 @@ export const STAGES = [
 // ---------- Evolution. The exterior never changes. ----------
 export const EVOS = [
   { id: 'snap', domain: 'Propulsion', name: 'Vector snap', cost: 1, text: 'Turn all momentum to where you look, at once. Breaks a lance lock.' },
-  { id: 'deep', domain: 'Propulsion', name: 'Deep overdrive', cost: 2, need: 'snap', text: 'Overdrive reaches 11,900 m/s. Enough for an intact shield.' },
+  { id: 'deep', domain: 'Propulsion', name: 'Deep strike', cost: 2, need: 'snap', text: 'You strike at 11,900 m/s. Enough for an intact shield.' },
   { id: 'chain', domain: 'Material', name: 'Momentum transfer', cost: 1, text: 'Every ship you ram takes its neighbours with it.' },
-  { id: 'skin', domain: 'Material', name: 'Strong-force skin', cost: 2, need: 'chain', text: 'Rounds no longer cost energy. Plating no longer stops you.' },
-  { id: 'wake', domain: 'Physics', name: 'Gravity wake', cost: 1, text: 'Overdrive tears nearby ships out of formation behind you.' },
+  { id: 'skin', domain: 'Material', name: 'Strong-force skin', cost: 2, need: 'chain', text: 'Rounds no longer cost energy. Plating and shield walls no longer stop you.' },
+  { id: 'wake', domain: 'Physics', name: 'Gravity wake', cost: 1, text: 'What you pass tears nearby ships out of formation.' },
   { id: 'crush', domain: 'Physics', name: 'Singular pulse', cost: 2, need: 'wake', text: 'The pulse crushes everything close instead of pushing it.' },
-  { id: 'multi', domain: 'Cognition', name: 'Parallel targeting', cost: 1, text: 'Four bolts at four targets, every shot.' },
+  { id: 'multi', domain: 'Cognition', name: 'Parallel thought', cost: 1, text: 'Three more targets in every strike.' },
   { id: 'insight', domain: 'Cognition', name: 'Structural insight', cost: 2, need: 'multi', text: 'Every target is analyzed on sight. Weak points take double.' },
   { id: 'subvert', domain: 'Influence', name: 'Subversion', cost: 1, text: 'Scan a formation and it turns on its own for 25 seconds.' },
   { id: 'echo', domain: 'Influence', name: 'False echo', cost: 2, need: 'subvert', text: 'The pulse leaves an echo. For 9 seconds they fight that instead.' }
@@ -74,13 +75,13 @@ export const EVOS = [
 
 // ---------- Adaptation: each counter answers one habit and opens another ----------
 export const COUNTERS = {
-  impact: { name: 'Reactive plating', cost: 35, value: 1.05, tell: 'Ramming ships costs energy. Bolts bite deeper.' },
-  bolt: { name: 'Ablative coating', cost: 25, value: .9, tell: 'Bolts weaker. Impacts hit harder.' },
+  impact: { name: 'Reactive plating', cost: 35, value: 1.05, tell: 'Every ship you hit costs energy. Plated ships fire less.' },
+  chain: { name: 'Interdiction', cost: 30, value: 1, tell: 'Less time to think. Any relay you destroy ends it.' },
   over: { name: 'Debris curtains', cost: 30, value: 1.1, tell: 'The straight lane is mined. Go around, or pulse.' },
   strafe: { name: 'Pattern fire', cost: 25, value: .8, tell: 'They lead your turns, but fire slower.' },
   vector: { name: 'Massed flank', cost: 20, value: 1, tell: 'Your usual side is full. The others are open.' }
 };
-export const OBS = { impact: 'Kinetic impacts', bolt: 'Energy weapon', over: 'Overdrive runs', strafe: 'Evasion pattern', vector: 'Approach direction' };
+export const OBS = { impact: 'Kinetic impacts', chain: 'How you plan', over: 'Long straight runs', strafe: 'Evasion pattern', vector: 'Approach direction' };
 
 // ---------- Intercepted traffic ----------
 export const LINES = {
@@ -124,7 +125,7 @@ export const LINES = {
   chain: ['Gunnery', 'It gets faster when it hits us. Get out of its way.'],
   low: ['Lattice Control', 'It is slowing. It can be held. Again.'],
   impact: ['Defense analysis', 'It is the weapon. Plate everything.'],
-  bolt: ['Defense analysis', 'Its light burns. Coat the hulls.'],
+  chain: ['Defense analysis', 'Before it moves, it plans. Take that second away.'],
   over: ['Defense analysis', 'It always comes straight in. Fill the lane.'],
   strafe: ['Defense analysis', 'It weaves in a pattern. Model it.'],
   vector: ['Defense analysis', 'Same direction every time. Mass there.'],
@@ -137,13 +138,13 @@ export const LINES = {
 
 // ---------- Save ----------
 const KEY = 'ceraphim-04';
-export const fresh = () => ({ v: 4, level: 1, worlds: 0, best: 0, points: 0, evo: {}, mem: { impact: 0, bolt: 0, over: 0, strafe: 0, vector: 0 } });
+export const fresh = () => ({ v: 4, level: 1, worlds: 0, best: 0, points: 0, evo: {}, mem: { impact: 0, chain: 0, over: 0, strafe: 0, vector: 0 } });
 export function load() {
   const s = fresh();
   try { const o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (o && o.v === 4) { Object.assign(s, o); s.mem = Object.assign(fresh().mem, o.mem); } } catch (e) {}
   return s;
 }
 export const store = s => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} };
-export const opt = { auto: matchMedia('(pointer:coarse)').matches, assist: true, chase: false, inv: false, snd: true, sens: 1, low: matchMedia('(pointer:coarse)').matches };
+export const opt = { assist: true, chase: false, inv: false, snd: true, sens: 1, low: matchMedia('(pointer:coarse)').matches };
 try { Object.assign(opt, JSON.parse(localStorage.getItem('ceraphim-opt4') || '{}')); } catch (e) {}
 export const storeOpt = () => { try { localStorage.setItem('ceraphim-opt4', JSON.stringify(opt)); } catch (e) {} };

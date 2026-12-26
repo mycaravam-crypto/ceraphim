@@ -8,7 +8,7 @@ const ICE = '#e4f5ff', DIM = '#9db4c0', AMBER = '#ffb067', RED = '#ff5a3c';
 const NODE_DEG = { anchors: [-95, -34, 34, 95], relays: [[-66, -1], [0, 1], [66, -1]] };
 // Lattice links as the game applies them: an anchor by the relay that feeds it (0-3), the citadel by all three while two or more live (4-6)
 const LINK = FEED.concat(0, 1, 2);
-const SHIP = { dart: { name: 'Interceptors' }, bulwark: { name: 'Bulwarks', hint: 'Bolts bounce. Ram it.' }, sapper: { name: 'Sappers', hint: 'Volatile. Shoot it.' } };
+const SHIP = { dart: { name: 'Interceptors' }, bulwark: { name: 'Bulwarks', hint: 'Shielded in front. Come from behind.' }, sapper: { name: 'Sappers', hint: 'Volatile. Set it off with a pulse.' } };
 const num = n => Math.round(n).toLocaleString('en-US');
 const dist = m => m < 1000 ? Math.round(m / 10) * 10 + ' m' : m < 10000 ? (m / 1000).toFixed(1) + ' km' : Math.round(m / 1000) + ' km';
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -50,7 +50,6 @@ export function createHud() {
       g.strokeStyle = col; g.globalAlpha = .2; g.lineWidth = 11; g.beginPath(); g.arc(0, 0, R, mid - a, mid + a); g.stroke();
       g.globalAlpha = low ? beat : 1; g.lineWidth = s.boosting ? 5 : 3.5; g.beginPath(); g.arc(0, 0, R, mid - a, mid + a); g.stroke(); g.globalAlpha = 1;
     }
-    if (s.reserve > 0 && s.reserve < 1) { g.lineWidth = 1.5; g.strokeStyle = DIM; g.beginPath(); for (const d of [-1, 1]) { const q = mid + d * span * s.reserve, x = Math.cos(q), y = Math.sin(q); g.moveTo(x * (R - 9), y * (R - 9)); g.lineTo(x * (R - 4), y * (R - 4)); } g.stroke(); }
     // The ram chain closes the circle: the upper half burns while the chain lives, and drains towards the top
     const ch = s.chain && s.chain.n > 0 ? s.chain : null; chainA = ch ? 1 : Math.max(0, chainA - dt * 4);
     if (ch) {
@@ -163,6 +162,16 @@ export function createHud() {
     for (const [k, m] of marks) if (!m.live) { m.e.hidden = true; m.show = false; marks.delete(k); pool.push(m); }
   }
 
+  // ---------- The strike: the line you are drawing, and the time left to draw it ----------
+  const line = $('path'), TONE = { '': ICE, cost: AMBER, stop: RED, dead: '#7d919c' }; let drawn = false;
+  function drawPlan(p) {
+    if (!p) { if (drawn) { line.innerHTML = ''; drawn = false; } return; } drawn = true; let o = '', last = null; const q = 2 * Math.PI * (R + 14), n = v => v.toFixed(1);
+    for (const a of p.offer) o += `<path d="M${n(a.x)} ${n(a.y - 6)}l6 6l-6 6l-6 -6z" stroke="${TONE[a.state]}" stroke-width="1.4"/>`;
+    for (const a of p.pts) { if (!a.front) { last = null; continue; } const c = TONE[a.state]; if (last) o += `<path d="M${n(last.x)} ${n(last.y)}L${n(a.x)} ${n(a.y)}" stroke="${c}"/>`; o += `<circle cx="${n(a.x)}" cy="${n(a.y)}" r="${a.state === 'stop' ? 13 : 9}" stroke="${c}"/>`; if (a.state === 'stop') o += `<path d="M${n(a.x - 6)} ${n(a.y - 6)}l12 12m0-12l-12 12" stroke="${c}"/>`; last = a; }
+    o += `<circle cx="${W / 2}" cy="${H / 2}" r="${R + 14}" stroke="${ICE}" stroke-dasharray="${n(q * p.t)} ${n(q)}" transform="rotate(-90 ${W / 2} ${H / 2})"/>`;
+    for (let i = 0; i < p.max; i++) o += `<rect x="${n(W / 2 - p.max * 6 + i * 12 + 2)}" y="${n(H / 2 + 34)}" width="8" height="5" stroke="none" fill="${i < p.pts.length ? ICE : '#cfeaff40'}"/>`; line.innerHTML = o;
+  }
+
   // ---------- Frame ----------
   const cd = { pulse: [$('pulse')], snap: [$('snap')], scan: [$('scan')] };
   for (const e of $('abilities').children) cd[e.dataset.c].push(e, e.querySelector('i'));
@@ -189,7 +198,7 @@ export function createHud() {
   function update(dt, s) {
     clock += dt; const slow = (slowT -= dt) <= 0; if (slow) slowT = .1;
     band(dt);
-    if (body.dataset.screen !== 'play' || !s) return;
+    if (body.dataset.screen !== 'play' || !s) { drawPlan(null); return; } drawPlan(s.plan); flag(body, 'thinking', s.plan); flag(body, 'quiet', s.quiet);
     const c = s.chain && s.chain.n > 0 ? s.chain : null, ce = $('chain'); flag(ce, 'on', c); kick = Math.max(0, kick - dt * 5);
     if (c) {
       if (c.n > chainN) kick = 1; if (c.n !== chainN) { chainN = c.n; text(ce.firstElementChild, String(c.n)); text(ce.lastElementChild, c.bonus >= .005 ? `+${Math.round(c.bonus * 100)}% speed` : 'in a row'); }
@@ -200,7 +209,7 @@ export function createHud() {
     hurtA = Math.max(0, hurtA - dt * 1.8); hitA = Math.max(0, hitA - dt * 5);
     const press = Math.max(0, s.contain - .6) * 1.5, hv = Math.max(hurtA, press).toFixed(2); if (hv !== seen.get('hurt')) { seen.set('hurt', hv); $('hurt').style.opacity = hv; }
     const ha = hitA.toFixed(2); if (ha !== seen.get('hit')) { seen.set('hit', ha); $('hitmark').style.opacity = ha; }
-    if (slow) { slowPart(s); flag($('boost'), 'on', s.boosting); }
+    if (slow) slowPart(s);
   }
 
   // ---------- Messages ----------
@@ -226,8 +235,8 @@ export function createHud() {
 
   // ---------- Screens ----------
   const KEYS = {
-    touch: [['Left thumb', 'fly in any direction. Steers in overdrive'], ['Right thumb', 'aim, or flick to whip round. It fires on its own'], ['Overdrive', 'you are the projectile. Go through them'], ['Pulse, Snap', 'throw them off, turn your speed']],
-    desk: [['Mouse', 'aim. Left button fires, right scans'], ['W A S D, Space, C', 'fly in any direction. A and D steer in overdrive'], ['Shift', 'overdrive. Hard turns make it last longer'], ['R, X, F', 'pulse, snap to a new heading, scan']]
+    touch: [['Hold Strike', 'time all but stops, and you think'], ['Sweep', 'every formation you cross joins the line'], ['Let go', 'you have been through them'], ['Thumbs', 'left drifts, right looks'], ['Pulse, Snap', 'throw them off, turn your speed']],
+    desk: [['Hold left button', 'time all but stops. Sweep across them, let go'], ['Mouse', 'looks. Right button scans'], ['W A S D, Space, C', 'drift in any direction'], ['R, X, F', 'pulse, snap to a new heading, scan']]
   };
   function setTouch(on) {
     touch = !!on; body.classList.toggle('touch', touch); $('touch').hidden = !touch;
