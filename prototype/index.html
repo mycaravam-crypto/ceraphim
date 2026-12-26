@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Ceraphim</title>
-<meta name="claude:search" content="Ceraphim is a 3D space shooter for phone and desktop. You are a silver autonomous probe far faster than anything the enemy flies. You ram, shoot and scan a planetary defense network that learns to predict you. Upgrades carry over between sectors. Overdrive ramming runs at 9,000 m/s, a gravity pulse, frigates and missiles. Six-axis flight, twin-thumb touch controls or keyboard and mouse. Dark orbital look with cyan player fire and red enemies. Also: space combat game, The Orbital Gauntlet, formerly Null Vector, three.js arcade flight.">
+<meta name="claude:search" content="Ceraphim is a 3D space shooter for phone and desktop. You are a silver autonomous probe far faster than anything the enemy flies. You cut through hundreds of craft in formation, take a planetary defense network apart while it adapts, then destroy the planet. Upgrades carry over between sectors. Overdrive ramming runs at 9,000 m/s, a gravity pulse, frigates and missiles. Six-axis flight, twin-thumb touch controls or keyboard and mouse. Dark orbital look with cyan player fire and red enemies. Also: space combat game, The Orbital Gauntlet, formerly Null Vector, three.js arcade flight.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@400;600;800&display=swap">
 <style>
@@ -31,7 +31,7 @@ button{cursor:pointer;touch-action:none}
 #vit label{display:flex;justify-content:space-between;font-size:15px;font-weight:600;line-height:1.25}
 #vit div:not(.ln){height:7px;margin:1px 0 6px;background:#14303fcc;transform:skewX(-24deg);overflow:hidden}
 #vit i{display:block;height:100%;background:var(--cy);transform-origin:left}
-#hullB{background:var(--ice)!important}
+#hullB{background:var(--red)!important}#hullW label{color:var(--red)}#hud.cine>*:not(#rad):not(#hurt){opacity:0!important;pointer-events:none}#hud.cine .act{pointer-events:none}.mk.cmd{opacity:.95;color:#ffd060}
 #top{position:absolute;top:var(--t);right:var(--r);display:flex;gap:10px;align-items:flex-start;text-align:right}
 #spd{font-size:26px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
 #mode{font-size:16px;font-weight:600;color:var(--cy)}#sens,#cnt{white-space:nowrap;font-size:15px;color:var(--dim);line-height:1.3}#cnt{color:#ffb98f;font-weight:600}
@@ -73,7 +73,7 @@ button{cursor:pointer;touch-action:none}
  <div id="ret"><svg viewBox="0 0 54 54"><path d="M27 2v11M27 41v11M2 27h11M41 27h11"/><circle cx="27" cy="27" r="1.5" fill="currentColor"/></svg></div>
  <div id="sweep" hidden></div><div id="pro" hidden><svg viewBox="0 0 30 30"><circle cx="15" cy="15" r="6"/><path d="M15 9V3M9 15H3M21 15h6"/></svg></div>
  <svg id="hit" viewBox="0 0 26 26"><path d="M2 2l7 7M24 2l-7 7M2 24l7-7M24 24l-7-7"/></svg>
- <div id="vit"><label>Hull <span id="hullT">100</span></label><div><i id="hullB"></i></div><label>Energy <span id="enT">100</span></label><div><i id="enB"></i></div><div id="sens" class="ln"></div><div id="cnt" class="ln"></div></div>
+ <div id="vit"><label>Energy <span id="enT">100</span></label><div><i id="enB"></i></div><section id="hullW" hidden><label>Containment <span id="hullT">0</span></label><div><i id="hullB"></i></div></section><div id="sens" class="ln"></div><div id="cnt" class="ln"></div></div>
  <div id="top"><div><div id="spd">0 m/s</div><div id="mode">Inertial</div></div><button id="pause" aria-label="Pause"><svg viewBox="0 0 16 16"><path d="M2 1h4v14H2zM10 1h4v14h-4z"/></svg></button></div>
  <div id="obj"></div>
  <div id="msg" role="status"></div>
@@ -107,7 +107,7 @@ button{cursor:pointer;touch-action:none}
 </style>
 <main id="intro" class="sheet">
  <h1>CERAPHIM</h1>
- <p>Two tonnes of probe against a whole planet. Nothing they fly can catch you, so they will learn to predict you.</p>
+ <p>A droplet of metal, two tonnes, sent to end a world. They will throw everything they have at you. Keep coming.</p>
  <dl class="keys" id="keys"></dl>
  <button class="go" id="start" disabled>Loading…</button>
 </main>
@@ -125,7 +125,7 @@ button{cursor:pointer;touch-action:none}
  <button class="go" id="resume">Resume</button>
  <h3>What the network knows</h3><div id="mem"></div>
  <button class="alt" id="full" hidden>Full screen</button>
- <button class="alt" id="restart">Restart sector</button>
+ <button class="alt" id="restart">Restart world</button>
  <button class="alt" id="wipe">Erase progress</button>
 </section>
 <section id="end" class="sheet" hidden>
