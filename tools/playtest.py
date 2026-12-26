@@ -41,6 +41,9 @@ def session(port, job):
         pg.evaluate("game.auto = false")
         if job == "fps":
             result = pg.evaluate(FPS)
+        elif job == "steer":
+            pg.evaluate((HERE / "steer.js").read_text())
+            result = pg.evaluate("steer()")
         else:
             for _ in range(LIMIT[job] // 5):
                 result = pg.evaluate("s => pilot(300, s)", job)
@@ -54,7 +57,7 @@ def session(port, job):
 
 
 def main():
-    jobs = sys.argv[1:] or ["siege", "breach", "bolts", "naive", "fps"]
+    jobs = sys.argv[1:] or ["siege", "breach", "bolts", "naive", "fps", "steer"]
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(ROOT)))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     failed = []
@@ -70,6 +73,16 @@ def main():
                 drift = max(abs(a - c) for e in r for a, c in zip(e, r[0]))
                 print(f"position drift between 30, 60 and 144 fps after 2 s: {drift:.1f} m")
                 check(drift < 60, "movement depends on the frame rate")
+                continue
+            if job == "steer":
+                q, side = r["quarter"], r["side"]
+                print(f"steer: quarter turn in overdrive settles in {q['settle']:.2f} s, keeps {q['kept']:.0%} speed, slides {q['slide']:.0f} m; "
+                      f"sideways input turns {side['nose']:.0f} deg in 2 s; swipe {r['swipe60'][0]:.0f} deg, flick {r['swipe60'][1]:.0f}, 120 Hz {r['swipe120'][1]:.0f}, held {r['held'][1]:.0f}; "
+                      f"energy {r['cost']['straight']:.1f}/s straight, {r['cost']['turning']:.1f}/s turning; away from a target {r['away']['got']:.1f} of {r['away']['asked']:.1f} deg")
+                check(q["settle"] < .8 and q["kept"] > .9, "steer: an overdrive turn must not bleed speed or slide")
+                check(side["nose"] > 90 and side["slip"] < 25, "steer: sideways input must turn the probe in overdrive")
+                check(abs(r["swipe60"][1] - r["swipe120"][1]) < 5, "steer: the screen's event rate changes the look speed")
+                check(r["away"]["sel"] and r["away"]["got"] > .6 * r["away"]["asked"], "steer: aim assist fights the player")
                 continue
             print(f"{job}: {r['end'] or 'still flying'} after {r['time']:.0f} s, stage {r['stage']}, anchors left {r['anchors']}, ships destroyed {r['killed']}, "
                   f"best pass {r['best']}, containment caused {r['pain']:.0f}, countered by {sorted(set(r['used']))}")

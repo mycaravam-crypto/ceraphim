@@ -13,7 +13,7 @@ export function createGame(ctx, m) { // m: { P, S, F, X, post, A, H, I }
   const g = {
     ...m, q: ctx.q, save: load(), unit: Math.floor(ctx.q.ships / 40),
     pos: V(), old: V(), vel: V(), acc: V(), quat: new THREE.Quaternion(), fwd: V(0, 0, -1), right: V(1), up: V(0, 1),
-    over: false, stage: 0, time: 0, energy: 1, contain: 0, starved: false, boosting: false, latchE: false, pain: 0, freeT: 0, slow: 0, shake: 0, bank: 0,
+    over: false, stage: 0, time: 0, energy: 1, contain: 0, starved: false, boosting: false, latchE: false, pain: 0, freeT: 0, slow: 0, shake: 0, bank: 0, yawV: 0, pitchV: 0, turnIn: 0, carve: 0,
     sel: null, selAng: 9, selDist: 0, tethers: 0, tracked: 0, reserve: 0, breachT: 0, inside: false, decoded: false, hidden: 0, echo: V(), echoT: 0,
     pulseT: 0, snapT: 0, fireT: 0, scanE: null, scanP: 0, lance: 0, lanceT: 0, lanceF: 0, lanceAt: V(), clouds: Array.from({ length: 5 }, (_, i) => ({ id: 'c' + i, p: V(), r: 0, life: 0, age: 0, on: false })),
     stats: null, end: null, cam: null, msgSpeed: 0
@@ -40,7 +40,7 @@ export function createGame(ctx, m) { // m: { P, S, F, X, post, A, H, I }
   g.reset = () => {
     const s = g.save; P.reset(); S.reset(); F.reset(); X.reset(); X.mine.clear(); X.foe.clear(); for (const h in heard) delete heard[h]; for (let i = 0; i < 6; i++) X.beam('t' + i, null); X.beam('lance', null);
     g.pos.copy(WORLD.start); g.old.copy(g.pos); g.quat.setFromRotationMatrix(new THREE.Matrix4().lookAt(g.pos, a1.set(0, 9000, 0), a2.set(0, 1, 0))); axes(); g.vel.copy(g.fwd).multiplyScalar(1900); g.acc.set(0, 0, 0);
-    Object.assign(g, { stage: 0, time: 0, energy: T.energy, contain: 0, starved: false, boosting: false, pain: 0, freeT: 9, slow: 0, shake: 0, bank: 0, sel: null, tethers: 0, tracked: 0, breachT: 0, inside: false, decoded: false, hidden: 0, shieldAt: -9, ringT: 0, holdRoom: T.holdBurst, breached: false, chain: 0, chainT: 0, sapT: 0, aegisOn: false, echoT: 0, pulseT: 0, snapT: 0, fireT: 0, scanE: null, lance: 0, lanceT: 20, lanceF: 0, end: null, cam: null });
+    Object.assign(g, { stage: 0, time: 0, energy: T.energy, contain: 0, starved: false, boosting: false, pain: 0, freeT: 9, slow: 0, shake: 0, bank: 0, yawV: 0, pitchV: 0, turnIn: 0, carve: 0, sel: null, tethers: 0, tracked: 0, breachT: 0, inside: false, decoded: false, hidden: 0, shieldAt: -9, ringT: 0, holdRoom: T.holdBurst, breached: false, chain: 0, chainT: 0, sapT: 0, aegisOn: false, echoT: 0, pulseT: 0, snapT: 0, fireT: 0, scanE: null, lance: 0, lanceT: 20, lanceF: 0, end: null, cam: null });
     g.stats = { ships: 0, rams: 0, topHit: 0, topV: 0, missed: 0, bestPass: 0, bestChain: 0, pass: 0, passT: 0, objects: 0 }; radT = 0;
     const k = 1 + (s.level - 1) * .15; for (const e of solid) Object.assign(e, { hp: T.hp[e.type] * k, max: T.hp[e.type] * k, det: 0, imp: 0, cd: rnd(1, 4), chg: 0, burst: 0, dead: false, tether: false }); for (const e of S.taps) Object.assign(e, { alive: true, det: 0, hp: 1, max: 1, imp: 0 });
     for (const c of g.clouds) c.life = 0; blasts.length = 0; link(); for (const e of S.taps) e.aegis = 0; F.fireRate = 1; F.budget = 70 + 12 * Math.min(4, s.level); P.shield.set(4); net.reset(s); net.deploy(s.level);
@@ -71,22 +71,36 @@ export function createGame(ctx, m) { // m: { P, S, F, X, post, A, H, I }
   function axes() { g.fwd.set(0, 0, -1).applyQuaternion(g.quat); g.right.set(1, 0, 0).applyQuaternion(g.quat); g.up.set(0, 1, 0).applyQuaternion(g.quat); }
   const spin = (x, y, z) => g.quat.multiply(dq.setFromEuler(eul.set(x, y, z))).normalize();
   function fly(dt) {
-    I.slow = g.sel && g.selAng < .1 ? .65 : 1; const e = 1 - Math.exp(-24 * dt), lim = 3.4 * dt, tx = clamp(I.dx * e, -lim, lim), ty = clamp(I.dy * e, -lim, lim); I.dx = clamp(I.dx - tx, -.6, .6); I.dy = clamp(I.dy - ty, -.6, .6);
-    const roll = I.roll; spin(ty, tx, roll * 1.9 * dt); axes();
-    const want = !g.starved && I.boost; let mz = I.z; if (want && mz >= 0) mz = 1; const mx = I.x, my = I.y;
-    if (g.sel && g.sel.det && !sealed(g.sel) && g.selAng < (want ? .1 : .07) && (want || I.touch && I.aiming)) { a1.copy(aim).sub(g.pos).normalize(); dq.setFromUnitVectors(g.fwd, a1); g.quat.premultiply(dq2.identity().slerp(dq, Math.min(1, dt * (want ? 2.6 : 1.4)))); axes(); }
+    const want = !g.starved && I.boost; let mz = I.z; if (want && mz >= 0) mz = 1; const ix = I.x, my = I.y, per = 1 / Math.max(dt, .001);
+    // Near a target the look slows down for fine aim, but not while you are swinging through
+    I.slow = g.sel && g.selAng < .1 ? clamp(.65 + (Math.hypot(g.yawV, g.pitchV) - .5) * .35, .65, 1) : 1;
+    const e = 1 - Math.exp(-30 * dt), lim = T.turnMax * dt, lx = clamp(I.dx * e, -lim, lim), ty = clamp(I.dy * e, -lim, lim); I.dx = clamp(I.dx - lx, -1, 1); I.dy = clamp(I.dy - ty, -1, 1);
+    // In overdrive sideways input turns the probe; at cruise it slides sideways
+    const turns = want && opt.assist, mx = turns ? 0 : ix; g.turnIn += ((turns ? ix : 0) - g.turnIn) * (1 - Math.exp(-9 * dt)); const tx = lx - g.turnIn * T.carve * dt;
+    g.yawV = tx * per; g.pitchV = ty * per; const roll = I.roll; spin(ty, tx, roll * 1.9 * dt); axes();
+    if (g.sel && g.sel.det && !sealed(g.sel) && g.selAng < (want ? .1 : .07) && (want || I.touch && I.aiming)) { // the pull lets go as soon as you steer away from the target
+      a1.copy(aim).sub(g.pos).normalize(); const px = a1.dot(g.right), py = a1.dot(g.up), toward = (py * g.pitchV - px * g.yawV) / Math.max(Math.hypot(px, py), .004), pull = clamp(1 + toward / .15, 0, 1);
+      dq.setFromUnitVectors(g.fwd, a1); g.quat.premultiply(dq2.identity().slerp(dq, Math.min(1, dt * (want ? 2.6 : 1.4) * pull))); axes();
+    }
     if (opt.assist && !roll && Math.abs(g.fwd.y) < .94) { spin(0, 0, -g.right.y * Math.min(1, 2.2 * dt)); axes(); }
     if (want && !g.boosting) { net.see('over', .1); A.play('over'); } if (!want && g.boosting) { A.play('overEnd'); g.stats.bestPass = Math.max(g.stats.bestPass, g.stats.pass); } g.boosting = want;
     a1.set(0, 0, 0).addScaledVector(g.fwd, mz * (mz < 0 ? .6 : 1)).addScaledVector(g.right, mx * .8).addScaledVector(g.up, my * .8); if (a1.lengthSq() > 1) a1.normalize(); const push = a1.length();
     a4.copy(g.vel); const dragK = Math.pow(T.tetherDrag, g.tethers), weak = (g.starved ? .5 : 1) * dragK;
-    if (opt.assist) g.vel.lerp(a1.multiplyScalar((want ? topOver() : T.cruise) * weak), 1 - Math.exp(-(want ? T.overAccel : T.accel) * (push ? 1 : .4) * dt));
+    if (opt.assist) {
+      const v0 = g.vel.length(), k = 1 - Math.exp(-(want ? T.overAccel : T.accel) * (push ? 1 : .4) * dt), top = (want ? topOver() : T.cruise) * weak * push, cos = push && v0 > 200 ? g.vel.dot(a1) / v0 / push : -1;
+      const turn = clamp((cos + .5) / .5, 0, 1); // 1: swing the path round at full speed. 0: thrust against it, which costs speed
+      if (turn > 0) { a2.copy(g.vel).divideScalar(v0); a3.copy(a1).divideScalar(push); dq.setFromUnitVectors(a2, a3); a2.applyQuaternion(dq2.identity().slerp(dq, 1 - Math.exp(-(want ? T.overGrip : T.grip) * dragK * dt))).multiplyScalar(v0 + (top - v0) * k); }
+      g.vel.lerp(a1.multiplyScalar(top / (push || 1)), k); if (turn > 0) g.vel.lerp(a2, turn);
+      const v1 = g.vel.length(), bend = v0 > 1 && v1 > 1 ? Math.acos(clamp(g.vel.dot(a4) / v0 / v1, -1, 1)) * per : 0; // rad/s the path really turns
+      g.carve += ((want && v1 > T.over * .55 ? clamp((bend - .35) / .7, 0, 1) : 0) - g.carve) * (1 - Math.exp(-5 * dt));
+    }
     else { g.vel.addScaledVector(a1, (want ? T.free.overA : T.free.acc) * weak * dt); const cap = (want ? T.free.over : T.free.top) * dragK; if (g.vel.length() > cap) g.vel.setLength(Math.max(cap, g.vel.length() * (1 - 1.2 * dt))); if (I.brake && !has('snap')) g.vel.multiplyScalar(Math.exp(-2.5 * dt)); }
-    if (want) { drain(T.overDrain * dt); net.see('over', dt * .035); } else feed(T.regen * (g.fireT > 0 ? .55 : 1) * dt); if (g.starved && g.energy > T.restart) g.starved = false;
-    if (g.stage > 1 && Math.abs(mx) > .5) net.see('strafe', dt * .03);
+    if (want) { drain(T.overDrain * (1 - T.carveSave * g.carve) * dt); net.see('over', dt * .035); } else feed(T.regen * (g.fireT > 0 ? .55 : 1) * dt); if (g.starved && g.energy > T.restart) g.starved = false;
+    if (g.stage > 1 && Math.abs(ix) > .5) net.see('strafe', dt * .03);
     a2.copy(g.vel).sub(a4).divideScalar(Math.max(dt, .001)); g.acc.lerp(a2, 1 - Math.exp(-3 * dt));
     g.old.copy(g.pos); g.pos.addScaledVector(g.vel, dt); const v = g.vel.length(); g.stats.topV = Math.max(g.stats.topV, v); collide(dt, v);
     const far = g.pos.length(); if (far > WORLD.bounds) { g.vel.addScaledVector(g.pos, -(far - WORLD.bounds) / far * 1.5 * dt); if (g.time - g.msgSpeed > 4) { g.msgSpeed = g.time; H.say('Hespera is behind you. Turn back.', 2.4); } }
-    g.bank += (clamp(tx / Math.max(dt, .001) * .5 - mx * .3, -.8, .8) - g.bank) * Math.min(1, dt * 6);
+    g.bank += (clamp(g.yawV * .55 - mx * .3, -1, 1) - g.bank) * (1 - Math.exp(-6 * dt));
   }
 
   // ---------- Contact ----------

@@ -3,6 +3,9 @@
 export const T = {
   // The probe. Nothing the Compact flies reaches its cruise speed.
   cruise: 2000, over: 9000, accel: 2.4, overAccel: 1.55,        // flight assist on: m/s, and how fast it gets there (1/s)
+  // Steering, flight assist on. grip: how fast the path follows the nose (1/s). Turning keeps speed; only reversing gives it up.
+  grip: 6, overGrip: 4.2, turnMax: 4.6,                         // turnMax: fastest look, rad/s
+  carve: 1.25, carveSave: .45,                                  // overdrive: rad/s that sideways input turns you; share of overdrive's cost a hard turn saves
   free: { acc: 1500, overA: 6500, top: 5000, over: 13000 },     // flight assist off: pure momentum
   mass: 2000,                                                   // kg
   energy: 100, regen: 13, overDrain: 11, boltCost: .8, scanCost: 8, pulseCost: 24, snapCost: 8,

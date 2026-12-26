@@ -223,8 +223,8 @@ export function createHud() {
 
   // ---------- Screens ----------
   const KEYS = {
-    touch: [['Left thumb', 'fly in any direction'], ['Right thumb', 'aim. It fires on its own'], ['Overdrive', 'you are the projectile. Go through them'], ['Pulse, Snap', 'throw them off, turn your speed']],
-    desk: [['Mouse', 'aim. Left button fires, right scans'], ['W A S D, Space, C', 'fly in any direction'], ['Shift', 'overdrive. You are the projectile'], ['R, X, F', 'pulse, snap to a new heading, scan']]
+    touch: [['Left thumb', 'fly in any direction. Steers in overdrive'], ['Right thumb', 'aim, or flick to whip round. It fires on its own'], ['Overdrive', 'you are the projectile. Go through them'], ['Pulse, Snap', 'throw them off, turn your speed']],
+    desk: [['Mouse', 'aim. Left button fires, right scans'], ['W A S D, Space, C', 'fly in any direction. A and D steer in overdrive'], ['Shift', 'overdrive. Hard turns make it last longer'], ['R, X, F', 'pulse, snap to a new heading, scan']]
   };
   function setTouch(on) {
     touch = !!on; body.classList.toggle('touch', touch); $('touch').hidden = !touch;

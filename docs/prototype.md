@@ -95,6 +95,29 @@ browser console, `game.s` returns the current state.
 7. **Speeds:** 2,000 m/s cruise and 9,000 m/s overdrive fit a 40 km planet with a 58 km ring. The planet is far smaller than a real one so
    that crossing its face takes seconds.
 
+8. **Turning must not cost speed.** Overdrive used to pull the velocity straight towards the nose, so a quarter turn lost 29% of the speed
+   and slid 4.9 km. The path now swings round at full speed (`grip`, `overGrip`); only reversing costs speed.
+
+## Steering (flight assist on)
+
+| Input | Effect |
+|---|---|
+| Sideways in overdrive (A, D, left thumb) | turns the probe; at cruise it still slides sideways |
+| Hard turn in overdrive | costs up to 45% less energy (`carveSave`), so turning through formations beats flying straight past |
+| Quick flick on a touch screen | the view carries on briefly; the next touch stops it |
+| Steering away from a target | the aim assist lets go |
+
+The view banks with the turn, and in the outside view the droplet noses into it. Reduced motion turns both off. `tools/steer.js` measures
+the response through real pointer and key events: `python tools/playtest.py steer`.
+
+| Measure | Before | Now |
+|---|---|---|
+| Quarter turn in overdrive until the path follows the nose (within 10 degrees) | 1.23 s | 0.53 s |
+| Speed kept in that turn | 71% | 100% |
+| Slide in that turn | 4.9 km | 2.5 km |
+| Turn from two seconds of sideways input in overdrive | 0 degrees | 135 degrees |
+| Steering 11 degrees away from a caught target | 4 degrees | 7 degrees |
+
 ## Playtest status
 
 Scripted pilots only, in a software-rendered headless browser, threat level 1. They aim much faster than a person:

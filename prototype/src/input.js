@@ -4,7 +4,7 @@ const $ = id => document.getElementById(id), clamp = (v, a, b) => Math.max(a, Ma
 
 export function createInput({ onAct, onTouch, playing }) {
   const keys = {}, pad = $('pad'), stickE = $('stick'), knob = stickE.firstElementChild;
-  const stick = { id: 0, x: 0, y: 0, ox: 0, oy: 0 }, look = { id: 0, x: 0, y: 0 }, mouse = { x: 0, y: 0 };
+  const stick = { id: 0, x: 0, y: 0, ox: 0, oy: 0 }, look = { id: 0, x: 0, y: 0, t: 0, vx: 0, vy: 0 }, coast = { x: 0, y: 0 }, mouse = { x: 0, y: 0 };
   let touch = matchMedia('(pointer:coarse)').matches, locked = false, mouseFire = false, fireId = 0, latch = false;
   const I = {
     dx: 0, dy: 0, slow: 1,                                        // look, in radians, taken and cleared by the game
@@ -18,14 +18,24 @@ export function createInput({ onAct, onTouch, playing }) {
     get touch() { return touch; }, get locked() { return locked; }, get aiming() { return !!(look.id || stick.id); },
     unlatch() { latch = false; },
     // Without pointer lock (refused in some frames) the cursor's offset from the centre steers instead
-    frame(dt) { if (!touch && !locked) { const f = v => Math.abs(v) < .07 ? 0 : v; turn(f(mouse.x) * 900 * dt, f(mouse.y) * 700 * dt, .0018); } },
+    frame(dt) {
+      if (coast.x || coast.y) { turn(coast.x * dt, coast.y * dt, 1); const k = Math.exp(-5 * dt); coast.x *= k; coast.y *= k; if (Math.hypot(coast.x, coast.y) < .05) coast.x = coast.y = 0; } // a flick carries the view on
+      if (!touch && !locked) { const f = v => Math.abs(v) < .07 ? 0 : v; turn(f(mouse.x) * 900 * dt, f(mouse.y) * 700 * dt, .0018); }
+    },
     lock() { if (touch) return; try { pad.requestPointerLock?.()?.catch?.(() => {}); } catch (e) {} },
-    release() { for (const c in keys) keys[c] = false; mouseFire = latch = false; fireId = stick.id = look.id = 0; stick.x = stick.y = I.dx = I.dy = 0; home(); $('fire').classList.remove('on'); if (document.pointerLockElement) document.exitPointerLock(); },
+    release() { for (const c in keys) keys[c] = false; mouseFire = latch = false; fireId = stick.id = look.id = 0; stick.x = stick.y = I.dx = I.dy = coast.x = coast.y = 0; home(); $('fire').classList.remove('on'); if (document.pointerLockElement) document.exitPointerLock(); },
     press(code, on) { keys[code] = on; }
   };
   const k = (a, b) => (keys[a] || keys[b] ? 1 : 0);
   function home() { stickE.style.left = stickE.style.top = ''; stickE.classList.add('idle'); if (knob) knob.style.transform = ''; }
   function turn(x, y, g) { g *= opt.sens * I.slow; I.dx -= x * g; I.dy -= y * g * (opt.inv ? -1 : 1); }
+  function grab(e) { look.id = e.pointerId; look.x = e.clientX; look.y = e.clientY; look.t = e.timeStamp; look.vx = look.vy = coast.x = coast.y = 0; }
+  // Gain follows the finger's speed in px/ms, not the distance per event, so 60 and 120 Hz screens feel the same
+  function drag(e) {
+    const dx = e.clientX - look.x, dy = e.clientY - look.y, ms = clamp(e.timeStamp - look.t, 1, 50), g = .0046 * (1 + Math.min(1, Math.hypot(dx, dy) / ms / 1.4)), k = 1 - Math.exp(-ms / 30);
+    look.x = e.clientX; look.y = e.clientY; look.t = e.timeStamp; look.vx += (dx * g / ms * 1000 - look.vx) * k; look.vy += (dy * g / ms * 1000 - look.vy) * k; if (playing()) turn(dx, dy, g);
+  }
+  function letGo(e, flick) { look.id = 0; const v = Math.hypot(look.vx, look.vy); if (!flick || !playing() || v < 3 || e.timeStamp - look.t > 60) return; const k = Math.min(v - 3, 3.2) / v; coast.x = look.vx * k; coast.y = look.vy * k; }
   function setTouch(on) { if (touch !== on) { touch = on; onTouch(on); } }
 
   pad.addEventListener('pointerdown', e => {
@@ -33,22 +43,22 @@ export function createInput({ onAct, onTouch, playing }) {
     if (e.pointerType === 'mouse') { setTouch(false); if (!locked) I.lock(); if (e.button === 0) mouseFire = true; if (e.button === 2) onAct('scan'); return; }
     setTouch(true);
     if (e.clientX < innerWidth * .45 && !stick.id) { stick.id = e.pointerId; stick.ox = clamp(e.clientX, 70, innerWidth); stick.oy = clamp(e.clientY, 70, innerHeight - 70); stickE.classList.remove('idle'); stickE.style.left = stick.ox + 'px'; stickE.style.top = stick.oy + 'px'; }
-    else if (!look.id) { look.id = e.pointerId; look.x = e.clientX; look.y = e.clientY; }
+    else if (!look.id) grab(e);
   });
   addEventListener('pointermove', e => {
     if (e.pointerType === 'mouse') { mouse.x = e.clientX / innerWidth * 2 - 1; mouse.y = e.clientY / innerHeight * 2 - 1; if (locked && playing()) turn(e.movementX, e.movementY, .0018); return; }
     if (e.pointerId === stick.id) {
       let x = (e.clientX - stick.ox) / 52, y = (e.clientY - stick.oy) / 52; const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; }
-      stick.x = Math.abs(x) < .12 ? 0 : x; stick.y = Math.abs(y) < .12 ? 0 : y; if (knob) knob.style.transform = `translate(${x * 40}px,${y * 40}px)`;
-    } else if (e.pointerId === look.id) { const dx = e.clientX - look.x, dy = e.clientY - look.y, g = .0046 * (1 + Math.min(1, Math.hypot(dx, dy) / 26)); look.x = e.clientX; look.y = e.clientY; if (playing()) turn(dx, dy, g); }
+      const c = v => Math.abs(v) < .12 ? 0 : Math.sign(v) * ((Math.abs(v) - .12) / .88) ** 1.3; stick.x = c(x); stick.y = c(y); if (knob) knob.style.transform = `translate(${x * 40}px,${y * 40}px)`;
+    } else if (e.pointerId === look.id) drag(e);
   });
   for (const t of ['pointerup', 'pointercancel']) addEventListener(t, e => {
     if (e.pointerType === 'mouse') { mouseFire = false; return; }
     if (e.pointerId === stick.id) { stick.id = 0; stick.x = stick.y = 0; home(); }
-    if (e.pointerId === look.id) look.id = 0;
+    if (e.pointerId === look.id) letGo(e, t === 'pointerup');
     if (e.pointerId === fireId) { fireId = 0; $('fire').classList.remove('on'); }
   });
-  $('fire').addEventListener('pointerdown', e => { e.preventDefault(); if (e.pointerType === 'mouse') { mouseFire = true; return; } fireId = e.pointerId; if (!look.id) { look.id = e.pointerId; look.x = e.clientX; look.y = e.clientY; } $('fire').classList.add('on'); });
+  $('fire').addEventListener('pointerdown', e => { e.preventDefault(); if (e.pointerType === 'mouse') { mouseFire = true; return; } fireId = e.pointerId; if (!look.id) grab(e); $('fire').classList.add('on'); });
   $('boost').addEventListener('pointerdown', e => { e.preventDefault(); latch = !latch; });
   for (const a of ['scan', 'pulse', 'snap']) $(a).addEventListener('pointerdown', e => { e.preventDefault(); onAct(a); });
   for (const [id, code] of [['rise', 'Rise'], ['sink', 'Sink']]) { $(id).addEventListener('pointerdown', e => { e.preventDefault(); keys[code] = true; }); for (const t of ['pointerup', 'pointercancel', 'pointerleave']) $(id).addEventListener(t, () => { keys[code] = false; }); }

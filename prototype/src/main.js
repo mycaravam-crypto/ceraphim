@@ -113,7 +113,7 @@ async function boot() {
       if ((kc.t += dt) > kc.life || g.end) { g.cam = null; } else { const r = kc.size; probe.setChase(true); camera.position.copy(g.pos).addScaledVector(kc.dir, 34).addScaledVector(kc.side, 13 - kc.t * 3).addScaledVector(UP, 5); camera.lookAt(c1.copy(kc.p).lerp(g.pos, .15)); camera.fov = 62; return; }
     }
     probe.setChase(opt.chase); camera.position.copy(g.pos); if (opt.chase) camera.position.addScaledVector(g.fwd, -25 - fovK * 9).addScaledVector(g.up, 6.4);
-    camera.quaternion.copy(g.quat); if (!calm) { const s = g.shake * g.shake * .02; camera.rotateX(Math.sin(t * 71) * s); camera.rotateY(Math.sin(t * 57 + 1) * s); camera.rotateZ(g.bank * (opt.chase ? .02 : .12)); }
+    camera.quaternion.copy(g.quat); if (!calm) { const s = g.shake * g.shake * .02; camera.rotateX(Math.sin(t * 71) * s); camera.rotateY(Math.sin(t * 57 + 1) * s); camera.rotateZ(g.bank * (opt.chase ? .04 : .11 + fovK * .1)); }
     camera.fov = (W < Hh ? 80 : 68) + (calm ? 0 : fovK * 18);
   }
 
@@ -143,7 +143,9 @@ async function boot() {
   }
 
   // ---------- Loop ----------
-  let clock = 0; const mix = {};
+  let clock = 0; const mix = {}, leanQ = new THREE.Quaternion(), leanE = new THREE.Euler(0, 0, 0, 'YXZ'); let leanX = 0, leanY = 0;
+  // Seen from outside, the droplet noses into the turn and rolls with it. Only the picture leans; the aim does not.
+  function lean(dt) { if (state !== 'play' || g.cam || calm) return g.quat; const k = 1 - Math.exp(-9 * dt); leanX += (clamp(g.pitchV * .14, -.3, .3) - leanX) * k; leanY += (clamp(g.yawV * .16, -.35, .35) - leanY) * k; return leanQ.setFromEuler(leanE.set(leanX, leanY, g.bank * .7)).premultiply(g.quat); }
   function step(dt) {
     let d = dt; clock += dt;
     if (state === 'play') {
@@ -155,8 +157,8 @@ async function boot() {
     if (state === 'pause' || state === 'evolve') return;
     if (state !== 'cine' && !(state === 'end')) view(dt, clock);
     camera.updateProjectionMatrix(); camera.updateMatrixWorld();
-    P.update(d, clock); S.update(d, clock, g.pos); X.update(d, camera.position, g.vel); probe.update(d, { pos: g.pos, quat: g.quat, vel: g.vel, boosting: g.boosting && state === 'play', t: clock });
-    mix.stage = state === 'cine' || state === 'end' ? 4 : g.stage; mix.intensity = clamp((g.smooth || 0) / 6 * .5 + g.contain / 100 * .4 + (g.lance > 0 ? .3 : 0) + g.stage * .06, 0, 1); mix.speed = g.vel.length(); mix.boosting = g.boosting; mix.energy = g.energy / T.energy; mix.contain = g.contain / 100; mix.near = clamp((WORLD.ringR * 1.6 - g.pos.length()) / WORLD.ringR, 0, 1); mix.silence = state === 'cine' && cine.won ? (cine.t < 2.2 ? 1 : .6) : state === 'intro' ? .5 : 0; A.update(dt, mix);
+    P.update(d, clock); S.update(d, clock, g.pos); X.update(d, camera.position, g.vel); probe.update(d, { pos: g.pos, quat: lean(dt), vel: g.vel, boosting: g.boosting && state === 'play', t: clock });
+    mix.stage = state === 'cine' || state === 'end' ? 4 : g.stage; mix.intensity = clamp((g.smooth || 0) / 6 * .5 + g.contain / 100 * .4 + (g.lance > 0 ? .3 : 0) + g.stage * .06, 0, 1); mix.speed = g.vel.length() * (1 + g.carve * .3); mix.boosting = g.boosting; mix.energy = g.energy / T.energy; mix.contain = g.contain / 100; mix.near = clamp((WORLD.ringR * 1.6 - g.pos.length()) / WORLD.ringR, 0, 1); mix.silence = state === 'cine' && cine.won ? (cine.t < 2.2 ? 1 : .6) : state === 'intro' ? .5 : 0; A.update(dt, mix);
     if (post.look) { const k = state === 'cine' || state === 'end' ? 'aftermath' : g.stage === 3 ? 'laststand' : g.stage > 0 && state === 'play' ? 'battle' : 'calm'; post.look(k, 1); }
     if (state !== 'play') { X.chain(0); X.entry(0); } // the encounter no longer updates these
     if (state === 'play') hudFrame(dt);
