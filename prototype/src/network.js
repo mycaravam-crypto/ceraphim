@@ -10,10 +10,11 @@ export function createNetwork(g) { // g: the game object, see game.js
     mem: {}, raw: {}, act: {}, used: [], budget: 100, plan: null, planT: 0, evalT: 0, curtT: 0, thinkT: 0, launchT: 0, watched: false, last: null,
     approach: new THREE.Vector3(),
     see(k, n) { if (!N.watched) return; N.mem[k] = Math.min(1, N.mem[k] + n); N.raw[k] = (N.raw[k] || 0) + n; },
-    mult: k => (N.act.impact ? (k === 'impact' ? .6 : 1.6) : 1) * (N.act.bolt ? (k === 'bolt' ? .45 : 1.35) : 1),
+    mult: () => N.act.impact ? .6 : 1,
+    lift(k) { if (N.act[k]) { drop(k); g.H.say(`${COUNTERS[k].name} is gone`, 2, 'good'); } },
     rows: () => Object.keys(OBS).map(k => ({ name: OBS[k], v: N.mem[k], counter: N.act[k] ? COUNTERS[k].name : '' }))
   };
-  const dress = () => g.F.setLook({ plated: !!N.act.impact, coated: !!N.act.bolt });
+  const dress = () => g.F.setLook({ plated: !!N.act.impact });
   const drop = k => { delete N.act[k]; dress(); };
 
   N.reset = save => {

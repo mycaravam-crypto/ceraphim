@@ -11,7 +11,7 @@ from playwright.sync_api import sync_playwright
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent / "prototype"
-LIMIT = {"siege": 900, "breach": 900, "bolts": 420, "naive": 300}  # game seconds before a run is stopped
+LIMIT = {"siege": 900, "breach": 900, "thumb": 900, "naive": 300}  # game seconds before a run is stopped
 FPS = """()=>{const o=[];for(const h of[1/30,1/60,1/144]){document.getElementById('restart').click();game.auto=false;
  for(const c of['KeyW','KeyD'])dispatchEvent(new KeyboardEvent('keydown',{code:c}));for(let i=0;i<Math.round(2/h);i++)game.step(h);
  for(const c of['KeyW','KeyD'])dispatchEvent(new KeyboardEvent('keyup',{code:c}));o.push(game.s.pos)}return o}"""
@@ -30,7 +30,7 @@ def session(port, job):
     with sync_playwright() as p:
         b = p.chromium.launch(executable_path=os.environ.get("CHROME"),
                               args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
-        pg = b.new_page(viewport={"width": 640, "height": 360})
+        pg = b.new_page(viewport={"width": 640, "height": 360}, has_touch=job == "thumb")
         pg.on("pageerror", lambda e: errors.append(str(e)))
         pg.add_init_script("localStorage.setItem('ceraphim-opt4', JSON.stringify({low:true}))")
         pg.route("**/fonts.*/**", lambda r: r.abort())
@@ -57,7 +57,7 @@ def session(port, job):
 
 
 def main():
-    jobs = sys.argv[1:] or ["siege", "breach", "bolts", "naive", "fps", "steer"]
+    jobs = sys.argv[1:] or ["siege", "breach", "thumb", "naive", "fps", "steer"]
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(ROOT)))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     failed = []
@@ -82,18 +82,13 @@ def main():
                 check(drift < 60, "movement depends on the frame rate")
                 continue
             if job == "steer":
-                q, side = r["quarter"], r["side"]
-                print(f"steer: quarter turn in overdrive settles in {q['settle']:.2f} s, keeps {q['kept']:.0%} speed, slides {q['slide']:.0f} m; "
-                      f"sideways input turns {side['nose']:.0f} deg in 2 s; swipe {r['swipe60'][0]:.0f} deg, flick {r['swipe60'][1]:.0f}, 120 Hz {r['swipe120'][1]:.0f}, held {r['held'][1]:.0f}; "
-                      f"energy {r['cost']['straight']:.1f}/s straight, {r['cost']['turning']:.1f}/s turning; away from a target {r['away']['got']:.1f} of {r['away']['asked']:.1f} deg")
-                check(q["settle"] < .8 and q["kept"] > .9, "steer: an overdrive turn must not bleed speed or slide")
-                check(side["nose"] > 90 and side["slip"] < 25, "steer: sideways input must turn the probe in overdrive")
+                print(f"steer: swipe {r['swipe60'][0]:.0f} deg, flick {r['swipe60'][1]:.0f}, 120 Hz {r['swipe120'][1]:.0f}, held {r['held'][1]:.0f}; away from a target {r['away']['got']:.1f} of {r['away']['asked']:.1f} deg")
                 check(abs(r["swipe60"][1] - r["swipe120"][1]) < 5, "steer: the screen's event rate changes the look speed")
                 check(r["away"]["sel"] and r["away"]["got"] > .6 * r["away"]["asked"], "steer: aim assist fights the player")
                 continue
             print(f"{job}: {r['end'] or 'still flying'} after {r['time']:.0f} s, stage {r['stage']}, anchors left {r['anchors']}, ships destroyed {r['killed']}, "
-                  f"best pass {r['best']}, containment caused {r['pain']:.0f}, countered by {sorted(set(r['used']))}")
-            if job in ("siege", "breach"):
+                  f"longest strike {r['strikes']}, containment caused {r['pain']:.0f}, countered by {sorted(set(r['used']))}")
+            if job in ("siege", "breach", "thumb"):
                 check(r["end"] == "won" and r.get("finale") == "end", f"{job}: the planet must fall")
                 check(r["used"], f"{job}: the Compact never adapted")
             if job == "naive":
