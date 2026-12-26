@@ -2,7 +2,7 @@
 
 export const T = {
   // The probe. Nothing the Compact flies reaches its cruise speed.
-  cruise: 2000, over: 9000, accel: 2.4,                         // m/s flying, m/s an impact counts as in a strike, and how fast cruise is reached (1/s)
+  cruise: 2000, over: 30000, accel: 2.4,                        // m/s flying, m/s in a strike, and how fast cruise is reached (1/s)
   // Steering, flight assist on. grip: how fast the path follows the nose (1/s). Turning keeps speed; only reversing gives it up.
   grip: 6, turnMax: 4.6,                                        // turnMax: fastest look, rad/s
   free: { acc: 1500, top: 5000 },                               // flight assist off: pure momentum
@@ -12,19 +12,21 @@ export const T = {
   pulseR: 2700, pulseGap: 3, snapGap: 4,
   pierce: 2500, ramShip: 1100, shock: 270,                                 // above these the probe goes straight through
   harvest: .55,                                                 // energy taken from every ship rammed
-  // Structure in tonnes of TNT. 2 t of probe carry 1 t at cruise and 19 t at 9,000 m/s.
-  hp: { anchor: 42, relay: 24, citadel: 88, warden: 15, carrier: 28 },
+  // Structure in tonnes of TNT. 2 t of probe carry 1 t at cruise and 215 t at 30,000 m/s.
+  hp: { anchor: 467, relay: 267, citadel: 978, warden: 167, carrier: 311 },
+  toll: { anchor: .75, relay: .85, citadel: .7, warden: .95, carrier: .8 },  // speed left after going through one
   cap: { anchor: .4, relay: .55, citadel: .22, warden: 1, carrier: .6 },   // most one impact can take from an intact target
   weakR: 800, weakMul: 2, analyzedMul: 1.35,
   // The strike. focus: s of thought, crawl: how fast the battle moves meanwhile, interdict: share of thought left under that counter
   focus: 5, crawl: .035, interdict: .45, strikeMax: 6, strikeCost: 7,          // targets per strike, energy per target
-  strikeV: 30000, strikeReach: 60000, strikeShock: 420, dash: 14000, dashGap: 4, // m/s along the line, m to a formation, m around the probe, m without a target, s between dashes on no energy
-  strikeHarvest: .15, wallCost: 16,                                            // energy from each ship on the line; for running into a wall of shields
-  breach: [0, 7000, 7900, 9600, 11200],                         // m/s to go through the shield, by anchors alive
+  strikeReach: 60000, strikeShock: 420, dash: 12000, dashGap: 4, // m to a formation, m around the probe, m without a target, s between dashes on no energy
+  glide: 5,                                                                    // how fast the probe sheds its speed after a strike (1/s): v / glide is the distance it flies past
+  strikeHarvest: .06, strikeGrip: 900, wallCost: 16,                           // energy from each ship on the line; m around the probe for the structure you aimed at, so a hollow one is still hit; energy for running into a wall of shields
+  breach: [0, 23300, 26300, 32000, 37300],                   // m/s to go through the shield, by anchors alive
   linked: .45,                                                  // share of damage that gets through while a relay feeds the target
   chainTime: 4, chainStep: .006, chainMax: .3,                  // each ship rammed in a row adds to the speed of the next hit
   sapDrain: 9, sapHold: 5, sapGap: .25, sapR: 430,              // ramming a sapper; how far one sets off the next
-  aegisMin: 3, aegisBreak: 10500,                               // wardens needed to hold the dome; m/s that goes through it anyway
+  aegisMin: 3, aegisBreak: 35000,                               // wardens needed to hold the dome; m/s that goes through it anyway
   // Core Ignition, the first planetary deletion method. Each shaft trades length against how long its seed takes.
   ign: {
     taps: [
@@ -37,7 +39,7 @@ export const T = {
     crews: 2, crewGap: 8, cut: 3.4, rout: .45, mend: 1.2, keep: .4, bold: .7,   // crews at once, s between them, shaft lost per second and crew, share left when one gives up; share of the growth a lost shaft leaves; how much faster crews cut after each one
     glow: 4.2, escape: 14, escapeRate: .272, clear: 120000        // breakup clock at the point of no return, s to get out, its speed until then, m from the centre
   },
-  tap: 6300,                                                    // m/s to go through the planet
+  tap: 21000,                                                   // m/s to go through the planet
   // The Compact. Fast rounds, slow turning: a gun follows only a limited angular speed (rad/s).
   slug: 4300, track: { ship: .5, gun: .36, lance: .1 }, spread: .006,
   slugDrain: 1.5, slugHold: .9, starvedHold: 1.9,              // what one round costs you: energy, containment
@@ -62,7 +64,7 @@ export const STAGES = [
 // ---------- Evolution. The exterior never changes. ----------
 export const EVOS = [
   { id: 'snap', domain: 'Propulsion', name: 'Vector snap', cost: 1, text: 'Turn all momentum to where you look, at once. Breaks a lance lock.' },
-  { id: 'deep', domain: 'Propulsion', name: 'Deep strike', cost: 2, need: 'snap', text: 'You strike at 11,900 m/s. Enough for an intact shield.' },
+  { id: 'deep', domain: 'Propulsion', name: 'Deep strike', cost: 2, need: 'snap', text: 'You strike at 39,600 m/s. Enough for an intact shield.' },
   { id: 'chain', domain: 'Material', name: 'Momentum transfer', cost: 1, text: 'Every ship you ram takes its neighbours with it.' },
   { id: 'skin', domain: 'Material', name: 'Strong-force skin', cost: 2, need: 'chain', text: 'Rounds no longer cost energy. Plating and shield walls no longer stop you.' },
   { id: 'wake', domain: 'Physics', name: 'Gravity wake', cost: 1, text: 'What you pass tears nearby ships out of formation.' },

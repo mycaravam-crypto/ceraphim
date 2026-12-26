@@ -9,12 +9,12 @@ const a = V(), b = V(), c = V(), dir = V(), from = V(), to = V(), turn = new THR
 
 export function createStrike(g, k) { // k: { collide, spin, axes, drain, targets, speed } from game.js
   const { F, X, H, A, I, P } = g;
-  const s = g.strike = { focus: false, focusT: 0, focusMax: T.focus, chain: [], run: null, wake: null, nose: new THREE.Quaternion(), path: [], best: 0, dashT: 0 }; let pickT = 0, doom = [];
+  const s = g.strike = { focus: false, focusT: 0, focusMax: T.focus, chain: [], run: null, wake: null, glide: 0, nose: new THREE.Quaternion(), path: [], best: 0, dashT: 0 }; let pickT = 0, doom = [];
   const alive = x => x.f ? x.f.alive > 0 && !(x.f.subverted > 0) : x.e.alive ;
   const at = (x, out) => out.copy(x.f ? x.f.center : x.e.pos);
   s.reach = () => Math.min(T.strikeMax + (g.has('multi') ? 3 : 0), Math.floor(g.energy / T.strikeCost));
-  s.abort = () => { s.run = s.wake = null; doom = []; g.boosting = false; };
-  s.reset = () => { s.focus = false; s.run = s.wake = null; s.chain = []; s.path = []; s.best = s.dashT = 0; doom = []; };
+  s.abort = () => { s.run = s.wake = null; s.glide = 0; doom = []; g.boosting = false; };
+  s.reset = () => { s.focus = false; s.run = s.wake = null; s.glide = 0; s.chain = []; s.path = []; s.best = s.dashT = 0; doom = []; };
 
   // ---------- What a leg runs into ----------
   function near(p, q, m, r) { a.copy(q).sub(p); const l = a.lengthSq(); b.copy(m).sub(p); const t = l ? clamp(b.dot(a) / l, 0, 1) : 0; return a.multiplyScalar(t).add(p).distanceToSquared(m) < r * r; }
@@ -58,35 +58,42 @@ export function createStrike(g, k) { // k: { collide, spin, axes, drain, targets
     return best;
   }
   function plan() { // the line as the HUD draws it
-    from.copy(g.pos); let n = 0, dead = false; s.path.length = 0;
-    for (const x of s.chain) { at(x, to); const v = k.speed(g.chain + n), j = judge(x, from, to, v); s.path.push({ p: to.clone(), state: dead ? 'dead' : j }); if (j === 'stop') dead = true; if (x.f) n += Math.min(12, x.f.alive * .25); from.copy(to); }
+    from.copy(g.pos); let n = 0, dead = false, left = 1; s.path.length = 0;
+    for (const x of s.chain) { at(x, to); const v = k.speed(g.chain + n) * left, j = judge(x, from, to, v); s.path.push({ p: to.clone(), state: dead ? 'dead' : j }); if (j === 'stop') dead = true; if (x.f) n += Math.min(12, x.f.alive * .25); else left *= T.toll[x.e.type] || 1; from.copy(to); }
   }
 
   // ---------- Let go ----------
   s.go = () => {
     if (!s.focus) return; const list = s.chain; s.cancel(); if (!list.length) list.push({ dash: g.pos.clone().addScaledVector(g.fwd, T.dash) }); else { g.net.see('chain', .03 * list.length); s.best = Math.max(s.best, list.length); }
-    s.run = { list, i: -1, blocked: null }; g.net.see('over', .05); g.sel = null; A.play('over'); leg();
+    s.run = { list, i: -1, blocked: null, left: 1 }; g.net.see('over', .05); g.sel = null; s.glide = 0; A.play('over'); leg();
   };
   function leg() {
     const r = s.run, x = r.list[++r.i]; if (!x) return stop(); if (!x.dash && !alive(x)) return leg();
     if (x.dash) s.dashT = T.dashGap; else if (g.energy < T.strikeCost) return stop(); if (g.energy > T.strikeCost) k.drain(T.strikeCost); r.x = x; r.from = g.pos.clone(); r.to = x.dash ? x.dash.clone() : at(x, V());
     if (x.e?.type === 'tap') r.to.multiplyScalar(.97); r.dir = r.to.clone().sub(r.from).normalize();
-    if (r.i === r.list.length - 1 && !x.dash && x.e?.type !== 'tap') r.to.addScaledVector(r.dir, (x.f ? x.f.radius : x.e.r) * 1.2 + 1500); // come out on the far side
-    r.u = 0; r.dur = clamp(r.to.distanceTo(r.from) / T.strikeV, .12, 1.1); r.cut = r.sap = false; s.nose.setFromUnitVectors(a.set(0, 0, -1), r.dir);
+    if (r.i === r.list.length - 1 && !x.dash && x.e?.type !== 'tap') r.to.addScaledVector(r.dir, (x.f ? x.f.radius : x.e.r) * 1.2 + 300); // come out on the far side; the glide carries on from there
+    r.u = 0; r.len = Math.max(1, r.to.distanceTo(r.from)); r.cut = r.sap = false; s.nose.setFromUnitVectors(a.set(0, 0, -1), r.dir);
   }
   s.step = h => {
-    const r = s.run; if (!r) return; const v = k.speed(g.chain), n = r.list[r.i + 1]; r.u = Math.min(1, r.u + h / r.dur); g.old.copy(g.pos); g.pos.lerpVectors(r.from, r.to, r.u); g.vel.copy(r.dir).multiplyScalar(v); g.boosting = true; g.stats.topV = Math.max(g.stats.topV, v);
+    const r = s.run; if (!r) return; const v = k.speed(g.chain) * r.left, n = r.list[r.i + 1]; r.u = Math.min(1, r.u + v * h / r.len); g.old.copy(g.pos); g.pos.lerpVectors(r.from, r.to, r.u); g.vel.copy(r.dir).multiplyScalar(v); g.boosting = true; g.stats.topV = Math.max(g.stats.topV, v);
     if (n && !n.dash && r.u > .55) a.copy(at(n, b)).sub(r.to).normalize(); else a.copy(r.dir); turn.setFromUnitVectors(g.fwd, a); part.identity().slerp(turn, 1 - Math.exp(-12 * h)); g.quat.premultiply(part).normalize(); k.axes();
     r.blocked = s.wall(g.old, g.pos); c.copy(g.pos); if (!r.blocked) k.collide(g.pos.distanceTo(g.old) / v, v); if (g.end || !s.run) return;
-    if (r.blocked) { const f = r.blocked; k.drain(T.wallCost); F.push(f.center, f.radius + 700, 420, 2.5); g.pos.copy(f.center).addScaledVector(f.fz, f.radius * .5 + 900); g.vel.copy(r.dir).multiplyScalar(-1500); X.shock(g.pos, 1500, .8, COL.gold); A.play('shieldHit'); g.shake = .8; H.say('A wall of shields. Come at it from behind.', 2.6, 'danger'); return stop(true); }
-    if (c.distanceTo(g.pos) > 25) return stop(true); // the shield, the Aegis or the ground held
+    if (r.blocked) { const f = r.blocked; k.drain(T.wallCost); F.push(f.center, f.radius + 700, 420, 2.5); g.pos.copy(f.center).addScaledVector(f.fz, f.radius * .5 + 900); g.vel.copy(r.dir).multiplyScalar(-1500); X.shock(g.pos, 1500, .8, COL.gold); A.play('shieldHit'); g.shake = .8; H.say('A wall of shields. Come at it from behind.', 2.6, 'danger'); return stop(); }
+    if (c.distanceTo(g.pos) > 25) return stop(); // the shield, the Aegis or the ground held
+    r.left *= Math.min(1, g.vel.length() / v); // what the hits took
     const f = r.x.f; if (f && !r.cut && r.u > .5 && near(g.old, g.pos, f.center, 600)) { r.cut = true; if (f.leader >= 0 && F._state[f.leader] === 1) F.kill(f.leader, a.copy(r.dir).multiplyScalar(500), 'ram'); }
     if (r.u >= 1) leg();
   };
-  // Kills made on the way burn only once the probe has stopped: first silence, then all of it
+  // Kills made on the way burn only once the probe is past: first silence, then all of it
   s.later = (p, v) => { if (!s.run) return false; if (doom.length < 70) doom.push({ p: p.clone(), v: v.clone(), t: 99, age: 0 }); return true; };
-  function stop(broken) { // a dead stop. The droplet does not look back; the player does
-    s.run = null; g.boosting = false; if (!broken) g.vel.set(0, 0, 0); g.acc.set(0, 0, 0); A.play('overEnd'); const n = doom.filter(d => d.t > 90), gap = Math.min(.09, 1.5 / Math.max(1, n.length)); n.forEach((d, i) => { d.t = .3 + i * gap; });
+  // Out on the far side. The probe keeps its momentum and sheds it over about a second, harder if something solid is ahead
+  function room() {
+    const v = g.vel.length(); dir.copy(g.vel).divideScalar(v || 1); let m = 1e9; const B = g.pos.dot(dir), solid = R => { const D = B * B - g.pos.lengthSq() + R * R; if (D > 0 && -B - Math.sqrt(D) > 0) m = Math.min(m, -B - Math.sqrt(D)); };
+    solid(WORLD.planetR + 600); if (g.shieldUp() && !g.inside && !g.breached) solid(WORLD.shieldR + 150); return Math.max(m, 50);
+  }
+  s.coast = h => { if (!s.glide) return; g.vel.multiplyScalar(Math.exp(-s.glide * h)); if (g.vel.length() < T.cruise * .4) s.glide = 0; };
+  function stop() { // the droplet does not look back; the player does
+    s.run = null; g.boosting = false; s.glide = Math.max(T.glide, g.vel.length() / (room() * .8)); g.acc.set(0, 0, 0); A.play('overEnd'); const n = doom.filter(d => d.t > 90), gap = Math.min(.09, 1.5 / Math.max(1, n.length)); n.forEach((d, i) => { d.t = .3 + i * gap; });
     if (n.length < 6 || g.cam) return; c.set(0, 0, 0); n.forEach(d => c.add(d.p)); c.divideScalar(n.length); if (c.distanceTo(g.pos) < 400) return; I.dx = I.dy = 0; g.quat.setFromRotationMatrix(look.lookAt(g.pos, c, UP)); k.axes(); if (!calm) s.wake = { t: 0, life: 1 + n.length * gap };
   }
   s.after = dt => {

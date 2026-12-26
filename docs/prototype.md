@@ -17,11 +17,11 @@ Hespera is defended by the Compact. Its doctrine is the Lattice: no unit fights 
    - the **Citadel** above the pole aims the lance and runs the adaptation programme,
    - **wardens** hold you with tethers, **carriers** launch reinforcements.
 4. **Last stand.** The shield is down or breached, and what is left of the fleet masses over the nearest core tap. The
-   wardens hold an **Aegis** over the taps: destroy wardens until two are left, or strike above 10,500 m/s.
+   wardens hold an **Aegis** over the taps: destroy wardens until two are left, or strike above 35,000 m/s.
 5. **Core Ignition.** Read a core tap, dive its shaft, light the core, keep the shaft open, and get clear. See below.
 
 Ways through: kill all four anchors; or kill some and breach the weakened shield at speed (7,900 m/s with two left); or evolve Deep
-strike and go through an intact shield (11,200 m/s).
+strike and go through an intact shield (37,300 m/s).
 
 ## Core Ignition
 
@@ -57,9 +57,14 @@ what a hit does is still decided by the same impact, shield, Aegis and chain rul
 1. **Hold** (Strike, or the left mouse button). The battle slows to 3.5% for up to five seconds. Diamonds mark formations in reach (60 km).
 2. **Sweep.** Every formation or structure the view crosses joins the line, up to six, nine with Parallel thought. The line is drawn as you
    go: white is free, amber costs energy (sappers, debris), a red cross means the strike ends there.
-3. **Let go.** The probe runs the line with sharp turns and stops dead. The ships it cut burn after it has stopped.
+3. **Let go.** The probe runs the line with sharp turns, comes out the far side and glides on
+   for about six kilometres while it sheds its speed. The ships it cut burn behind it. You can start the next strike during the glide.
 
-Letting go without a target is a 14 km dash. One dash works even without energy, so there is always a way out. Each target costs 7 energy.
+Letting go without a target is a 12 km dash, plus the glide. One dash works even without energy, so there is always a way out. Each target costs 7 energy.
+
+**Momentum.** The probe flies at 30,000 m/s, and that same speed sets the damage and the reading on screen. Ships barely slow it. A structure
+takes a fifth to a third of its speed (`toll`), which counts for everything later on the line. If the ground or a closed shield is ahead, it
+brakes harder. The sharp turns between targets are the one deliberate break with physics.
 
 **The puzzle is the order.** Bulwarks only stop you head on, so come at them from another target. Sappers drain you unless a pulse sets them
 off first. Ships cut on the way make the next hit faster, so the shield or the Aegis belongs at the end of the line.
@@ -127,14 +132,14 @@ browser console, `game.s` returns the current state.
 
 1. **Containment works as a replacement for hull.** It keeps tension without making the probe fragile, and it gives tethers, shells,
    the lance and debris one shared meaning.
-2. **Contact radius sells the mass battle.** At 9,000 m/s a ship-sized collision radius hit almost nothing. A 270 m shock front (420 m in a strike)
+2. **Contact radius sells the mass battle.** At strike speed a ship-sized collision radius hit almost nothing. A 270 m shock front (420 m in a strike)
    takes dozens of ships in one pass through layered formations.
 3. **Fast probe, slow enemy needs a tracking rule.** Guns that cannot turn fast enough lag behind, which also draws the tracer curtains.
 4. **Formation logic is cheap.** 2,560 steered ships of mixed kinds cost 0.75 to 0.9 ms of CPU per frame in the test container.
 5. **Structures need the shock radius too.** With a 14 m contact radius the probe slipped through thin lattices at full speed without a hit.
 6. **Containment needs a speed limit.** Several holds at once took a pilot from free to lost in five seconds. It now climbs by at most 10 a
    second after a burst of 40. A breached shield also stays open to the probe; it used to seal behind it.
-7. **Speeds:** 2,000 m/s cruise and 9,000 m/s impacts fit a 40 km planet with a 58 km ring. The planet is far smaller than a real one so
+7. **Speeds:** 2,000 m/s cruise and 30,000 m/s strikes fit a 40 km planet with a 58 km ring. The planet is far smaller than a real one so
    that crossing its face takes seconds.
 
 8. **One verb beats three buttons.** With a gun, an overdrive and aim assist, the best play was to hold a direction. Stopping time to draw a
@@ -155,10 +160,10 @@ the response through real pointer and key events: `python tools/playtest.py stee
 
 Scripted pilots only, in a software-rendered headless browser, threat level 1. They aim much faster than a person:
 
-- **siege** (relays, anchors, wardens, then Core Ignition): won in 3.5 and 5 minutes.
-- **breach** (two anchors, through the shield, wardens, then Core Ignition, smashing the gates): won in 4.5 and 6 minutes.
-- **thumb** (siege through touch events on the Strike button): won in 2.5 and 3 minutes.
-- **naive** (strikes the nearest thing head on, again and again): contained after 2.5 minutes both times, once with a single anchor left.
+- **siege** (relays, anchors, wardens, then Core Ignition): won all three latest runs in 3.5 to 4.5 minutes.
+- **thumb** (siege through touch events on the Strike button): won all three in 3 to 5 minutes.
+- **breach** (two anchors, through the shield, then Core Ignition, smashing the gates): won in about 5 minutes.
+- **naive** (strikes the nearest thing head on, again and again): never won; contained in two of three runs, still flying after 3.5 minutes in one.
 
 **Not tested:** a human, a real phone or GPU, frame rate, how it sounds, and threat levels above 2. Difficulty for people is therefore a guess.
 
