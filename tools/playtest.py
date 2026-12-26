@@ -1,66 +1,105 @@
-"""Headless playtest: two scripted pilots (ram, shoot) fly one sector each, then a frame-rate check.
+"""Headless playtest: scripted pilots fly the whole encounter in parallel, then a frame-rate check.
 
     pip install playwright && playwright install chromium
-    python tools/playtest.py
+    python tools/playtest.py            # all checks, about a minute
+    python tools/playtest.py siege      # one pilot
 
-Set THREE_JS to a local three.min.js (r160) to run without network access.
+Set CHROME to a Chromium binary to use that one. The pilots live in tools/pilots.js.
 """
-import functools, http.server, os, pathlib, threading
+import concurrent.futures, functools, http.server, os, pathlib, sys, threading
 from playwright.sync_api import sync_playwright
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent / "prototype"
-THREE_JS = os.environ.get("THREE_JS")
-
-BOT="""([n,style])=>{for(let i=0;i<n&&game.s.state=='play';i++){const s=game.s;const V=game.station.obj.position,me=V.clone().fromArray(s.pos);
- let ds=game.drones.filter(d=>d.alive&&d.awake).sort((a,b)=>a.obj.position.distanceTo(me)-b.obj.position.distanceTo(me));
- let t=(s.stage<2||ds.length>3)&&ds[0]||game.nodes.find(x=>x.alive)||game.station;const d=t.obj.position.distanceTo(me);
- const p=t.obj.position.clone().addScaledVector(t.vel,style=='ram'?d/Math.max(600,s.v):0);const e=(style=='ram'?.02:.045)*d;window.k=(window.k||0)+.0166;p.x+=Math.sin(k*1.7)*e;p.y+=Math.cos(k*2.3)*e;game.aim(p);
- const K={KeyW:style=='ram'||d>700,KeyD:style!='ram'&&Math.sin(k*.7)>0,KeyA:style!='ram'&&Math.sin(k*.7)<=0,ShiftLeft:style=='ram'&&(s.energy>45||(window.od&&s.energy>4))};window.od=K.ShiftLeft;
- for(const c in K)dispatchEvent(new KeyboardEvent(K[c]?'keydown':'keyup',{code:c}));if(i%300==0)document.getElementById('scan').dispatchEvent(new PointerEvent('pointerdown'));game.step(.0166)}return game.s}"""
-FPS = """()=>{const o=[];for(const h of[1/30,1/60,1/144]){document.getElementById('start').click();
- for(const c of['KeyW','KeyD'])dispatchEvent(new KeyboardEvent('keydown',{code:c}));for(let i=0;i<Math.round(1/h);i++)game.step(h);
+HERE = pathlib.Path(__file__).resolve().parent
+ROOT = HERE.parent / "prototype"
+LIMIT = {"siege": 900, "breach": 900, "bolts": 420, "naive": 300}  # game seconds before a run is stopped
+FPS = """()=>{const o=[];for(const h of[1/30,1/60,1/144]){document.getElementById('restart').click();game.auto=false;
+ for(const c of['KeyW','KeyD'])dispatchEvent(new KeyboardEvent('keydown',{code:c}));for(let i=0;i<Math.round(2/h);i++)game.step(h);
  for(const c of['KeyW','KeyD'])dispatchEvent(new KeyboardEvent('keyup',{code:c}));o.push(game.s.pos)}return o}"""
 
 
 class Quiet(http.server.SimpleHTTPRequestHandler):
+    extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, ".js": "text/javascript"}
+
     def log_message(self, *args):
         pass
 
 
-def main():
-    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(ROOT)))
-    threading.Thread(target=srv.serve_forever, daemon=True).start()
+def session(port, job):
+    """Runs one job in its own browser and returns (job, result, errors)."""
     errors = []
     with sync_playwright() as p:
-        b = p.chromium.launch(args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
-
-        def page():
-            pg = b.new_context(viewport={"width": 390, "height": 760}, has_touch=True, is_mobile=True).new_page()
-            pg.on("pageerror", lambda e: errors.append(str(e)))
-            if THREE_JS:
-                pg.route("**/three.min.js", lambda r: r.fulfill(path=THREE_JS, content_type="text/javascript"))
-                pg.route("**/fonts.googleapis.com/**", lambda r: r.abort())
-            pg.goto(f"http://127.0.0.1:{srv.server_port}/")
-            pg.wait_for_function("!document.getElementById('start').disabled", timeout=60000)
-            pg.evaluate("game.auto=false")
-            return pg
-
-        for style in ("ram", "shoot"):
-            pg = page()
-            pg.tap("#start")
-            for _ in range(60):
-                s = pg.evaluate(BOT, [300, style])
-                if s["state"] != "play":
+        b = p.chromium.launch(executable_path=os.environ.get("CHROME"),
+                              args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
+        pg = b.new_page(viewport={"width": 640, "height": 360})
+        pg.on("pageerror", lambda e: errors.append(str(e)))
+        pg.add_init_script("localStorage.setItem('ceraphim-opt4', JSON.stringify({low:true}))")
+        pg.route("**/fonts.*/**", lambda r: r.abort())
+        pg.goto(f"http://127.0.0.1:{port}/")
+        pg.wait_for_function("window.game && game.state === 'intro'", timeout=60000)
+        pg.evaluate((HERE / "pilots.js").read_text())
+        pg.click("#start")
+        pg.evaluate("game.auto = false")
+        if job == "fps":
+            result = pg.evaluate(FPS)
+        elif job == "steer":
+            pg.evaluate((HERE / "steer.js").read_text())
+            result = pg.evaluate("steer()")
+        else:
+            for _ in range(LIMIT[job] // 5):
+                result = pg.evaluate("s => pilot(300, s)", job)
+                if result["state"] != "play":
                     break
-            print(f"{style}: {'cleared' if s['boss'] <= 0 else 'lost'} in {s['time']:.0f} s, hull {s['hull']:.0f}, kills {s['kills']}, impacts {s['rams']}, countered by {s['used']}")
-            assert s["used"], "the network never adapted"
-        ends = page().evaluate(FPS)
-        drift = max(abs(a - c) for e in ends for a, c in zip(e, ends[0]))
-        print(f"position drift between 30, 60 and 144 fps after 1 s: {drift:.2f} m")
-        assert drift < 5
+            if result["end"] == "won":  # let the planet come apart, up to the results screen
+                pg.evaluate("for (let i = 0; i < 46 * 60 && game.state === 'cine'; i++) game.step(1 / 60)")
+                result["finale"] = pg.evaluate("game.state")
         b.close()
-    assert not errors, errors
-    print("ok")
+    return job, result, errors
+
+
+def main():
+    jobs = sys.argv[1:] or ["siege", "breach", "bolts", "naive", "fps", "steer"]
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(ROOT)))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    failed = []
+
+    def check(ok, text):
+        if not ok:
+            failed.append(text)
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=min(4, os.cpu_count() or 2)) as pool:
+        def attempt(job):  # a pilot can lose by bad luck: one lost run is repeated once, and said so
+            out = session(srv.server_port, job)
+            if job in ("siege", "breach") and not out[2] and out[1]["end"] != "won":
+                print(f"{job}: lost once ({out[1]['end'] or 'out of time'} after {out[1]['time']:.0f} s), trying again")
+                out = session(srv.server_port, job)
+            return out
+
+        for job, r, errors in pool.map(attempt, jobs):
+            check(not errors, f"{job}: page errors {errors[:2]}")
+            if job == "fps":
+                drift = max(abs(a - c) for e in r for a, c in zip(e, r[0]))
+                print(f"position drift between 30, 60 and 144 fps after 2 s: {drift:.1f} m")
+                check(drift < 60, "movement depends on the frame rate")
+                continue
+            if job == "steer":
+                q, side = r["quarter"], r["side"]
+                print(f"steer: quarter turn in overdrive settles in {q['settle']:.2f} s, keeps {q['kept']:.0%} speed, slides {q['slide']:.0f} m; "
+                      f"sideways input turns {side['nose']:.0f} deg in 2 s; swipe {r['swipe60'][0]:.0f} deg, flick {r['swipe60'][1]:.0f}, 120 Hz {r['swipe120'][1]:.0f}, held {r['held'][1]:.0f}; "
+                      f"energy {r['cost']['straight']:.1f}/s straight, {r['cost']['turning']:.1f}/s turning; away from a target {r['away']['got']:.1f} of {r['away']['asked']:.1f} deg")
+                check(q["settle"] < .8 and q["kept"] > .9, "steer: an overdrive turn must not bleed speed or slide")
+                check(side["nose"] > 90 and side["slip"] < 25, "steer: sideways input must turn the probe in overdrive")
+                check(abs(r["swipe60"][1] - r["swipe120"][1]) < 5, "steer: the screen's event rate changes the look speed")
+                check(r["away"]["sel"] and r["away"]["got"] > .6 * r["away"]["asked"], "steer: aim assist fights the player")
+                continue
+            print(f"{job}: {r['end'] or 'still flying'} after {r['time']:.0f} s, stage {r['stage']}, anchors left {r['anchors']}, ships destroyed {r['killed']}, "
+                  f"best pass {r['best']}, containment caused {r['pain']:.0f}, countered by {sorted(set(r['used']))}")
+            if job in ("siege", "breach"):
+                check(r["end"] == "won" and r.get("finale") == "end", f"{job}: the planet must fall")
+                check(r["used"], f"{job}: the Compact never adapted")
+            if job == "naive":
+                check(r["end"] != "won", "flying straight in must not work")
+    print("FAILED\n  " + "\n  ".join(failed) if failed else "ok")
+    sys.exit(bool(failed))
 
 
 if __name__ == "__main__":

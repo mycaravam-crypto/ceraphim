@@ -177,6 +177,50 @@ Full geophysical simulation is not required. Use staged, authored destruction: o
 
 Not every world should be solved by shooting one central reactor. Civilizations should have different defensive doctrines, infrastructure layouts and vulnerabilities. The player learns to read a world and choose how to dismantle it.
 
+
+### Planetary deletion arsenal
+
+Planetary destruction is not one ultimate weapon with different visual effects. The probe should eventually possess several fundamentally different ways to end a world. Each method expresses a different physical principle, creates a different spectacle and asks the player to solve a different encounter problem.
+
+The arsenal is a long-term progression space, not a requirement to build ten planet-killers in the first slice.
+
+| Method | Principle | Destruction identity | Gameplay character |
+|---|---|---|---|
+| **Dual Vector Foil** | Intersecting directional fields impose incompatible spatial orientations across matter | **Cut** | Precise, directional and alignment-dependent; ideal for slicing orbital structures or opening a planetary-scale failure plane |
+| **Vacuum Bubble / Instanton** | Seeds a metastable vacuum transition that expands beyond its initial containment | **Rewrite** | Catastrophic and effectively irreversible once established; requires a difficult setup and a vulnerable deployment window |
+| **Gravitational Singularity** | Creates an artificial singularity with a growing capture region | **Consume** | A visible escalation from local distortion to planetary collapse; defenders may disrupt the setup before it becomes self-sustaining |
+| **Matter Disassembly Cascade** | Starts a propagating conversion of ordinary matter into an exotic inert state | **Dissolve** | Spreads through connected material; containment, isolation and interruption become the central tactical problem |
+| **Tidal Shear Engine** | Applies opposing gravitational gradients across the planetary body | **Tear** | Builds stress over time, visibly deforming the world; the player must maintain or protect the effect while defenses attack its source |
+| **Phase-State Conversion** | Converts planetary matter into a radically different physical phase | **Transform** | Changes the world's material state rather than simply blasting it apart; different planetary compositions can alter its effectiveness |
+| **Core Ignition** | Seeds an exotic reaction deep inside the planet | **Detonate** | A deep-strike method requiring access to the interior or a prepared conduit; the planet becomes its own destructive energy source |
+| **Dimensional Excision** | Removes a bounded region from normal spacetime | **Erase** | A precision method that can begin locally and expand through linked regions; visually quiet until the missing world becomes undeniable |
+| **Antimatter Seeding** | Initiates a cascading matter-antimatter reaction | **Annihilate** | A volatile chain reaction with a clear propagation front; timing and placement determine how the event develops |
+| **Temporal Fracture** | Creates regions with radically different time rates | **Unmake** | Geological and structural processes become incompatible across temporal boundaries; the world fails through accelerated, uneven change |
+
+These are speculative science-fiction mechanisms, not claims about feasible real-world technology. Their value is in giving the player distinct strategic verbs and giving each world a different kind of catastrophe.
+
+#### Weapon identity and encounter rules
+
+Every planetary deletion method must have:
+
+- **A distinct prerequisite:** target analysis, access, positioning, energy, infrastructure or a world-specific condition.
+- **A readable tell:** the player and defending civilization can recognize that something exceptional is being prepared.
+- **A setup phase:** deployment, alignment, seeding, charging or maintaining a connection.
+- **Defender counterplay:** an opportunity to interrupt, delay, displace or force the player to change the plan before the irreversible threshold.
+- **A point of no return:** once the mechanism crosses its defined threshold, the consequence becomes inevitable.
+- **A unique consequence:** the planet's destruction should look and sound fundamentally different for each method.
+- **A meaningful trade-off:** speed, precision, energy, exposure, reliability or environmental compatibility.
+
+Do not turn these into interchangeable cooldown-based superweapons. They are strategic choices that change how the player approaches and dismantles a civilization.
+
+The probe itself remains visually unchanged. The arsenal is expressed through sensor phenomena, field distortions, changes in light and geometry, and the consequences imposed on the world. No giant cannon needs to grow out of the droplet.
+
+Different planets should favour different methods. Composition, atmosphere, rotation, internal structure, orbital infrastructure and defensive doctrine can make one method easier, riskier or more consequential than another.
+
+The long-term endgame may allow the probe to combine deletion mechanisms. Treat combinations as exceptional, expensive strategic options with their own setup and consequences, not as a routine damage multiplier.
+
+**Vertical-slice rule:** implement one complete planetary deletion method end to end. Design the data and encounter interfaces so further methods can be added without building a generic weapon framework prematurely. The other methods remain design targets until the core loop proves itself.
+
 ## 7. Progression: the weapon evolves, not the silhouette
 
 The probe's evolution should make the player increasingly capable of controlling the battlefield.

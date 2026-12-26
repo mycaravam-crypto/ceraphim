@@ -3,135 +3,128 @@
 <head>
 <meta charset="utf-8">
 <title>Ceraphim</title>
-<meta name="claude:search" content="Ceraphim is a 3D space shooter for phone and desktop. You are a silver autonomous probe that rams, shoots and scans an orbital defense network, which adapts to how you play. Upgrades carry over between sectors. Six-axis flight, twin-thumb touch controls or keyboard and mouse. Dark orbital look with cyan player fire and red enemies. Also: space combat game, The Orbital Gauntlet, formerly Null Vector, three.js arcade flight.">
+<meta name="claude:search" content="Ceraphim is a 3D space action game for phone and desktop. You are a small, mirror-smooth probe sent to end a world. Thousands of ships, an orbital ring, shield anchors and capital ships try to contain you while the network learns your habits. Ram through formations in overdrive, dismantle the planetary defence, then dive to the core, light it, and get clear before the planet breaks apart. Dark orbital look, sparse sensor display, touch or mouse and keyboard. Also: formerly Null Vector, space combat, planet destroyer, three.js.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@400;600;800&display=swap">
-<style>
-:root{color-scheme:dark;--ice:#e6f8ff;--dim:#9fc1ce;--cy:#7cecff;--red:#ff6a4d;--ink:#04101a;
- --t:max(12px,env(safe-area-inset-top,0px));--b:max(14px,env(safe-area-inset-bottom,0px));--l:max(16px,env(safe-area-inset-left,0px));--r:max(16px,env(safe-area-inset-right,0px))}
-*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#030a12;color:var(--ice);font:400 17px/1.4 "Saira Condensed","Arial Narrow",system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
-button,input{font:inherit;color:inherit}
-button{cursor:pointer;touch-action:none}
-:focus-visible{outline:2px solid var(--cy);outline-offset:3px}
-[hidden]{display:none!important}
-#view,#pad,#hud{position:fixed;inset:0}
-#view canvas{display:block;width:100%;height:100%}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style>
+<meta name="theme-color" content="#04070b">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap">
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 </head>
-<body>
+<body data-screen="boot">
 <div id="view"></div>
 <div id="pad"></div>
 
-<style>
-#hud{pointer-events:none;text-shadow:0 1px 5px #000a}
-#hurt{position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse at center,transparent 45%,#ff3a1cb0)}
-#vit{position:absolute;top:var(--t);left:var(--l);width:min(40vw,210px)}
-#vit label{display:flex;justify-content:space-between;font-size:15px;font-weight:600;line-height:1.25}
-#vit div:not(.ln){height:7px;margin:1px 0 6px;background:#14303fcc;transform:skewX(-24deg);overflow:hidden}
-#vit i{display:block;height:100%;background:var(--cy);transform-origin:left}
-#hullB{background:var(--ice)!important}
-#top{position:absolute;top:var(--t);right:var(--r);display:flex;gap:10px;align-items:flex-start;text-align:right}
-#spd{font-size:26px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
-#mode{font-size:16px;font-weight:600;color:var(--cy)}#sens,#cnt{white-space:nowrap;font-size:15px;color:var(--dim);line-height:1.3}#cnt{color:#ffb98f;font-weight:600}
-#pro{position:absolute;left:0;top:0;color:var(--cy)}#pro svg{position:absolute;width:30px;margin:-15px;fill:none;stroke:currentColor;stroke-width:2}
-#sweep{position:absolute;left:50%;top:50%;width:92px;height:92px;margin:-46px;border-radius:50%;background:conic-gradient(var(--cy) var(--p,0deg),#7cecff30 0);-webkit-mask:radial-gradient(closest-side,#0000 93%,#000 95%);mask:radial-gradient(closest-side,#0000 93%,#000 95%)}
-#pause{pointer-events:auto;width:44px;height:44px;background:#0b2230b0;border:1px solid #7cecff55;border-radius:50%;display:grid;place-items:center;padding:0}
-#pause svg{width:16px;fill:var(--ice)}
-#obj{position:absolute;top:calc(var(--t) + 122px);left:var(--l);right:var(--r);text-align:center;font-size:16px;font-weight:600}
-#obj em{font-style:normal;display:flex;gap:5px;justify-content:center;margin-top:4px}
-#obj em i{width:26px;height:6px;transform:skewX(-24deg);background:var(--red)}#obj em i.off{background:#ffffff2e}
+<svg width="0" height="0" aria-hidden="true" style="position:absolute">
+ <symbol id="g-anchor" viewBox="0 0 20 20"><path d="M10 2l6 8-6 8-6-8z"/></symbol>
+ <symbol id="g-relay" viewBox="0 0 20 20"><path d="M4 5q6 7 12 0M10 9v8M7 17h6"/></symbol>
+ <symbol id="g-citadel" viewBox="0 0 20 20"><path d="M10 1l3 8-3 10-3-10zM3 9h14"/></symbol>
+ <symbol id="g-warden" viewBox="0 0 20 20"><path d="M7 3H3v14h4M13 3h4v14h-4"/></symbol>
+ <symbol id="g-carrier" viewBox="0 0 20 20"><path d="M2 7h16v6H2zM6 7v6M14 7v6"/></symbol>
+ <symbol id="g-tap" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7"/><circle cx="10" cy="10" r="2" fill="currentColor"/></symbol>
+ <symbol id="g-formation" viewBox="0 0 20 20"><path d="M10 5v.1M5 13v.1M15 13v.1" stroke-width="3.4" stroke-linecap="round"/></symbol>
+ <symbol id="g-dart" viewBox="0 0 20 20"><path d="M10 2l3 6-3-1.6L7 8zM5 11l3 6-3-1.6L2 17zM15 11l3 6-3-1.6L12 17z"/></symbol>
+ <symbol id="g-bulwark" viewBox="0 0 20 20"><path d="M3 4q7-3 14 0v6q-1.5 5-7 8-5.5-3-7-8z" stroke-width="2"/></symbol>
+ <symbol id="g-sapper" viewBox="0 0 20 20"><circle cx="10" cy="10" r="4"/><path d="M10 1v5M10 14v5M1 10h5M14 10h5M4 4l3 3M16 4l-3 3M4 16l3-3M16 16l-3-3"/></symbol>
+ <symbol id="g-planet" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7"/></symbol>
+</svg>
 
-#msg{position:absolute;top:27%;left:16px;right:16px;text-align:center;font-size:22px;font-weight:600;opacity:0;transition:opacity .25s}
-#ret{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;color:var(--ice)}#ret.on{color:var(--red)}#ret svg{width:100%;fill:none;stroke:currentColor;stroke-width:2}
-#hit{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px;opacity:0;stroke:#fff;stroke-width:2.5}
-.mk{position:absolute;left:0;top:0;will-change:transform;color:var(--red);font-size:14px;font-weight:600;line-height:1.1}
-.mk b{position:absolute;border:1.5px solid currentColor;transform:translate(-50%,-50%);clip-path:polygon(0 0,30% 0,30% 100%,70% 100%,70% 0,100% 0,100% 100%,0 100%)}
-.mk u{position:absolute;width:0;height:0;border:8px solid transparent;border-left:14px solid currentColor;margin:-8px -7px}
-.mk span{position:absolute;white-space:nowrap;transform:translateX(-50%);text-align:center;color:var(--ice)}
-.mk{opacity:.6}.mk.foc{opacity:1}.mk span{white-space:pre;font-size:15px}.mk.d0,.mk.d1{color:#d9e6ec}.mk.d0 b,.mk.d1 b{clip-path:none;border-radius:50%}.mk.d3{color:var(--cy)}
-#touch{position:absolute;inset:0}
-#stick{position:absolute;width:128px;height:128px;margin:-64px;border-radius:50%;border:2px solid #7cecff66;background:#0b223055}
-#stick i{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px;border-radius:50%;background:#bff4ffcc}
-#stick.idle{opacity:.55}
-.act{position:absolute;pointer-events:auto;border-radius:50%;border:2px solid #7cecff77;background:#0b223099;font-weight:600;font-size:16px;padding:0;color:var(--ice)}
-.act.on{background:var(--cy);color:var(--ink)}
-#fire{width:92px;height:92px;right:calc(var(--r) + 6px);bottom:calc(var(--b) + 22px);font-size:21px;font-weight:800;border-color:var(--red);background:#5a1c1099}
-#fire.on{background:var(--red);color:#1d0501}
-#boost{width:66px;height:66px;right:calc(var(--r) + 112px);bottom:calc(var(--b) + 12px)}
-#scan{width:66px;height:66px;right:calc(var(--r) + 80px);bottom:calc(var(--b) + 96px)}
-#boost{line-height:1}.sm{width:54px;height:54px;font-size:14px;bottom:calc(var(--b) + 164px)}#rise,#rollL{left:var(--l)}#sink,#rollR{left:calc(var(--l) + 62px)}#rollL,#rollR{bottom:calc(var(--b) + 224px)}
-#brake{width:60px;height:60px;right:var(--r);bottom:calc(var(--b) + 128px)}
-@media(max-height:480px){#obj{top:var(--t);left:31%;right:31%}#msg{top:22%}#rollL{left:calc(var(--l) + 124px)}#rollR{left:calc(var(--l) + 186px)}#rollL,#rollR{bottom:calc(var(--b) + 164px)}}
-</style>
-<div id="hud" hidden>
+<div id="hud">
  <div id="hurt"></div>
  <div id="marks"></div>
- <div id="ret"><svg viewBox="0 0 54 54"><path d="M27 2v11M27 41v11M2 27h11M41 27h11"/><circle cx="27" cy="27" r="1.5" fill="currentColor"/></svg></div>
- <div id="sweep" hidden></div><div id="pro" hidden><svg viewBox="0 0 30 30"><circle cx="15" cy="15" r="6"/><path d="M15 9V3M9 15H3M21 15h6"/></svg></div>
- <svg id="hit" viewBox="0 0 26 26"><path d="M2 2l7 7M24 2l-7 7M2 24l7-7M24 24l-7-7"/></svg>
- <div id="vit"><label>Hull <span id="hullT">100</span></label><div><i id="hullB"></i></div><label>Energy <span id="enT">100</span></label><div><i id="enB"></i></div><div id="sens" class="ln"></div><div id="cnt" class="ln"></div></div>
- <div id="top"><div><div id="spd">0 m/s</div><div id="mode">Inertial</div></div><button id="pause" aria-label="Pause"><svg viewBox="0 0 16 16"><path d="M2 1h4v14H2zM10 1h4v14h-4z"/></svg></button></div>
- <div id="obj"></div>
- <div id="msg" role="status"></div>
+ <canvas id="iris" aria-hidden="true"></canvas>
+ <svg id="prograde" viewBox="0 0 30 30" aria-hidden="true"><path d="M15 6c3 5 5 7 5 10a5 5 0 0 1-10 0c0-3 2-5 5-10z"/></svg>
+ <svg id="hitmark" viewBox="0 0 40 40" aria-hidden="true"><path d="M6 6l8 8M34 6l-8 8M6 34l8-8M34 34l-8-8"/></svg>
+
+ <div id="corner"><div id="situation">
+  <canvas id="net" role="img" aria-label="Defence network"></canvas>
+  <div>
+   <b id="stage"></b>
+   <p id="objective"></p>
+   <p id="count"></p>
+   <p id="hint"></p>
+  </div>
+ </div>
+ <div id="aegis" hidden><span></span></div>
+ <div id="ignite" hidden><p><span></span><i></i></p><p><span></span><i></i></p></div>
+ <div id="counters"></div></div>
+
+ <div id="readout"><b></b><span></span></div>
+ <div id="say" role="status"></div>
+ <div id="titleCard"><b></b><span></span></div>
+ <div id="chain"><b></b><span></span></div>
+ <div id="motion"><p><b id="spd">0</b> <span id="mode"></span></p><p id="status"></p></div>
+ <div id="abilities">
+  <span data-c="pulse"><kbd>R</kbd> Pulse<i></i></span><span data-c="snap"><kbd>X</kbd> Snap<i></i></span><span data-c="scan"><kbd>F</kbd> Scan<i></i></span>
+ </div>
+
+ <button id="pause" aria-label="Pause"><svg viewBox="0 0 16 16"><path d="M5 2v12M11 2v12"/></svg></button>
+ <button id="evolve" hidden><b></b><span>Evolve</span><kbd>T</kbd></button>
+
  <div id="touch" hidden>
   <div id="stick" class="idle"><i></i></div>
-  <button class="act" id="brake">Brake</button><button class="act" id="scan">Scan</button><button class="act" id="boost">Over<br>drive</button><button class="act sm" id="rise">Up</button><button class="act sm" id="sink">Down</button><button class="act sm" id="rollL">Roll L</button><button class="act sm" id="rollR">Roll R</button><button class="act" id="fire">Fire</button>
+  <button class="t" id="rise">Up</button><button class="t" id="sink">Down</button>
+  <button class="t" id="scan">Scan</button><button class="t" id="snap">Snap</button><button class="t" id="pulse">Pulse</button>
+  <button class="t" id="boost">Over<br>drive</button><button class="t" id="fire">Fire</button>
  </div>
 </div>
 
-<style>
-.sheet{position:fixed;inset:0;overflow:auto;touch-action:pan-y;display:flex;flex-direction:column;padding:calc(var(--t) + 12px) max(var(--r),6vw) calc(var(--b) + 16px) max(var(--l),6vw);background:linear-gradient(#030a1200 22%,#030a12e8 68%)}
-.sheet>*{max-width:520px;width:100%}
-.sheet h1{margin:auto 0 0;font-size:clamp(50px,15.5vw,104px);font-weight:800;line-height:.84;letter-spacing:-.01em}
-.sheet h2{margin:auto 0 0;font-size:46px;font-weight:800;line-height:1}
-.sheet p{margin:12px 0 0;color:#cfe6ee}
-.keys{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 14px;margin:14px 0 0}.keys dt{font-weight:600;color:var(--cy)}.keys dd{margin:0}
-.go{margin-top:18px;min-height:56px;border:0;background:var(--cy);color:var(--ink);font-size:23px;font-weight:800;clip-path:polygon(0 0,100% 0,100% 62%,calc(100% - 20px) 100%,0 100%)}
-.go:disabled{background:#33515e;color:var(--ice)}
-.alt{margin-top:10px;min-height:48px;background:#0b2230;border:1px solid #7cecff66;font-weight:600;font-size:18px}
-#menu,#end{background:#030a12e0}
-.opt{display:flex;justify-content:space-between;align-items:center;min-height:46px;border-bottom:1px solid #7cecff2b;font-size:18px}
-.opt input[type=checkbox]{appearance:none;width:50px;height:28px;margin:0;border-radius:14px;background:#28414d;position:relative;cursor:pointer}
-.opt input[type=checkbox]::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left .15s}
-.opt input:checked{background:#1fa3bd}.opt input:checked::after{left:25px}
-.opt input[type=range]{width:46%;height:44px;accent-color:var(--cy);touch-action:none}
-.sheet h3{margin:20px 0 4px;font-size:22px;line-height:1.1}#bank{margin:0 0 6px;white-space:pre-wrap;font-weight:600;color:var(--cy)}
-.up{display:flex;width:100%;justify-content:space-between;align-items:center;gap:12px;margin-top:8px;padding:8px 14px;min-height:56px;text-align:left;border:1px solid var(--cy);background:#0f3444;font-size:16px}.up b{display:block;font-size:18px}.up i{font-style:normal;font-weight:600;color:var(--cy);text-align:right}.up:disabled{background:#0a1a25;border-color:#7cecff33;color:var(--dim)}.up:disabled i{color:var(--dim)}
-.res{display:flex;gap:12px;justify-content:space-between;border-bottom:1px solid #7cecff2b;padding:7px 0;font-size:18px}.res b{font-variant-numeric:tabular-nums}
-@media(max-height:480px){.sheet h1{font-size:64px}.sheet h2{font-size:34px}.sheet p{margin-top:6px}.go{margin-top:10px;min-height:48px}.sheet>*{max-width:640px}#menu .opts,#mem{display:grid;grid-template-columns:1fr 1fr;column-gap:28px}.opt{min-height:42px}#intro .keys{grid-template-columns:auto 1fr auto 1fr;font-size:15px}#endR{display:grid;grid-template-columns:1fr 1fr;column-gap:28px}.res{padding:4px 0}}
-</style>
+<div id="radio"><b></b><span></span></div>
+<div id="cine" aria-live="polite"><p></p></div>
+
 <main id="intro" class="sheet">
  <h1>CERAPHIM</h1>
- <p>You are a small autonomous probe against a whole planet. Bring down its command station. The defense network learns how you fight.</p>
- <dl class="keys" id="keys"></dl>
- <button class="go" id="start" disabled>Loading…</button>
+ <p class="lead">One world has seen you coming. It will throw everything it has into stopping seven metres of silver.</p>
+ <button class="go" id="start" disabled>Loading</button>
+ <dl id="keys"></dl>
 </main>
-<section id="menu" class="sheet" hidden>
+
+<section id="menu" class="sheet" aria-label="Paused">
  <h2>Paused</h2>
- <div class="opts">
- <label class="opt">Auto-fire on target <input type="checkbox" id="oAuto"></label>
- <label class="opt">Flight assist (off = pure inertia) <input type="checkbox" id="oAssist"></label>
- <label class="opt">Design doc speeds (100 m/s²) <input type="checkbox" id="oSpec"></label>
- <label class="opt">Chase view <input type="checkbox" id="oChase"></label>
- <label class="opt">Invert vertical <input type="checkbox" id="oInv"></label>
- <label class="opt">Sound <input type="checkbox" id="oSnd"></label>
- <label class="opt">Look speed <input type="range" id="oSens" min="0.4" max="2" step="0.1"></label>
+ <div class="acts"><button class="go" id="resume">Resume</button><button class="alt" id="restart">Restart</button><button class="alt" id="full" hidden>Full screen</button></div>
+ <div class="cols">
+  <div>
+   <h3>What they believe about you</h3>
+   <div id="memory"></div>
+  </div>
+  <div id="opts">
+   <h3>Settings</h3>
+   <label>Fire on its own <input type="checkbox" id="oAuto"></label>
+   <label>Flight assist <input type="checkbox" id="oAssist"></label>
+   <label>Outside view <input type="checkbox" id="oChase"></label>
+   <label>Invert vertical <input type="checkbox" id="oInv"></label>
+   <label>Sound <input type="checkbox" id="oSnd"></label>
+   <label>Low graphics quality <input type="checkbox" id="oLow"></label>
+   <label>Look speed <input type="range" id="oSens" min="0.4" max="2" step="0.1"></label>
+   <button class="quiet" id="wipe">Erase progress</button>
+  </div>
  </div>
- <button class="go" id="resume">Resume</button>
- <h3>What the network knows</h3><div id="mem"></div>
- <button class="alt" id="full" hidden>Full screen</button>
- <button class="alt" id="restart">Restart sector</button>
- <button class="alt" id="wipe">Erase progress</button>
-</section>
-<section id="end" class="sheet" hidden>
- <h2 id="endH"></h2><p id="endP"></p><div id="endR"></div>
- <h3>Evolution</h3><p id="bank"></p><div id="ups"></div>
- <button class="go" id="next"></button>
 </section>
 
-<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
-<script src="game.js"></script>
+<section id="evo" class="sheet" aria-label="Evolution">
+ <h2>Evolve</h2>
+ <p class="lead" id="evoPts"></p>
+ <div id="evoList"></div>
+ <div class="acts"><button class="go" id="evoClose">Continue</button></div>
+</section>
+
+<section id="end" class="sheet" aria-label="Result">
+ <h2 id="endH"></h2>
+ <p class="lead" id="endP"></p>
+ <dl id="endR"></dl>
+ <div class="acts"><button class="go" id="next"></button></div>
+</section>
+
+<noscript>Ceraphim needs JavaScript and WebGL.</noscript>
+<script>
+{ // Plain script: still works when the modules below cannot load
+ const stop = t => { const b = document.getElementById('start'); if (!b.disabled || b.dataset.failed) return; b.dataset.failed = 1; b.textContent = 'Cannot start'; document.querySelector('#intro .lead').textContent = t; document.body.dataset.screen = 'intro'; };
+ if (location.protocol === 'file:') stop('Browsers block game modules opened straight from disk. Serve this folder with a local web server and open it from there.');
+ else if (!HTMLScriptElement.supports?.('importmap')) stop('This browser is too old for the game. Please update it, or try another one.');
+ addEventListener('error', e => { if (e.target?.tagName === 'SCRIPT') stop('Part of the game did not load. Check the connection and reload.'); else if (e.message) stop('The game could not start: ' + e.message); }, true);
+ addEventListener('unhandledrejection', e => stop('The game could not start: ' + (e.reason?.message || e.reason)));
+}
+</script>
+<script type="module" src="src/main.js"></script>
 </body>
 </html>
