@@ -10,8 +10,8 @@ superior intelligence fighting an entire civilization?
 | | Probe | Civilization |
 |---|---|---|
 | Mass | 2 t | 900 m frigates, a 3.7 km station |
-| Speed | 1,600 m/s cruise, 9,000 m/s overdrive | interceptors 380 m/s, frigates 150 m/s |
-| Weapon | its own momentum: 0.6 t of TNT at cruise, 19 t in overdrive | mass, coordination, ammunition |
+| Speed | 2,000 m/s cruise, 30,000 m/s in a strike | interceptors 380 m/s, frigates 150 m/s |
+| Weapon | its own momentum: 1 t of TNT at cruise, 215 t in a strike | mass, coordination, ammunition |
 | Weakness | alone, short on energy, light | slow to move, slow to turn, slow to learn |
 
 **Nothing they fly can catch the probe. So the fight is about prediction, not pursuit.**
