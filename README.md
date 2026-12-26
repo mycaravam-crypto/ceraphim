@@ -22,18 +22,20 @@ Formerly named Null Vector.
 python3 -m http.server 8000 --directory prototype
 ```
 
-Open http://localhost:8000. It needs WebGL and loads three.js and a font from public CDNs.
+Open http://localhost:8000. It needs WebGL 2. three.js is included; only the font comes from the network.
 
 | | Touch | Desktop |
 |---|---|---|
 | Fly and strafe | left thumb | WASD |
 | Up, down | Up, Down | Space, C |
-| Roll | Roll L, Roll R (flight assist off) | Q, E |
 | Aim | right thumb | mouse |
-| Fire | automatic on target, or Fire | left button |
 | Overdrive and ram | Overdrive | Shift |
-| Scan | Scan | right button or F |
-| Brake | Brake (flight assist off) | X |
+| Fire | automatic on target, or Fire | left button |
+| Scan | Scan | F or right button |
+| Gravity pulse | Pulse | R |
+| Vector snap (once evolved) | Snap | X |
+| Evolve | Evolve | T |
+| Roll, brake (flight assist off) | | Q, E and X |
 | Chase view | pause menu | V |
 | Pause | pause button | P or Esc |
 
@@ -41,10 +43,11 @@ Open http://localhost:8000. It needs WebGL and loads three.js and a font from pu
 
 | Path | Contents |
 |---|---|
-| `prototype/` | Browser build: `index.html` (HUD and menus), `game.js` (game simulation) |
+| `prototype/` | Browser build, plain ES modules, no build step. `src/game.js` holds the encounter, `src/network.js` the enemy's mind, `src/rules.js` all balance and text |
 | `docs/game-guideline.md` | Authoritative creative and gameplay direction |
 | `docs/architecture.md` | Unreal Engine technical architecture and backlog |
 | `docs/prototype.md` | Prototype coverage, known gaps and playtest findings |
+| `docs/concept.md` | Reasoning behind prototype 0.3, superseded by the guideline where they differ |
 | `tools/playtest.py` | Headless playtest with scripted pilots |
 | `archive/` | Original 0.1 prototype |
 

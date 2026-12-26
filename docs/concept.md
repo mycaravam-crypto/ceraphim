@@ -1,4 +1,6 @@
-# Concept
+# Concept (prototype 0.3)
+
+> Superseded by [the Game Guideline](game-guideline.md) where they differ. Hull, station and speeds below describe 0.3, not the current build.
 
 Derived from `architecture.md`, section 12: does it feel extraordinary to be a tiny, technologically
 superior intelligence fighting an entire civilization?
