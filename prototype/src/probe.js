@@ -29,14 +29,17 @@ const GL = 4;
 
 export function createProbe(ctx) {
   const { scene } = ctx, glints = ctx.glints || (ctx.glints = []);
-  const U = { nz: { value: noiseTex() }, sun: { value: SUN }, t: { value: 0 }, boost: { value: 0 }, rip: { value: 9 }, glow: { value: 0 }, vd: { value: new THREE.Vector3(0, 0, -1) }, run: { value: 0 },
+  const U = { nz: { value: noiseTex() }, sun: { value: SUN }, t: { value: 0 }, boost: { value: 0 }, rip: { value: 9 }, glow: { value: 0 }, vd: { value: new THREE.Vector3(0, 0, -1) }, run: { value: 0 }, inn: { value: new THREE.Vector4(0, -1, 0, 0) }, lit: { value: 0 },
     gd: { value: Array.from({ length: GL }, () => new THREE.Vector3(0, 1, 0)) }, gc: { value: Array.from({ length: GL }, () => new THREE.Vector4()) } };
   const mat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: `uniform float rip;varying vec3 w,n;varying float z;void main(){z=position.z;vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;
 float d=(position.z+3.5)-rip*9.;n=normalize(mat3(modelMatrix)*(normal+vec3(0.,0.,cos(d*7.)*exp(-d*d*1.6)*.35*exp(-rip*2.))));gl_Position=projectionMatrix*viewMatrix*p;}`,
-  fragmentShader: `precision highp float;uniform sampler2D nz;uniform vec3 sun,vd;uniform float t,boost,glow,run;uniform vec3 gd[${GL}];uniform vec4 gc[${GL}];varying vec3 w,n;varying float z;
+  fragmentShader: `precision highp float;uniform sampler2D nz;uniform vec3 sun,vd;uniform float t,boost,glow,run,lit;uniform vec4 inn;uniform vec3 gd[${GL}];uniform vec4 gc[${GL}];varying vec3 w,n;varying float z;
 const float PR=${WORLD.planetR.toFixed(1)};
 vec4 tx(vec3 d,float s){vec3 a=abs(d);a/=a.x+a.y+a.z;return texture2D(nz,d.yz*s)*a.x+texture2D(nz,d.zx*s)*a.y+texture2D(nz,d.xy*s)*a.z;}
-vec3 env(vec3 ro,vec3 rd){float sd=dot(rd,sun);
+// Inside a planet: rock walls banded with light, darkness above, the core below
+vec3 under(vec3 rd){float a=dot(rd,inn.xyz);vec4 k=tx(rd,.6);float band=smoothstep(.75,.95,sin(a/max(sqrt(1.-a*a),.05)*5.+t*2.)*.5+.5)*(1.-a*a);
+ vec3 warm=mix(vec3(1.5,.52,.12),vec3(.75,1.05,1.7),lit);vec3 c=vec3(.03,.022,.02)*(.5+k.b)+warm*(smoothstep(-.7,1.,a)*.10+smoothstep(.62,.80,a)*(.35+.6*k.g)+band*.16*(1.-lit)+smoothstep(.12,.02,abs(k.g-.5))*.22);return c;}
+vec3 env(vec3 ro,vec3 rd){if(inn.w>.5)return under(rd);float sd=dot(rd,sun);
  // Deep sky, simplified the way polished metal shows it: a dark field, one luminous galactic band, a wide sun halo
  float g0=dot(rd,vec3(.36,.80,-.48))+(tx(rd,.22).g-.5)*.10,bd=exp(-g0*g0*34.),be=smoothstep(-.015,.015,g0);float hi=smoothstep(0.,.95,g0);vec3 c=mix(vec3(.004,.006,.010)+vec3(.03,.045,.06)*smoothstep(-.35,-1.,g0),mix(vec3(.34,.37,.41),vec3(.035,.045,.06),sqrt(hi)),be);
  c+=mix(vec3(.30,.40,.50),vec3(.80,.84,.88),bd)*bd*(.18+.95*be);c+=vec3(1.,.88,.74)*(pow(max(sd,0.),5.)*.34+pow(max(sd,0.),90.)*2.2);
@@ -68,6 +71,8 @@ gl_FragColor=vec4(vec3(.5,.82,1.)*f*(.35+s*1.1)*smoothstep(6.,-3.,q.z)*a,1.);${O
   return {
     obj, body, glow: 0,
     setChase(on) { obj.visible = !!on; },
+    /** Reflect a shaft instead of open space. down: towards the core, or null outside. */
+    inside(down, lit = 0) { U.inn.value.w = down ? 1 : 0; if (down) { U.inn.value.x = down.x; U.inn.value.y = down.y; U.inn.value.z = down.z; U.lit.value = lit; } },
     pulse() { U.rip.value = 0; },
     update(dt, s) {
       if (s.pos) obj.position.copy(s.pos); if (s.quat) obj.quaternion.copy(s.quat);

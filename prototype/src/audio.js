@@ -20,6 +20,7 @@ const SPEC = {
   no: { max: 1, gap: .15, pr: 3, dur: .24 }, lanceCharge: { max: 1, gap: .5, pr: 6, dur: 3.4 }, lance: { max: 1, gap: .3, pr: 8, dur: 2.6 },
   tether: { max: 2, gap: .3, pr: 5, dur: 1.6 }, tetherBreak: { max: 2, gap: .15, pr: 5, dur: .9 }, adapt: { max: 1, gap: .5, pr: 6, dur: 2 },
   radio: { max: 2, gap: .2, pr: 3, dur: .7 }, detected: { max: 1, gap: 1, pr: 7, dur: 3.6 }, contained: { max: 1, gap: 1, pr: 9, dur: 5 },
+  gate: { max: 3, gap: .08, pr: 4, dur: .7 }, seed: { max: 1, gap: 1, pr: 9, dur: 4.6, deep: 1 },
   impactPlanet: { max: 1, gap: 1, pr: 10, dur: 4, deep: 1 }, through: { max: 1, gap: 1, pr: 10, dur: 8, deep: 1 },
   breakup: { max: 1, gap: 1, pr: 10, dur: 34, deep: 1 }, won: { max: 1, gap: 1, pr: 9, dur: 9, deep: 1 }
 };
@@ -125,6 +126,9 @@ function createGraph(ac) {
     radio(v) { noise(v, 'bandpass', 1700, 1500, 2.5, .08, .22); osc(v, 'sine', 1320, 1320, .05, .055, { at: .07 }); babble(v, .13, .42, .1); },
     detected(v) { [0, 1.1].forEach(at => { osc(v, 'sawtooth', 146.8, 196, .95, .15, { at, a: .22, hold: .3, lp: 760 }); osc(v, 'sawtooth', 148.3, 198.5, .95, .13, { at, a: .22, hold: .3, lp: 700 }); }); osc(v, 'sine', 36.7, 36.7, 3.3, .5, { a: .5 }); osc(v, 'triangle', 73.4, 73.4, 3, .13, { a: .6 }); v.room(.6); },
     contained(v) { [146.8, 155.6, 220].forEach((f, i) => osc(v, 'sawtooth', f, f * .5, 4.4, .1, { a: .05 + i * .06, lp: 640 })); noise(v, 'bandpass', 900, 70, 1, 3, .5, { a: .02 }); thud(v, 31, 3.2, .9, .15); thud(v, 31, 1.6, .55, 1.3); osc(v, 'sine', 55, 27, 4.6, .4, { a: .3 }); v.room(.6); dip(.08, 4, 2); },
+    // Core Ignition: a gate passed clean climbs a scale; the seed is one falling note into the core
+    gate(v, k) { const f = 330 * Math.pow(2, clamp(k - .5, 0, .6) * 2); noise(v, 'bandpass', 500, 2600, .8, .26, .3, { a: .05 }); osc(v, 'sine', f, f, .55, .13); osc(v, 'triangle', f * 1.5, f * 1.5, .4, .04); v.room(.3); },
+    seed(v) { osc(v, 'sine', 880, 55, 2, .16, { a: .3 }); osc(v, 'sine', 1318, 82, 2, .05, { a: .4 }); osc(v, 'sine', 41, 41, 2.6, .5, { at: 1.9, a: .4, hold: .6 }); noise(v, 'lowpass', 120, 700, .6, 2, .25, { a: 1.6, dark: true }); dip(.25, 2, 1.2); },
     // Finale: these run on the deep bus, outside the silence
     impactPlanet(v) { noise(v, 'bandpass', 2600, 200, .6, .3, .7); thud(v, 27, 3.4, 1.1); noise(v, 'lowpass', 1500, 36, .4, 3.7, 1.3, { dark: true }); osc(v, 'sine', 61, 28, 3, .4, { at: .1, a: .05 }); dip(0, 3, 2); },
     through(v) { // the other end of every sound: nothing, then one note

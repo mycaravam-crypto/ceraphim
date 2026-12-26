@@ -24,6 +24,18 @@ export const T = {
   chainTime: 4, chainStep: .006, chainMax: .3,                  // each ship rammed in a row adds to overdrive's top speed
   sapDrain: 9, sapHold: 5, sapGap: .25, sapR: 430,              // ramming a sapper; how far one sets off the next
   aegisMin: 3, aegisBreak: 10500,                               // wardens needed to hold the dome; m/s that goes through it anyway
+  // Core Ignition, the first planetary deletion method. Each shaft trades length against how long its seed takes.
+  ign: {
+    taps: [
+      { name: 'Short shaft', depth: 21000, gates: 5, hold: 58, spin: .7, weak: 1 },
+      { name: 'Deep shaft', depth: 30000, gates: 8, hold: 42, spin: 1, weak: 1 },
+      { name: 'Old, cracked shaft', depth: 25000, gates: 6, hold: 36, spin: 1.3, weak: 1.6 }   // weak: how much faster crews cut it
+    ],
+    radius: 420, slow: 1900, fast: 4200, burn: 9, look: 900, side: 760,   // m, m/s, energy per second, m per radian, m/s
+    smash: 15, clean: 5,                                         // energy: breaking a gate costs, passing one clean pays
+    crews: 2, crewGap: 8, cut: 3.4, rout: .45, mend: 1.2, keep: .4, bold: .7,   // crews at once, s between them, shaft lost per second and crew, share left when one gives up; share of the growth a lost shaft leaves; how much faster crews cut after each one
+    glow: 4.2, escape: 14, escapeRate: .272, clear: 120000        // breakup clock at the point of no return, s to get out, its speed until then, m from the centre
+  },
   tap: 6300,                                                    // m/s to go through the planet
   // The Compact. Fast rounds, slow turning: a gun follows only a limited angular speed (rad/s).
   slug: 4300, track: { ship: .5, gun: .36, lance: .1 }, spread: .006,
@@ -42,7 +54,7 @@ export const STAGES = [
   ['Arrival', 'They have seen something. They do not know what.'],
   ['Interception', 'First contact with the Compact of Hespera.'],
   ['The Lattice', 'No unit here fights alone. Break what connects them.'],
-  ['Last stand', 'Everything they have left is between you and the core.'],
+  ['Last stand', 'Read a shaft, dive it, and light the core.'],
   ['', '']
 ];
 
@@ -94,7 +106,17 @@ export const LINES = {
   breach: ['Ring Authority', 'It is under the shield. It is under the shield.'],
   open: ['Ring Authority', 'Shield is down. All of it.'],
   last: ['Compact Fleet', 'To every ship: put yourself between it and the core.'],
-  taps: ['Core Survey', 'If it hits a tap at that speed, the crust will not hold.'],
+  taps: ['Core Survey', 'The taps go all the way down. Does it know that?'],
+  dive: ['Core Survey', 'It is in the shaft. Close the gates. Close all of them.'],
+  deep: ['Core Survey', 'Nothing survives down there. It is speeding up.'],
+  seeded: ['Core Survey', 'It left something in the core. The core is getting brighter.'],
+  crew: ['Compact Fleet', 'Cutting crews, collapse that shaft. Bury it.'],
+  grow1: ['Core Survey', 'Mantle temperature is off the scale. All stations.'],
+  grow2: ['Ring Authority', 'We can see it from the ring. The seas are glowing.'],
+  grow3: ['Compact Fleet', 'All ships, take people. Anyone you can reach.'],
+  sealed: ['Core Survey', 'The shaft is closed. It is still warm. Why is it still warm?'],
+  noreturn: ['Core Survey', 'It feeds itself now. There is nothing left to close.'],
+  families: ['Hespera, open channel', 'Do not wait for us. Go.'],
   linked: ['Lattice Control', 'Relay is feeding the anchor. The plating holds.'],
   aegis: ['Warden Second', 'All wardens, raise the Aegis. This is the last thing we have.'],
   aegis0: ['Warden Second', 'The Aegis is gone. God help Hespera.'],
@@ -109,8 +131,7 @@ export const LINES = {
   fail: ['Defense analysis', 'That did nothing. Pull it back.'],
   echo: ['Lattice Control', 'Contact is there. No, there. Which one is it?'],
   turned: ['Squadron lead', 'Cease fire, we are friendly! Cease fire!'],
-  end1: ['Core Survey', 'It went in. It went into the ground.'],
-  end2: ['Hespera Orbital', 'It came out the other side.'],
+  buried: ['Core Survey', 'All three shafts are down. It has no way in.'],
   end3: ['Hespera, open channel', 'Is anyone']
 };
 

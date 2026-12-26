@@ -1,4 +1,4 @@
-# Browser prototype 0.5: Hespera
+# Browser prototype 0.6: Hespera
 
 **Purpose:** a playable vertical slice of [the Game Guideline](game-guideline.md): one world, one defense doctrine, a visible mass
 battle, a strategic network, adaptation, and the destruction of the planet. It shares no code with the Unreal project. What carries
@@ -18,10 +18,36 @@ Hespera is defended by the Compact. Its doctrine is the Lattice: no unit fights 
    - **wardens** hold you with tethers, **carriers** launch reinforcements.
 4. **Last stand.** The shield is down or breached, and what is left of the fleet masses over the nearest core tap. The
    wardens hold an **Aegis** over the taps: destroy wardens until two are left, or strike above 10,500 m/s.
-5. **The end.** Ram a core tap in overdrive. The probe goes through the planet, and the planet does not survive it.
+5. **Core Ignition.** Read a core tap, dive its shaft, light the core, keep the shaft open, and get clear. See below.
 
 Ways through: kill all four anchors; or kill some and breach the weakened shield at speed (7,900 m/s with two left); or evolve Deep
 overdrive and go through an intact shield (11,200 m/s).
+
+## Core Ignition
+
+The first method from the guideline's planetary deletion arsenal, built end to end as architecture 3.3 asks: one small
+definition and one state machine in `src/ignition.js`, numbers under `T.ign` in `src/rules.js`. There is no general
+deletion framework; a second method should show what is worth sharing.
+
+| Phase | What you do | What can go wrong |
+|---|---|---|
+| Unavailable, Analyzing | scan a core tap to read its shaft | an unread shaft is shut, at any speed |
+| Prepared | enter it in overdrive above 6,300 m/s, once the shield and the Aegis allow it | too slow: you bounce off |
+| Deploying | steer 21 to 30 km down through moving gates; overdrive breaks a gate and costs energy | a closed gate throws you back |
+| Sustaining | the seed grows for 36 to 58 seconds while cutting crews try to collapse the shaft; destroy the crews | the shaft collapses: 40% of the growth survives, that tap is gone, and later crews come sooner and cut faster |
+| Irreversible | the planet feeds itself; 14 seconds to get beyond 120 km | too slow only costs you the bonus evolution point |
+| Executing, Complete | the world burns from the inside out, then breaks apart | |
+
+The three shafts are the trade-off:
+
+| Tap | Shaft | Gates | Seed needs |
+|---|---|---|---|
+| 1 | short | 5 | 58 s |
+| 2 | deep | 8 | 42 s |
+| 3 | old, cracked: crews cut it 60% faster | 6 | 36 s |
+
+Losing all three ends the run. While the probe is inside the planet, the battle outside holds still for it and containment
+cannot end the run. The probe looks the same throughout; the method shows only in the world, the light and the sound.
 
 ## Mass combat
 
@@ -69,6 +95,7 @@ does not work. Destroying the Citadel makes them much slower to learn. Half of w
 | 2.2 Energy | one pool for overdrive, weapon, scan, pulse and snap; starvation when empty | |
 | 2.3 Sensors | detection states, analysis marks weak points | |
 | 3 Combat | impact energy from relative velocity, staged structural damage, weak points | |
+| 3.3 Planetary deletion | Core Ignition, end to end | the other methods |
 | 4.2 Mass | instanced ships, formation-level decisions, cheap members | one simulation tier; only the drawing changes with distance |
 | 4.3 Adaptation | see above | observations are shared by the whole network |
 | 5 Defense network | relationships between anchors, relays, Citadel, carriers | no power or logistics layer |
@@ -122,8 +149,8 @@ the response through real pointer and key events: `python tools/playtest.py stee
 
 Scripted pilots only, in a software-rendered headless browser, threat level 1. They aim much faster than a person:
 
-- **siege** (relays, four anchors, wardens, then a tap): wins in about 3.5 minutes.
-- **breach** (two anchors, through the shield, wardens, then a tap): wins in about 2 minutes 15 seconds.
+- **siege** (relays, four anchors, wardens, then Core Ignition): wins in about 4.5 minutes.
+- **breach** (two anchors, through the shield, wardens, then Core Ignition): wins in about 3 minutes 20 seconds.
 - **bolts** (never rams until the end): has not won; still flying after 7 minutes in one run, contained after 5 in another.
 - **naive** (flies straight in): contained within about 30 seconds.
 
