@@ -20,7 +20,7 @@ Hespera is defended by the Compact. Its doctrine is the Lattice: no unit fights 
    wardens hold an **Aegis** over the taps: destroy wardens until two are left, or strike above 35,000 m/s.
 5. **Core Ignition.** Read a core tap, dive its shaft, light the core, keep the shaft open, and get clear. See below.
 
-Ways through: kill all four anchors; or kill some and breach the weakened shield at speed (7,900 m/s with two left); or evolve Deep
+Ways through: kill all four anchors; or kill some and breach the weakened shield at speed (26,300 m/s with two left); or evolve Deep
 strike and go through an intact shield (37,300 m/s).
 
 ## Core Ignition
@@ -183,6 +183,10 @@ Scripted pilots only, in a software-rendered headless browser, threat level 1. T
 - **thumb** (siege through touch events on the Strike button): won all three in 3 to 5 minutes.
 - **breach** (two anchors, through the shield, then Core Ignition, smashing the gates): won in about 5 minutes.
 - **naive** (strikes the nearest thing head on, again and again): never won; contained in two of three runs, still flying after 3.5 minutes in one.
+
+`playtest.py` also checks, through real touch events on a phone (upright and sideways) and a tablet, that every control can be reached and
+does not overlap, that the stick and a second thumb work together, and that a cancelled touch does not strike. Between 30 and 144 fps,
+flight may differ by 10 m (2.6 measured) and a strike by 200 m of about 18 km (62 measured).
 
 **Not tested:** a human, a real phone or GPU, frame rate, how it sounds, and threat levels above 2. Difficulty for people is therefore a guess.
 

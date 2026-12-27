@@ -2,7 +2,7 @@
 
     pip install playwright && playwright install chromium
     python tools/playtest.py            # all checks, about a minute
-    python tools/playtest.py siege      # one pilot
+    python tools/playtest.py siege      # one job: siege breach thumb naive fps steer phone sideways tablet
 
 Set CHROME to a Chromium binary to use that one. The pilots live in tools/pilots.js.
 """
@@ -12,9 +12,12 @@ from playwright.sync_api import sync_playwright
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent / "prototype"
 LIMIT = {"siege": 900, "breach": 900, "thumb": 900, "naive": 300}  # game seconds before a run is stopped
-FPS = """()=>{const o=[];for(const h of[1/30,1/60,1/144]){document.getElementById('restart').click();game.auto=false;
- for(const c of['KeyW','KeyD'])dispatchEvent(new KeyboardEvent('keydown',{code:c}));for(let i=0;i<Math.round(2/h);i++)game.step(h);
- for(const c of['KeyW','KeyD'])dispatchEvent(new KeyboardEvent('keyup',{code:c}));o.push(game.s.pos)}return o}"""
+# Flight with keys, then a strike without a target (a dash and its glide), each at three frame rates
+FPS = """()=>{const fly=(h,t)=>{for(let i=0;i<Math.round(t/h);i++)game.step(h)},key=(c,d)=>dispatchEvent(new KeyboardEvent(d?'keydown':'keyup',{code:c})),out={flight:[],strike:[]};
+ for(const h of[1/30,1/60,1/144]){document.getElementById('restart').click();game.auto=false;key('KeyW',1);key('KeyD',1);fly(h,2);key('KeyW',0);key('KeyD',0);out.flight.push(game.s.pos);
+  document.getElementById('restart').click();game.auto=false;fly(h,.5);key('ShiftLeft',1);game.g.strike.hold();fly(h,.5);game.g.strike.chain=[];game.g.strike.go();key('ShiftLeft',0);fly(h,2.5);out.strike.push(game.s.pos)}return out}"""
+DRIFT = {"flight": 10, "strike": 200}  # m allowed between frame rates; a strike covers about 18 km, 500 m of it per frame
+SCREEN = {"phone": (390, 760), "sideways": (760, 390), "tablet": (1024, 768)}
 
 
 class Quiet(http.server.SimpleHTTPRequestHandler):
@@ -30,7 +33,7 @@ def session(port, job):
     with sync_playwright() as p:
         b = p.chromium.launch(executable_path=os.environ.get("CHROME"),
                               args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
-        pg = b.new_page(viewport={"width": 640, "height": 360}, has_touch=job == "thumb")
+        pg = b.new_page(viewport=dict(zip(("width", "height"), SCREEN.get(job, SCREEN["phone"] if job == "thumb" else (640, 360)))), has_touch=job == "thumb" or job in SCREEN)
         pg.on("pageerror", lambda e: errors.append(str(e)))
         pg.add_init_script("localStorage.setItem('ceraphim-opt4', JSON.stringify({low:true}))")
         pg.route("**/fonts.*/**", lambda r: r.abort())
@@ -44,6 +47,9 @@ def session(port, job):
         elif job in ("steer", "nerve"):
             pg.evaluate((HERE / f"{job}.js").read_text())
             result = pg.evaluate(f"{job}()")
+        elif job in SCREEN:
+            pg.evaluate((HERE / "touch.js").read_text())
+            result = pg.evaluate("touchCheck()")
         else:
             for _ in range(LIMIT[job] // 5):
                 result = pg.evaluate("s => pilot(300, s)", job)
@@ -57,7 +63,7 @@ def session(port, job):
 
 
 def main():
-    jobs = sys.argv[1:] or ["siege", "breach", "thumb", "naive", "fps", "steer", "nerve"]
+    jobs = sys.argv[1:] or ["siege", "breach", "thumb", "naive", "fps", "steer", "phone", "sideways", "tablet", "nerve"]
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(ROOT)))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     failed = []
@@ -69,7 +75,7 @@ def main():
     with concurrent.futures.ThreadPoolExecutor(max_workers=min(4, os.cpu_count() or 2)) as pool:
         def attempt(job):  # a pilot can lose by bad luck: one lost run is repeated once, and said so
             out = session(srv.server_port, job)
-            if job in ("siege", "breach") and not out[2] and out[1]["end"] != "won":
+            if job in ("siege", "breach", "thumb") and not out[2] and out[1]["end"] != "won":
                 print(f"{job}: lost once ({out[1]['end'] or 'out of time'} after {out[1]['time']:.0f} s), trying again")
                 out = session(srv.server_port, job)
             return out
@@ -77,9 +83,15 @@ def main():
         for job, r, errors in pool.map(attempt, jobs):
             check(not errors, f"{job}: page errors {errors[:2]}")
             if job == "fps":
-                drift = max(abs(a - c) for e in r for a, c in zip(e, r[0]))
-                print(f"position drift between 30, 60 and 144 fps after 2 s: {drift:.1f} m")
-                check(drift < 60, "movement depends on the frame rate")
+                for what, runs in r.items():
+                    drift = max(sum((a - c) ** 2 for a, c in zip(e, runs[-1])) ** .5 for e in runs)
+                    print(f"{what}: position drift between 30, 60 and 144 fps {drift:.1f} m, {DRIFT[what]} allowed")
+                    check(drift <= DRIFT[what], f"{what}: movement depends on the frame rate")
+                continue
+            if job in SCREEN:
+                print(f"{job}: stick {r['side']:.0f} m/s, second thumb turns {r['turned']:.0f} deg, {len(r['bad'])} problems")
+                for text in r["bad"]:
+                    check(False, f"{job}: {text}")
                 continue
             if job == "steer":
                 print(f"steer: swipe {r['swipe60'][0]:.0f} deg, flick {r['swipe60'][1]:.0f}, 120 Hz {r['swipe120'][1]:.0f}, held {r['held'][1]:.0f}; away from a target {r['away']['got']:.1f} of {r['away']['asked']:.1f} deg")
