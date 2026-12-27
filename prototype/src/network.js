@@ -9,7 +9,7 @@ export function createNetwork(g) { // g: the game object, see game.js
   const N = {
     mem: {}, raw: {}, act: {}, used: [], budget: 100, plan: null, planT: 0, evalT: 0, curtT: 0, thinkT: 0, launchT: 0, watched: false, last: null,
     approach: new THREE.Vector3(),
-    see(k, n) { if (!N.watched) return; N.mem[k] = Math.min(1, N.mem[k] + n); N.raw[k] = (N.raw[k] || 0) + n; },
+    see(k, n) { if (!N.watched) return; n *= T.learn; N.mem[k] = Math.min(1, N.mem[k] + n); N.raw[k] = (N.raw[k] || 0) + n; },
     mult: () => N.act.impact ? .6 : 1,
     lift(k) { if (N.act[k]) { drop(k); g.H.say(`${COUNTERS[k].name} is gone`, 2, 'good'); } },
     rows: () => Object.keys(OBS).map(k => ({ name: OBS[k], v: N.mem[k], counter: N.act[k] ? COUNTERS[k].name : '' }))
@@ -76,7 +76,7 @@ export function createNetwork(g) { // g: the game object, see game.js
   N.command = dt => {
     const F = g.F, S = g.S; for (const f of F.formations) if (f.busy > 0) f.busy -= dt;
     if (g.stage === 2 || g.stage === 3) {                               // carriers refill the lattice while they live
-      if ((N.launchT -= dt) <= 0) { N.launchT = T.launchGap / (1 + .15 * (g.save.level - 1)); for (const c of S.carriers) if (c.alive && F.aliveCount < g.q.ships - g.unit * 2) { const e = g.goal() || S.taps[0]; add(g.unit, c.pos, 'swarm', 'reserve', 'screen', e.pos, 1100, e.pos, ['dart', 'bulwark', 'dart', 'sapper'][N.wave++ % 4]); } }
+      if ((N.launchT -= dt) <= 0) { N.launchT = T.launchGap / (1 + .15 * (g.save.level - 1)); for (const c of S.carriers) if (c.alive && !(c.sub > 0) && F.aliveCount < g.q.ships - g.unit * 2) { const e = g.goal() || S.taps[0]; add(g.unit, c.pos, 'swarm', 'reserve', 'screen', e.pos, 1100, e.pos, ['dart', 'bulwark', 'dart', 'sapper'][N.wave++ % 4]); } }
     }
     if ((N.thinkT -= dt) > 0) return; N.thinkT = .7;
     if (g.stage === 0 || g.ig.phase === 'escape') return;
