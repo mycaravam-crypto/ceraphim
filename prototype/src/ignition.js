@@ -134,7 +134,7 @@ export function createIgnition(ctx, g, api) { // api: { hold, drain, feed, axes,
   const slot = (i, out) => { const w = i * 2.1 + .6; return out.copy(ig.tap.pos).addScaledVector(n, 3300 + i * 650).addScaledVector(ex, Math.cos(w) * 1500).addScaledVector(ez, Math.sin(w) * 1500); };
   function callCrew() {
     const used = ig.crews.map(f => f.cutSlot), i = [0, 1, 2, 3].find(k => !used.includes(k)), at = slot(i, V()); let best = null, bd = 15000;
-    for (const f of F.formations) { if (f.cut || f.kind === 'sapper' || f.subverted > 0 || f.busy > 0 || f.alive < g.unit * .4) continue; const d = f.center.distanceTo(at); if (d > 6000 && d < bd) { bd = d; best = f; } }
+    for (const f of F.formations) { if (f.cut || f.kind === 'sapper' || f.subverted > 0 || f.busy > 0 || g.nerve?.away(f) || f.alive < g.unit * .4) continue; const d = f.center.distanceTo(at); if (d > 6000 && d < bd) { bd = d; best = f; } }
     if (!best) { const w = Math.random() * TAU; best = F.spawn({ n: Math.floor(g.unit * .8), at: a.copy(ig.tap.pos).addScaledVector(n, 5000).addScaledVector(ex, Math.cos(w) * 7500).addScaledVector(ez, Math.sin(w) * 7500).clone(), shape: 'disc', kind: Math.random() < .3 ? 'bulwark' : 'dart', tag: 'crew', order: 'hold' }); }
     if (!best) return; Object.assign(best, { cut: true, cutSlot: i, cutN: best.alive, engaged: false, shell: false, busy: 0, flank: false }); F.order(best, 'hold', { at, face: n, r: 620 }); ig.crews.push(best);
     once('crew', () => { H.say('A cutting crew is on its way to the shaft. Break it up.', 3.4, 'danger'); }); g.radio('crew', 30);

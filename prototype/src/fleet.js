@@ -2,6 +2,7 @@
 // Sections: tables, geometry, shaders, state, slots, orders, steering, fire control, queries, drawing.
 import * as THREE from 'three';
 import { WORLD, SUN, COL, calm } from './config.js';
+import { T as RULES } from './rules.js';
 
 const TAU = Math.PI * 2, GOLD = 2.399963229728653, MAXF = 72;
 const FLOOR = WORLD.planetR + 700, CLEAR = WORLD.shieldR + 2500;       // members stay above FLOOR, transits go around CLEAR
@@ -269,7 +270,7 @@ export function createFleet(ctx) {
     if (n !== n0) { f.alive = n; f.reT = 2.4; f.dirty = true; } if (!n) return;
     if (owner[f.leader] !== f || st[f.leader] !== 1) { if (f.headless <= 0) { f.headless = 9; f.leader = -1; F.onLeaderLost(f); } if ((f.headless -= dt) <= 0) { f.leader = m[0]; f.dirty = true; f.reT = 0; } }
     if (f.dirty && (f.reT -= dt) <= 0) { f.dirty = false; closeRanks(f, n); }
-    const ragged = 1 - f.coord, co = (coordOf.get(f.region) ?? 1) * (f.leader < 0 ? .35 : 1) * (f.order === 'scatter' ? .15 : 1); f.coord += (co - f.coord) * (1 - Math.exp(-1.1 * dt));
+    const ragged = 1 - f.coord, co = (coordOf.get(f.region) ?? 1) * (f.leader < 0 ? .35 : 1) * (f.order === 'scatter' ? .15 : 1) * ((f.nerve ?? 1) < RULES.nerve.shaken ? .6 : 1); f.coord += (co - f.coord) * (1 - Math.exp(-1.1 * dt));
     const T = clock + f.phase, R = f.radius, cx = f.center.x, cy = f.center.y, cz = f.center.z, vx = f.vel.x, vy = f.vel.y, vz = f.vel.z, fx = f.fx, fy = f.fy, fz = f.fz;
     const N1 = f.slots, morphing = f.mT < 4, sameA = f.shape === f.from, idt = 1 / Math.max(dt, 1e-3), engaged = f.probeDist < F.reach * 1.5 && f.state !== 'break' && f.order !== 'scatter' && f.order !== 'patrol';
     const close = f.probeDist < f.extent + 1000, fast = pSpeed > 2600, gain = 1.15 * (1 - .62 * ragged), K = f.spec, agile = AGILE * K.agile * (f.state === 'break' ? 1.35 : 1), am = ACC * K.acc * dt, bomb = K.id === 2 && f.subverted <= 0 && F.fireRate > 0 && f.probeDist < f.extent + LUNGE.from, turn = 1 - Math.exp(-3.4 * dt), damp = 1 - Math.exp(-6 * dt); let ext = 0, diving = 0;
@@ -403,6 +404,11 @@ export function createFleet(ctx) {
     spawn(o) { const f = spawn(o); if (f) F.aliveCount += f.size; return f; }, order, update, sweep, kill, pick, within, reset, draw,
     get(i, p, v) { p?.fromArray(pos, i * 3); v?.fromArray(vel, i * 3); return st[i] === 1; }, isLeader: i => owner[i]?.leader === i, lunging: i => st[i] === 1 && lun[i] > 0, formationOf: i => st[i] === 1 ? owner[i] : null,
     push(p, r, speed, s = 2) { pushAt.copy(p); pushR = r; pushS = speed; pushT = s; return within(p, r, shove); },
+    // Everything falls towards p, winding round it. Ships caught cannot steer, and their formation's place goes with them
+    pull(p, r, speed, dt) {
+      const k1 = 1 - Math.exp(-2.6 * dt); within(p, r, i => { const k = i * 3, x = p.x - pos[k], y = p.y - pos[k + 1], z = p.z - pos[k + 2], l = Math.sqrt(x * x + y * y + z * z) + 1, s = Math.min(speed, l * 1.6) / l, w = .5 * s; stun[i] = Math.max(stun[i], .3); chg[i] = 0; wait[i] = -1; vel[k] += (x * s + z * w - vel[k]) * k1; vel[k + 1] += (y * s - vel[k + 1]) * k1; vel[k + 2] += (z * s - x * w - vel[k + 2]) * k1; });
+      for (const f of formations) if (f.center.distanceTo(p) < r) { f.center.lerp(p, 1 - Math.exp(-.9 * dt)); f.vel.multiplyScalar(Math.exp(-2 * dt)); }
+    },
     subvert(f, s) { if (f) { f.subverted = s; f.prey = null; f.foeT = 0; } }, setCoord(region, v) { coordOf.set(region, clamp(v, 0, 1)); },
     setLook({ plated, coated } = {}) { if (plated !== undefined) look.pT = plated ? 1 : 0; if (coated !== undefined) look.cT = coated ? 1 : 0; }, _pos: pos, _vel: vel, _state: st
   };

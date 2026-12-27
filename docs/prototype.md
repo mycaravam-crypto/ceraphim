@@ -20,7 +20,7 @@ Hespera is defended by the Compact. Its doctrine is the Lattice: no unit fights 
    wardens hold an **Aegis** over the taps: destroy wardens until two are left, or strike above 35,000 m/s.
 5. **Core Ignition.** Read a core tap, dive its shaft, light the core, keep the shaft open, and get clear. See below.
 
-Ways through: kill all four anchors; or kill some and breach the weakened shield at speed (7,900 m/s with two left); or evolve Deep
+Ways through: kill all four anchors; or kill some and breach the weakened shield at speed (26,300 m/s with two left); or evolve Deep
 strike and go through an intact shield (37,300 m/s).
 
 ## Core Ignition
@@ -69,6 +69,24 @@ brakes harder. The sharp turns between targets are the one deliberate break with
 **The puzzle is the order.** Bulwarks only stop you head on, so come at them from another target. Sappers drain you unless a pulse sets them
 off first. Ships cut on the way make the next hit faster, so the shield or the Aegis belongs at the end of the line.
 
+## Powers
+
+Evolutions used to change numbers. Now each technology domain has an ability that changes what you do. Four are **powers**: while time stands
+still, tap one (or press 1 to 4) and it goes on the target you crossed last. Tap again to take it off. The code is in `prototype/src/powers.js`.
+
+| Power | Domain | On a target | Price |
+|---|---|---|---|
+| Slip | Propulsion | pass through without touching: shield walls, mines and tethers do not exist, 25 containment drops off | 6 energy, no damage |
+| Mass | Material | four times as heavy: about double the damage on a station, hits ships up to 1.1 km away on a pass | 14 energy, 65% of the speed on a station |
+| Gravity well | Physics | a singularity drags every ship within 9 km together for 5.5 s, bends rounds, then crushes its core | 16 energy |
+| Turn | Influence | the formation fights its own side for 30 s; its shield wall does not stop you | 12 energy, no kills |
+
+**Recursion** (Cognition) is the fifth: cut four formations in one strike and the next strike's targets cost no energy. The probe starts with
+one adaptation, so the first choice comes before the first fight. Turn replaces Subversion, which worked through the scanner.
+
+They are meant to combine: a well gathers three fleets and the next strike goes through all of them; a slip puts you behind a wall that the
+next target needs you to hit from there.
+
 ## Mass combat
 
 Every formation is made of one kind of ship:
@@ -81,6 +99,26 @@ Every formation is made of one kind of ship:
 
 Ships rammed within four seconds of each other build a **chain**, which raises the speed of the next hit by up to 30%. A formation is a
 runway: rake it first, and the shield or the Aegis breaks at the end of it.
+
+## Nerve
+
+The guideline asks for a calm predator against mass panic. Every formation has nerve, from 1 to 0 (`prototype/src/nerve.js`, numbers under
+`nerve` in `rules.js`). It falls with its own dead, with a strike it can see within 16 km, and with every structure that goes down. It comes
+back slowly, and faster while the probe is nearly contained: seeing it held gives them hope.
+
+| State | What they do | What it means for you |
+|---|---|---|
+| Steady | hold formation, fire volleys | |
+| Shaken | loosen their ranks, fire single nervous shots, back away after each strike | harder to cut in one line, less dangerous |
+| Broken: running | flee for about 26 seconds, then rally | no threat; do not waste a target on them |
+| Broken: last run | turn round and blow themselves up around you: 14 containment | cut them down first, or be somewhere else |
+
+Bulwarks have the most grit, darts the least. Whoever is still running when the last stand begins comes back for it, and half of those that
+break from then on choose the last run. Cutting crews never break. `python tools/playtest.py nerve` checks these rules.
+
+In 13 pilot runs 20 to 41% of all formations were shaken on average, 20 to 39 broke per run and 6 to 20 of those made a last run. It makes the
+fight harder: containment caused averaged 127, against 72 in 14 runs without nerve, and the pilots won 12 of 13 instead of 14 of 14. Run times
+stayed at 3 to 4.5 minutes. `vow` and `vowHold` are the numbers to lower if last runs prove too much for people.
 
 ## What changed from 0.3, and why
 
@@ -164,6 +202,10 @@ Scripted pilots only, in a software-rendered headless browser, threat level 1. T
 - **thumb** (siege through touch events on the Strike button): won all three in 3 to 5 minutes.
 - **breach** (two anchors, through the shield, then Core Ignition, smashing the gates): won in about 5 minutes.
 - **naive** (strikes the nearest thing head on, again and again): never won; contained in two of three runs, still flying after 3.5 minutes in one.
+
+`playtest.py` also checks, through real touch events on a phone (upright and sideways) and a tablet, that every control can be reached and
+does not overlap, that the stick and a second thumb work together, and that a cancelled touch does not strike. Between 30 and 144 fps,
+flight may differ by 10 m (2.6 measured) and a strike by 200 m of about 18 km (62 measured).
 
 **Not tested:** a human, a real phone or GPU, frame rate, how it sounds, and threat levels above 2. Difficulty for people is therefore a guess.
 

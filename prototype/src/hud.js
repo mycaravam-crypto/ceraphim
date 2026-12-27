@@ -165,9 +165,11 @@ export function createHud() {
   // ---------- The strike: the line you are drawing, and the time left to draw it ----------
   const line = $('path'), TONE = { '': ICE, cost: AMBER, stop: RED, dead: '#7d919c' }; let drawn = false;
   function drawPlan(p) {
+    if (p) for (const b of $('powers').children) { const v = p.powers[b.dataset.p]; if (b.dataset.v !== String(v)) { b.dataset.v = v; b.hidden = !v; b.setAttribute('aria-pressed', v === 3); } }
     if (!p) { if (drawn) { line.innerHTML = ''; drawn = false; } return; } drawn = true; let o = '', last = null; const q = 2 * Math.PI * (R + 14), n = v => v.toFixed(1);
     for (const a of p.offer) o += `<path d="M${n(a.x)} ${n(a.y - 6)}l6 6l-6 6l-6 -6z" stroke="${TONE[a.state]}" stroke-width="1.4"/>`;
-    for (const a of p.pts) { if (!a.front) { last = null; continue; } const c = TONE[a.state]; if (last) o += `<path d="M${n(last.x)} ${n(last.y)}L${n(a.x)} ${n(a.y)}" stroke="${c}"/>`; o += `<circle cx="${n(a.x)}" cy="${n(a.y)}" r="${a.state === 'stop' ? 13 : 9}" stroke="${c}"/>`; if (a.state === 'stop') o += `<path d="M${n(a.x - 6)} ${n(a.y - 6)}l12 12m0-12l-12 12" stroke="${c}"/>`; last = a; }
+    for (const a of p.pts) { if (!a.front) { last = null; continue; } const c = TONE[a.state]; if (last) o += `<path d="M${n(last.x)} ${n(last.y)}L${n(a.x)} ${n(a.y)}" stroke="${c}"/>`; o += `<circle cx="${n(a.x)}" cy="${n(a.y)}" r="${a.state === 'stop' ? 13 : 9}" stroke="${c}"/>`; if (a.state === 'stop') o += `<path d="M${n(a.x - 6)} ${n(a.y - 6)}l12 12m0-12l-12 12" stroke="${c}"/>`; if (a.power) o += `<circle cx="${n(a.x)}" cy="${n(a.y)}" r="4" fill="${ICE}" stroke="none"/><text x="${n(a.x + 16)}" y="${n(a.y + 5)}">${a.power}</text>`; last = a; }
+    if (p.note || p.free) o += `<text x="${W / 2}" y="${n(H / 2 + 62)}" text-anchor="middle">${p.note || 'Free strike'}</text>`;
     o += `<circle cx="${W / 2}" cy="${H / 2}" r="${R + 14}" stroke="${ICE}" stroke-dasharray="${n(q * p.t)} ${n(q)}" transform="rotate(-90 ${W / 2} ${H / 2})"/>`;
     for (let i = 0; i < p.max; i++) o += `<rect x="${n(W / 2 - p.max * 6 + i * 12 + 2)}" y="${n(H / 2 + 34)}" width="8" height="5" stroke="none" fill="${i < p.pts.length ? ICE : '#cfeaff40'}"/>`; line.innerHTML = o;
   }
@@ -235,8 +237,8 @@ export function createHud() {
 
   // ---------- Screens ----------
   const KEYS = {
-    touch: [['Hold Strike', 'time all but stops, and you think'], ['Sweep', 'every formation you cross joins the line'], ['Let go', 'you have been through them'], ['Thumbs', 'left drifts, right looks'], ['Pulse, Snap', 'throw them off, turn your speed']],
-    desk: [['Hold left button', 'time all but stops. Sweep across them, let go'], ['Mouse', 'looks. Right button scans'], ['W A S D, Space, C', 'drift in any direction'], ['R, X, F', 'pulse, snap to a new heading, scan']]
+    touch: [['Hold Strike', 'time all but stops, and you think'], ['Sweep', 'every formation you cross joins the line'], ['Let go', 'you have been through them'], ['Powers', 'tap one while time stands still. It goes on the last target you crossed'], ['Thumbs', 'left drifts, right looks'], ['Pulse, Snap', 'throw them off, turn your speed']],
+    desk: [['Hold left button', 'time all but stops. Sweep across them, let go'], ['1 to 4', 'while holding: put a power on the last target you crossed'], ['Mouse', 'looks. Right button scans'], ['W A S D, Space, C', 'drift in any direction'], ['R, X, F', 'pulse, snap to a new heading, scan']]
   };
   function setTouch(on) {
     touch = !!on; body.classList.toggle('touch', touch); $('touch').hidden = !touch;
@@ -252,7 +254,7 @@ export function createHud() {
     text($('evoPts'), points ? `${points} ${points > 1 ? 'adaptations' : 'adaptation'} ready. The surface stays as it is; what it can do changes.` : 'Nothing left to spend. Break more of their network.');
     $('evoList').replaceChildren(...list.map(u => {
       const b = el('button', 'ev ' + u.state); b.disabled = u.state !== 'open' || points < (u.cost ?? 1);
-      b.append(el('em', '', u.domain), el('b', '', u.name), el('u', '', u.state === 'owned' ? 'Active' : u.state === 'locked' ? 'Not yet' : `Take${u.cost > 1 ? `, ${u.cost}` : ''}`), el('span', '', u.text));
+      b.append(el('em', '', u.power ? `${u.domain}: a power for your strike` : u.domain), el('b', '', u.name), el('u', '', u.state === 'owned' ? 'Active' : u.state === 'locked' ? 'Not yet' : `Take${u.cost > 1 ? `, ${u.cost}` : ''}`), el('span', '', u.text));
       b.addEventListener('click', () => onPick(u.id)); return b;
     }));
   }
