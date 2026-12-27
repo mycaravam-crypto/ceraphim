@@ -43,7 +43,17 @@ export const T = {
     own: .9, seen: .3, sight: 16000, massacre: 45, fall: .1,       // lost for its own dead, for a strike it saw (m; ships for full effect), for each structure
     mend: .012, hope: .03, hopeAt: 55, rallied: .7,              // regained per second, more while the probe is nearly contained; nerve after rallying
     recoil: 3200, recoilTime: 5, recoilFrom: 22000, flee: 45000, run: 26, quiet: 25, // m and s; quiet: seconds between messages
-    vow: .22, vowLast: .5, vowReach: 480, vowHold: 14 },          // chance to turn back instead of running, and in the last stand; m; containment
+    alone: .45,                                                  // nerve after running, with nobody in command nearby
+    vowMax: 2, vow: .22, vowLast: .5, vowReach: 480, vowHold: 14 },          // chance to turn back instead of running, and in the last stand; m; containment
+  // Who hears whom, and what the ones cut off do. m unless noted
+  net: { relaySight: 70000, citadelSight: 95000,   // how far a relay and the Citadel see the probe; everyone else: sight, below
+    local: 14000, flagship: .8,                                  // how near a relay, carrier or Citadel links a formation; coordination under a carrier or the Citadel
+    reach: 110000, sturdy: .5, relief: .15,            // farthest it goes to regroup; share of ships to stay and guard; nerve regained when linked again
+    battered: .35, escort: 2, hurry: 700 },                      // share of ships left to fall back for a refit; formations leaving with each carrier; m/s of a carrier in a hurry
+  // What the counters to the powers change. seen: how sure one use makes them; repeat: how much of that they need in this run before they answer
+  answer: { seen: .2, repeat: .35, netHold: 8, netMax: 95,       // containment from slipping through nets, which alone never holds the probe for good
+    brace: .5, spread: 1.5, resist: .15,                         // share of a Mass hit that goes to the relay; width of open order; share of a well's pull left
+    codes: .4, slow: .65 },                                      // share of the time a turned formation lasts; rate of fire while they check each other
   // Core Ignition, the first planetary deletion method. Each shaft trades length against how long its seed takes.
   ign: {
     taps: [
@@ -67,6 +77,7 @@ export const T = {
   holdRate: 10, holdBurst: 40,                                  // however much hits you, containment climbs no faster than this per second, after one burst
   release: 8, releaseAfter: 1.3,                                // containment lost per second once nothing holds you
   launchGap: 38,
+  sight: 26000, selfDefense: 8000, standDelay: 20,              // m a unit sees you; m at which a formation without a relay attacks; s until those join the last stand
   gain: { start: 3, anchor: 2, relay: 2, citadel: 4, warden: 1, carrier: 1, clear: 2 } // evolution points, about 30 in a full run; every node of the tree costs one, and there are 185
 };
 // Powers: placed on a target of the strike while time stands still. cost: energy on top of the target's own
@@ -90,9 +101,14 @@ export const COUNTERS = {
   chain: { name: 'Interdiction', cost: 30, value: 1, tell: 'Less time to think. Any relay you destroy ends it.' },
   over: { name: 'Debris curtains', cost: 30, value: 1.1, tell: 'The straight lane is mined. Go around, or pulse.' },
   strafe: { name: 'Pattern fire', cost: 25, value: .8, tell: 'They lead your turns, but fire slower.' },
-  vector: { name: 'Massed flank', cost: 20, value: 1, tell: 'Your usual side is full. The others are open.' }
+  vector: { name: 'Massed flank', cost: 20, value: 1, tell: 'Your usual side is full. The others are open.' },
+  nets: { name: 'Catch nets', cost: 25, value: 1, power: 'slip', mark: 'nets', tell: 'Slipping through a linked formation holds you. With nets out they cannot close a shell.' },
+  brace: { name: 'Shock bracing', cost: 30, value: 1, power: 'mass', mark: 'braced', tell: 'Stations pass half of a Mass hit to the relay that feeds them. The relay pays.' },
+  spread: { name: 'Open order', cost: 25, value: 1, power: 'well', mark: 'spread', tell: 'Linked ships resist a well. Their shield walls have gaps: go straight through.' },
+  codes: { name: 'Challenge codes', cost: 25, value: 1, power: 'turn', mark: 'codes', tell: 'Linked ships you turn are found out sooner. Everyone checks before firing, so they fire less.' }
 };
-export const OBS = { impact: 'Kinetic impacts', chain: 'How you plan', over: 'Long straight runs', strafe: 'Evasion pattern', vector: 'Approach direction' };
+export const ANSWER = Object.fromEntries(Object.keys(COUNTERS).filter(k => COUNTERS[k].power).map(k => [COUNTERS[k].power, k])); // power -> its counter
+export const OBS = { impact: 'Kinetic impacts', chain: 'How you plan', over: 'Long straight runs', strafe: 'Evasion pattern', vector: 'Approach direction', nets: 'Passing through them', brace: 'Heavy hits', spread: 'Gravity wells', codes: 'Turned ships' };
 
 // ---------- Intercepted traffic ----------
 export const LINES = {
@@ -144,6 +160,14 @@ export const LINES = {
   over: ['Defense analysis', 'It always comes straight in. Fill the lane.'],
   strafe: ['Defense analysis', 'It weaves in a pattern. Model it.'],
   vector: ['Defense analysis', 'Same direction every time. Mass there.'],
+  siege: ['Ring Authority', 'It is not passing through. It is taking us apart.'],
+  regroup: ['Squadron lead', 'No orders on any channel. Find a flag and form on it.'],
+  rejoin: ['Squadron lead', 'We hear you again. Tell us where to stand.'],
+  evac: ['Compact Fleet', 'Carriers, stop launching. Load everyone you can and go.'],
+  nets: ['Defense analysis', 'It goes through us like we are not there. String nets between the ships.'],
+  brace: ['Defense analysis', 'Tie the stations to their relays. Let the lattice take the weight.'],
+  spread: ['Defense analysis', 'Open the ranks. Nobody flies close enough to fall together.'],
+  codes: ['Defense analysis', 'Some of us are not us. Challenge every ship before you fire.'],
   fail: ['Defense analysis', 'That did nothing. Pull it back.'],
   echo: ['Lattice Control', 'Contact is there. No, there. Which one is it?'],
   well: ['Lattice Control', 'We are losing whole wings. They are falling. Into what?'],
@@ -152,9 +176,17 @@ export const LINES = {
   end3: ['Hespera, open channel', 'Is anyone']
 };
 
+// Said instead when whoever would have spoken is gone
+Object.assign(LINES, {
+  last_: ['Squadron lead', 'Nobody is giving orders. Get between it and the core.'],
+  crew_: ['Core Survey', 'Anyone with a cutter: collapse that shaft. Please.'],
+  grow3_: ['Hespera, open channel', 'If you can fly, take people. Anyone you can reach.']
+});
+export const LAST_WORDS = ['relays', 'citadel', 'wdown', 'aegis0', 'cdown']; // about their own loss, so these are still heard
+
 // ---------- Save ----------
 const KEY = 'ceraphim-04';
-export const fresh = () => ({ v: 4, level: 1, worlds: 0, best: 0, points: T.gain.start, evo: {}, tree: 2, mem: { impact: 0, chain: 0, over: 0, strafe: 0, vector: 0 } });
+export const fresh = () => ({ v: 4, level: 1, worlds: 0, best: 0, points: T.gain.start, evo: {}, tree: 2, mem: { impact: 0, chain: 0, over: 0, strafe: 0, vector: 0, nets: 0, brace: 0, spread: 0, codes: 0 } });
 export function load() {
   const s = fresh();
   try { const o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (o && o.v === 4) { Object.assign(s, o); if (!o.tree) { let n = o.points || 0; for (const id in o.evo) n += ['deep', 'skin', 'crush', 'insight', 'echo'].includes(id) ? 2 : 1; s.points = T.gain.start + n * 2; s.evo = {}; } /* before the tree: everything spent comes back, at the new rate */ else if (o.tree < 2) { s.points += Object.keys(s.evo).length; s.evo = {}; } /* the small tree: likewise */ s.tree = 2; s.mem = Object.assign(fresh().mem, o.mem); } } catch (e) {}

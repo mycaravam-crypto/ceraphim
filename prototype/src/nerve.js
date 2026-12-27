@@ -1,6 +1,7 @@
 // Nerve: how afraid each formation is, and what fear makes it do. Numbers are in rules.js (T.nerve).
 // steady -> shaken (loose ranks, nervous single shots, recoils from every strike) -> broken: it runs, or it turns round for one last run at you.
-// Fear comes only from what a formation could see: its own dead, a strike nearby, a structure going down. Holding the probe gives courage back.
+// Fear comes only from what a formation could see: its own dead, a strike nearby, a structure going down. Holding the probe gives courage back
+// to those who see or hear of it. Whoever ran rallies properly only where somebody commands; alone it stays shaken (then survival.js decides).
 import * as THREE from 'three';
 import { COL } from './config.js';
 import { T } from './rules.js';
@@ -26,13 +27,13 @@ export function createNerve(g, k) { // k: { hold } from game.js
   }
   const frighten = (f, n) => { calm(f); f.nerve = clamp(f.nerve - n / f.grit, 0, 1); };
   N.frighten = frighten;
-  const release = f => { f.busy = 0; f.engaged = f.shell = f.flank = false; };
-  const away = (f, d) => a.copy(f.center).sub(g.pos).normalize().addScaledVector(b.copy(f.center).normalize(), .6).normalize().multiplyScalar(d).add(f.center);
+  const release = f => { f.busy = 0; f.engaged = f.shell = f.flank = f.solo = false; };
+  const away = (f, d) => a.copy(f.center).sub(f.eye?.p || g.pos).normalize().addScaledVector(b.copy(f.center).normalize(), .6).normalize().multiplyScalar(d).add(f.center);
 
   function recoil(f) { release(f); f.recoil = C.recoilTime; F.order(f, 'hold', { at: away(f, C.recoil), face: b.copy(g.pos).sub(f.center), shape: f.kind === 'bulwark' ? undefined : 'swarm' }); }
   function snap(f) { // the moment it breaks
-    release(f); f.recoil = 0; N.broke++; if (g.has('feast')) { g.energy = Math.min(T.energy, g.energy + T.feastEnergy); g.contain = Math.max(0, g.contain - T.feastFree); }
-    if (Math.random() < (g.stage === 3 ? C.vowLast : C.vow)) return vow(f);
+    release(f); f.recoil = 0; f.plan = ''; N.broke++; if (g.has('feast')) { g.energy = Math.min(T.energy, g.energy + T.feastEnergy); g.contain = Math.max(0, g.contain - T.feastFree); }
+    if (f.sees !== false && F.formations.reduce((n, o) => n + (o.alive && o.vow ? 1 : 0), 0) < C.vowMax && Math.random() < (g.stage === 3 ? C.vowLast : C.vow)) return vow(f); // only at something it can see, and never many at once
     f.fled = C.run; F.order(f, 'scatter', { at: away(f, C.flee) }); g.radio('broke', 40);
     if (f.center.distanceTo(g.pos) < 20000 && g.time - told > C.quiet) { told = g.time; H.say('A formation breaks and runs', 2, 'good'); }
   }
@@ -44,7 +45,7 @@ export function createNerve(g, k) { // k: { hold } from game.js
     let m = 0; F.within(g.pos, C.vowReach * 2, (i, p, v, o) => { if ((o || F.formationOf(i)) === f && m++ < 40) F.kill(i, null, 'wave'); });
     X.shock(g.pos, 1500, .9, COL.danger); A.play('explode', { k: 5 }); g.shake = Math.max(g.shake, .7); k.hold(C.vowHold); H.say('They blew themselves up to hold you', 2.4, 'danger'); f.vow = false; f.nerve = 0; if (f.alive > 3) { f.fled = C.run; F.order(f, 'scatter', { at: away(f, C.flee) }); }
   }
-  function rally(f) { f.fled = 0; f.nerve = C.rallied; N.rallied++; f.last = false; g.net.back(f); }
+  function rally(f) { f.fled = 0; f.nerve = f.linked === false ? C.alone : C.rallied; N.rallied++; f.last = false; g.net.back(f); }
 
   N.update = dt => {
     if (g.stage === 0) return;
@@ -55,14 +56,15 @@ export function createNerve(g, k) { // k: { hold } from game.js
     const hope = g.contain > C.hopeAt ? C.hope : 0; N.shaken = 0;
     for (const f of F.formations) {
       if (!f.alive) continue; calm(f); if (f.vow && f.subverted > 0) f.vow = false; if (f.vow) { lastRun(f, dt); continue; } // turned: it no longer wants to die for them
-      f.nerve = Math.min(1, f.nerve + (hope + C.mend * (.3 + .7 * f.coord)) * dt); if (f.nerve < C.shaken) N.shaken++;
+      f.nerve = Math.min(1, f.nerve + ((f.linked !== false || f.sees ? hope : 0) + C.mend * (.3 + .7 * f.coord)) * dt); if (f.nerve < C.shaken) N.shaken++;
       if (!free(f) || g.ig.phase === 'escape') continue;
       if (f.fled > 0) { if ((f.fled -= dt) <= 0) rally(f); continue; }
       if (f.nerve < C.broken) { snap(f); continue; }
       if (f.recoil > 0 && (f.recoil -= dt) <= 0) { f.recoil = 0; f.last = false; g.net.back(f); }
     }
   };
-  N.away = f => f.fled > 0 || f.vow || f.recoil > 0;        // the network cannot give these orders
-  N.name = f => f.vow ? 'Last run' : f.fled > 0 ? 'Fleeing' : (f.nerve ?? 1) < C.shaken ? 'Shaken formation' : '';
+  N.afraid = f => f.fled > 0 || f.vow || f.recoil > 0;
+  N.away = f => N.afraid(f) || !!f.plan && f.plan !== 'protect'; // the network cannot give these orders
+  N.name = f => f.vow ? 'Last run' : f.fled > 0 ? 'Fleeing' : g.survival.name(f) || ((f.nerve ?? 1) < C.shaken ? 'Shaken formation' : '');
   return N;
 }

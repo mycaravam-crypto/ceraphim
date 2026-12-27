@@ -2,7 +2,7 @@
 // This module plans the line and moves the probe along it. What a hit does is decided in game.js: every leg goes through its collide().
 import * as THREE from 'three';
 import { WORLD, COL, calm } from './config.js';
-import { T, POWERS, GIVES } from './rules.js';
+import { T, POWERS, GIVES, COUNTERS, ANSWER } from './rules.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), UP = V(0, 1, 0);
 const a = V(), b = V(), c = V(), dir = V(), from = V(), to = V(), turn = new THREE.Quaternion(), part = new THREE.Quaternion(), look = new THREE.Matrix4();
@@ -33,7 +33,7 @@ export function createStrike(g, k) { // k: { collide, spin, axes, drain, targets
   const ORIGIN = V(), crosses = (p, q, r) => near(p, q, ORIGIN, r);
   const headOn = (f, d) => f.kind === 'bulwark' && !g.has('skin') && f.fz.dot(d) < -.35;
   // A shield wall in the way, asked for or not. Only its middle holds; the rim can be cut like any other ship
-  s.wall = (p, q, x) => { if (x?.p === 'slip') return null; c.copy(q).sub(p).normalize(); for (const f of F.formations) if (f.alive > 3 && !(x?.p === 'turn' && x.f === f) && f.order !== 'envelop' && !(f.subverted > 0) && headOn(f, c) && p.distanceToSquared(f.center) > (f.radius * .5) ** 2 && near(p, q, f.center, f.radius * .5)) return f; return null; };
+  s.wall = (p, q, x) => { if (x?.p === 'slip') return null; c.copy(q).sub(p).normalize(); for (const f of F.formations) if (f.alive > 3 && !(x?.p === 'turn' && x.f === f) && f.order !== 'envelop' && !f.act?.spread && !(f.subverted > 0) && headOn(f, c) && p.distanceToSquared(f.center) > (f.radius * .5) ** 2 && near(p, q, f.center, f.radius * .5)) return f; return null; };
   // '' free, 'cost' it will cost energy, 'stop' the strike ends here. v: speed the probe is expected to have by then
   function judge(x, p, q, v) {
     if (s.wall(p, q, x)) return 'stop';
@@ -79,7 +79,7 @@ export function createStrike(g, k) { // k: { collide, spin, axes, drain, targets
   }
   function plan() { // the line as the HUD draws it
     from.copy(g.pos); let n = 0, i = 0, dead = false, left = 1; s.path.length = 0;
-    for (const x of s.chain) { at(x, to); const v = k.speed(g.chain + n) * left * pace(i++), j = judge(x, from, to, v); s.path.push({ p: to.clone(), state: dead ? 'dead' : j, power: x.p ? POWERS[x.p].name : '' }); if (j === 'stop') dead = true; if (x.f) n += !touches(x) ? 0 : Math.min(12, x.f.alive * .25); else if (touches(x)) left *= g.toll(x.e, x.p === 'mass'); from.copy(to); }
+    for (const x of s.chain) { at(x, to); const v = k.speed(g.chain + n) * left * pace(i++), j = judge(x, from, to, v); s.path.push({ p: to.clone(), state: dead ? 'dead' : j, power: x.p ? POWERS[x.p].name + (g.net.answered(x.p, x) ? `: ${COUNTERS[ANSWER[x.p]].mark}` : '') : '' }); if (j === 'stop') dead = true; if (x.f) n += !touches(x) ? 0 : Math.min(12, x.f.alive * .25); else if (touches(x)) left *= g.toll(x.e, x.p === 'mass'); from.copy(to); }
   }
 
   // ---------- Let go ----------

@@ -2,7 +2,7 @@
 // and takes effect when the probe gets there. strike.js decides when, this module does it.
 import * as THREE from 'three';
 import { COL, calm } from './config.js';
-import { T, POWERS } from './rules.js';
+import { T, POWERS, ANSWER } from './rules.js';
 
 const V = () => new THREE.Vector3(), a = V(), b = V(), clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
@@ -18,11 +18,14 @@ export function createPowers(g, scene) {
     shred(p, r, max) { let n = 0; F.within(p, r, i => { if (n++ < max) crush.push({ i, p: p.clone() }); }); },
     open: (p, life) => open(p, life),
     fire(x, p) {
+      const met = g.net.answered(x.p, x); g.net.see(ANSWER[x.p], T.answer.seen);
       if (x.p === 'well') open(p);
       else if (x.p === 'turn' && x.e) { x.e.sub = T.moleTime; x.e.chg = x.e.burst = x.e.charge = 0; g.link(); X.shock(p, x.e.r * 2, 1.2, COL.probe); A.play('scanDone'); H.say(`${x.e.name || 'It'} is yours for ${T.moleTime} seconds`, 2.4, 'good'); }
-      else if (x.p === 'turn') { N.turn(x.f, T.turnTime); A.play('scanDone'); g.radio('turned', 20, true); }
+      else if (x.p === 'turn') { N.turn(x.f, T.turnTime * (met ? T.answer.codes : 1)); A.play('scanDone'); g.radio('turned', 20, true); }
       else if (x.p === 'slip') { // out of reach for a moment: whatever held the probe holds nothing
-        for (const w of g.S.wardens) if (w.tether) { w.tether = false; A.play('tetherBreak'); } g.contain = Math.max(0, g.contain - T.slipFree); X.shock(p, 700, .7, COL.probe); A.play('gate'); if (x.f && g.has('spook')) g.nerve.frighten(x.f, T.spookFear); }
+        for (const w of g.S.wardens) if (w.tether) { w.tether = false; A.play('tetherBreak'); }
+        if (met) { const n = Math.max(0, Math.min(T.answer.netHold, T.answer.netMax - g.contain)); g.contain += n; g.pain += n; H.say('Nets. Slip through a station, or a formation that is cut off', 2.6, 'danger'); } else g.contain = Math.max(0, g.contain - T.slipFree);
+        X.shock(p, 700, .7, met ? COL.amber : COL.probe); A.play('gate'); if (x.f && g.has('spook')) g.nerve.frighten(x.f, T.spookFear); }
       else if (x.p === 'mass') { X.shock(p, 3200, 1.1, COL.ember); A.play('bigRam', { k: 1.3 }); g.shake = 1; }
     },
     update(dt) {
