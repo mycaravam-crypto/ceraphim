@@ -60,7 +60,6 @@ export const T = {
   holdRate: 10, holdBurst: 40,                                  // however much hits you, containment climbs no faster than this per second, after one burst
   release: 8, releaseAfter: 1.3,                                // containment lost per second once nothing holds you
   launchGap: 38,
-  sight: 26000, selfDefense: 8000, standDelay: 20,              // m a unit sees you; m at which a formation without a relay attacks; s until those join the last stand
   gain: { start: 3, anchor: 2, relay: 2, citadel: 4, warden: 1, carrier: 1, clear: 2 } // evolution points; every node of the tree costs one
 };
 // Powers: placed on a target of the strike while time stands still. cost: energy on top of the target's own

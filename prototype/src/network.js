@@ -1,6 +1,5 @@
 // The Compact's mind: what it has seen, what it believes, what it deploys, and where it sends its formations.
-// It only ever knows what somebody could observe and pass on: what ships see travels through the relay of their region. Without that relay
-// they are cut off. They report nothing, get no orders, know no countermeasures, and look after themselves.
+// It only ever knows what somebody could observe: nothing is learned while no unit is near the probe.
 import * as THREE from 'three';
 import { WORLD, LAYOUT } from './config.js';
 import { T, COUNTERS, OBS } from './rules.js';
@@ -11,9 +10,6 @@ export function createNetwork(g) { // g: the game object, see game.js
     mem: {}, raw: {}, act: {}, used: [], budget: 100, plan: null, planT: 0, evalT: 0, curtT: 0, thinkT: 0, launchT: 0, watched: false, last: null,
     approach: new THREE.Vector3(),
     see(k, n) { if (!N.watched) return; N.mem[k] = Math.min(1, N.mem[k] + n); N.raw[k] = (N.raw[k] || 0) + n; },
-    linked: f => !!g.S.relays[f.region]?.alive,                 // can this formation still talk to the others?
-    knows: (k, f) => !!N.act[k] && (f ? N.linked(f) : true),   // is this countermeasure in use there? Structures have their own lines
-    reach: 1,                                                  // share of the ships that still hear orders
     mult: () => N.act.impact ? .6 : 1,
     lift(k) { if (N.act[k]) { drop(k); g.H.say(`${COUNTERS[k].name} is gone`, 2, 'good'); } },
     rows: () => Object.keys(OBS).map(k => ({ name: OBS[k], v: N.mem[k], counter: N.act[k] ? COUNTERS[k].name : '' }))
@@ -23,15 +19,12 @@ export function createNetwork(g) { // g: the game object, see game.js
 
   N.reset = save => {
     N.mem = {}; N.raw = {}; for (const k in OBS) N.mem[k] = (save.mem[k] || 0) * .5;
-    N.act = {}; N.used = []; N.plan = N.last = null; N.evalT = 6; N.thinkT = 0; N.launchT = 16; N.wave = 0; N.budget = 85 + save.level * 15; N.approach.set(0, 0, 0); N.watched = N.lane = false; N.reach = 1; N.standT = 0; dress();
+    N.act = {}; N.used = []; N.plan = N.last = null; N.evalT = 6; N.thinkT = 0; N.launchT = 16; N.wave = 0; N.budget = 85 + save.level * 15; N.approach.set(0, 0, 0); N.watched = N.lane = false; dress();
   };
 
   // ---------- Learning ----------
   N.learn = dt => {
-    // Somebody has to see it, and has to be able to tell the others
-    const sees = p => p.distanceTo(g.pos) < T.sight, voice = g.S.relays.some(r => r.alive); let all = 0, on = 0; for (const f of g.F.formations) { all += f.alive; if (N.linked(f)) on += f.alive; } N.reach = all ? on / all : 1;
-    N.watched = g.stage > 0 && voice && (g.F.formations.some(f => f.alive && !(f.subverted > 0) && N.linked(f) && sees(f.center)) || g.S.all.some(e => e.alive && e.type !== 'tap' && (e.type !== 'anchor' || e.linkFrom?.alive) && sees(e.pos)));
-    if (!voice) { if (N.plan || Object.keys(N.act).length) { N.act = {}; N.plan = null; dress(); g.H.say('No relay left. Nobody can pass on what works against you.', 3.4, 'good'); } return; }
+    N.watched = g.stage > 0 && g.F.formations.some(f => f.alive && f.center.distanceTo(g.pos) < 26000) || g.S.all.some(e => e.alive && e.type !== 'tap' && e.pos.distanceTo(g.pos) < 26000);
     const f = Math.exp(-dt / 95); for (const k in N.mem) N.mem[k] *= f;
     for (const k in N.act) {
       const c = N.act[k]; c.t += dt;
@@ -90,32 +83,25 @@ export function createNetwork(g) { // g: the game object, see game.js
     if (g.stage === 1 && !N.lane) { N.lane = true; for (const f of F.formations) if (f.lane) F.order(f, 'screen', { guard: ZERO, dist: f.lane }); }
     const near = F.formations.filter(f => f.alive > 3 && !f.subverted && !f.cut && !g.nerve.away(f)).map(f => [f.center.distanceTo(g.pos), f]).sort((x, y) => x[0] - y[0]);
     if (g.stage === 3) {
-      N.standT = N.standT || g.time; const seen = g.time - N.standT > T.standDelay; // whoever is cut off hears no call. They see the shield fall and come later
       const tap = g.nearTap(), out = a.copy(tap.pos).normalize(); let i = 0;
-      for (const [, f] of near) { if (f.last || !seen && !N.linked(f)) continue; f.last = true; const d = WORLD.shieldR + 1500 + (i % 5) * 1500; F.order(f, 'wall', { at: out.clone().multiplyScalar(d).add(b.randomDirection().multiplyScalar(350 + i * 55)), normal: out.clone(), r: 900 }); i++; }
+      for (const [, f] of near) { if (f.last) continue; f.last = true; const d = WORLD.shieldR + 1500 + (i % 5) * 1500; F.order(f, 'wall', { at: out.clone().multiplyScalar(d).add(b.randomDirection().multiplyScalar(350 + i * 55)), normal: out.clone(), r: 900 }); i++; }
       if (tap !== N.last) { N.last = tap; for (const [, f] of near) f.last = false; }
     }
     const max = g.stage === 1 ? 2 : g.stage === 3 ? 4 : 2 + Math.min(2, Math.floor((g.lost() + g.save.level) / 2));
-    let fighting = near.filter(([, f]) => f.busy > 0 && N.linked(f)).length;
-    let alone = near.filter(([, f]) => f.busy > 0 && !N.linked(f)).length;
+    let fighting = near.filter(([, f]) => f.busy > 0).length;
     for (const [d, f] of near) {
-      const cut = !N.linked(f);
-      if (f.busy > 0) { if (d > 15000 || f.coord < .35 && !cut) { f.busy = 0; } else continue; }
+      if (f.busy > 0) { if (d > 15000 || f.coord < .35) { f.busy = 0; } else continue; }
       if (f.engaged) { f.engaged = false; if (g.stage === 3) f.last = false; else back(f); }
-      if (cut) { // nobody sends them. They fight what comes close, each formation for itself, and never close a shell
-        if (d < T.selfDefense && alone < 2 && !g.hidden && g.stage > 1) { f.engaged = true; f.shell = false; f.busy = 7; alone++; F.order(f, 'strike', {}); } continue;
-      }
       if (d > 13000 || fighting >= max || f.coord < .35 || g.hidden) continue;
       const shell = g.stage > 1 && f.alive > g.unit * .5 && Math.random() < .42 && !near.some(([, o]) => o.busy > 0 && o.shell);
       f.shell = shell; f.engaged = true; f.busy = shell ? 11 : 8; fighting++; F.order(f, shell ? 'envelop' : 'strike', {}); if (shell) g.radio('shell', 50);
     }
     // Massed flank: idle formations gather on the side you usually come from
-    if (N.act.vector && N.approach.lengthSq() > .05 && g.stage === 2) { const t = g.goal(); if (t) { let k = 0; const n = b.copy(N.approach).normalize(); for (const [, f] of near) { if (f.busy > 0 || f.flank || !N.linked(f) || f.center.distanceTo(t.pos) > 30000 || k > 4) continue; f.flank = true; k++; F.order(f, 'wall', { at: t.pos.clone().addScaledVector(n, 6000 + k * 700), normal: n.clone(), r: 1500 }); } } }
+    if (N.act.vector && N.approach.lengthSq() > .05 && g.stage === 2) { const t = g.goal(); if (t) { let k = 0; const n = b.copy(N.approach).normalize(); for (const [, f] of near) { if (f.busy > 0 || f.flank || f.center.distanceTo(t.pos) > 30000 || k > 4) continue; f.flank = true; k++; F.order(f, 'wall', { at: t.pos.clone().addScaledVector(n, 6000 + k * 700), normal: n.clone(), r: 1500 }); } } }
   };
   function back(f) {
     f.shell = f.flank = false; if (f.patrol) return g.F.order(f, 'patrol', f.patrol);
-    const e = f.guard && g.S.all.find(x => x.pos === f.home); if (!N.linked(f)) return e && e.alive ? g.F.order(f, 'screen', { guard: e.pos, dist: 4200 }) : g.F.order(f, 'hold', { at: f.center.clone() }); // no new post: guard what they can see, or stay together where they are
-    if (f.tag === 'vanguard') return g.F.order(f, 'screen', { guard: (g.goal() || g.S.citadel).pos, dist: 7000 });
+    const e = f.guard && g.S.all.find(x => x.pos === f.home); if (f.tag === 'vanguard') return g.F.order(f, 'screen', { guard: (g.goal() || g.S.citadel).pos, dist: 7000 });
     const to = e && e.alive ? e : g.goal(); if (to) { f.home = to.pos; g.F.order(f, 'screen', { guard: to.pos, dist: to.type === 'citadel' ? 11000 : 5200 }); }
   }
   N.back = back;

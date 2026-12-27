@@ -129,22 +129,9 @@ nothing holds you.
 | Bulwark | pale gold plate in tight walls | from behind, Slip or Turn |
 | Sapper | pulsing red cage that lunges at you | a pulse sets it off, and its neighbours with it |
 
-### Who knows what
-
-What a ship sees travels through the relay of its region (`network.js`). Destroying a relay cuts its formations off:
-
-| | With a relay | Cut off |
-|---|---|---|
-| Report what you do | yes | nobody hears it |
-| Use countermeasures | yes | no, and they do not pay for them either |
-| Orders | sent at you from 13 km, close shells, mass on a flank | defend themselves within 8 km, stay where they are |
-| Last stand | called at once | come 20 seconds later, when they have seen the shield fall |
-
-When the last relay falls, every countermeasure ends and they learn nothing more.
-
 ### Counters
 
-They learn only while a unit that can report is near enough to see you, pay for each counter, keep at most two active, and withdraw one that does not work.
+They learn only while a unit is near enough to see you, pay for each counter, keep at most two active, and withdraw one that does not work.
 
 | Habit | Counter | Effect | Opening |
 |---|---|---|---|
@@ -230,7 +217,6 @@ Losing all three ends the run. Inside the planet the battle outside waits, and c
 | `fps` | flight within 10 m and strikes within 200 m between 30 and 144 fps |
 | `steer` | look speed does not depend on the screen; aim assist lets go |
 | `tree` | every node can be reached, every passive changes a rule, taking all back restores them |
-| `network` | who can report, who gets orders and countermeasures, what a cut off formation does |
 | `nerve` | who gets frightened, runs, returns and makes a last run |
 
 On 27 December 2026 all of them passed. The planning pilots won in 3.5 to 4 minutes; naive was still flying when its run was stopped. Pilots aim much faster
@@ -245,7 +231,7 @@ In the browser console, `game.s` returns the current state.
 **Missing from the guideline:** other worlds and doctrines, the other nine deletion methods, counters that answer the powers.
 
 **Simplified against the [architecture](architecture.md):** one simulation tier for all ships, no power or logistics layer in the defense
-network, one evolution currency instead of three, and living relays share what they know at once.
+network, one evolution currency instead of three, and observations shared by the whole network at once.
 
 **To decide:**
 
