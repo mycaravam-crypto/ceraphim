@@ -27,6 +27,12 @@ export const T = {
   chainTime: 4, chainStep: .006, chainMax: .3,                  // each ship rammed in a row adds to the speed of the next hit
   sapDrain: 9, sapHold: 5, sapGap: .25, sapR: 430,              // ramming a sapper; how far one sets off the next
   aegisMin: 3, aegisBreak: 35000,                               // wardens needed to hold the dome; m/s that goes through it anyway
+  // Nerve: each formation goes from 1 (steady) to 0. What it loses is divided by its grit.
+  nerve: { shaken: .55, broken: .2, grit: { dart: 1, bulwark: 1.6, sapper: 1.3 },
+    own: .9, seen: .3, sight: 16000, massacre: 45, fall: .1,       // lost for its own dead, for a strike it saw (m; ships for full effect), for each structure
+    mend: .012, hope: .03, hopeAt: 55, rallied: .7,              // regained per second, more while the probe is nearly contained; nerve after rallying
+    recoil: 3200, recoilTime: 5, recoilFrom: 22000, flee: 45000, run: 26, quiet: 25, // m and s; quiet: seconds between messages
+    vow: .22, vowLast: .5, vowReach: 480, vowHold: 14 },          // chance to turn back instead of running, and in the last stand; m; containment
   // Core Ignition, the first planetary deletion method. Each shaft trades length against how long its seed takes.
   ign: {
     taps: [
@@ -125,6 +131,10 @@ export const LINES = {
   aegis0: ['Warden Second', 'The Aegis is gone. God help Hespera.'],
   sapper: ['Squadron lead', 'Sappers, let it hit you.'],
   chain: ['Gunnery', 'It gets faster when it hits us. Get out of its way.'],
+  flinch: ['Squadron lead', 'Hold your places. Hold... why is everyone moving back?'],
+  broke: ['Picket lead', 'I am not doing this. I have a daughter. I am not doing this.'],
+  vow: ['Squadron lead', 'We have seen how it ends. Turn us around.'],
+  return: ['Picket lead', 'This is everyone who ran. We are coming back.'],
   low: ['Lattice Control', 'It is slowing. It can be held. Again.'],
   impact: ['Defense analysis', 'It is the weapon. Plate everything.'],
   chain: ['Defense analysis', 'Before it moves, it plans. Take that second away.'],

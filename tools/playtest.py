@@ -41,9 +41,9 @@ def session(port, job):
         pg.evaluate("game.auto = false")
         if job == "fps":
             result = pg.evaluate(FPS)
-        elif job == "steer":
-            pg.evaluate((HERE / "steer.js").read_text())
-            result = pg.evaluate("steer()")
+        elif job in ("steer", "nerve"):
+            pg.evaluate((HERE / f"{job}.js").read_text())
+            result = pg.evaluate(f"{job}()")
         else:
             for _ in range(LIMIT[job] // 5):
                 result = pg.evaluate("s => pilot(300, s)", job)
@@ -57,7 +57,7 @@ def session(port, job):
 
 
 def main():
-    jobs = sys.argv[1:] or ["siege", "breach", "thumb", "naive", "fps", "steer"]
+    jobs = sys.argv[1:] or ["siege", "breach", "thumb", "naive", "fps", "steer", "nerve"]
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(ROOT)))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     failed = []
@@ -85,6 +85,15 @@ def main():
                 print(f"steer: swipe {r['swipe60'][0]:.0f} deg, flick {r['swipe60'][1]:.0f}, 120 Hz {r['swipe120'][1]:.0f}, held {r['held'][1]:.0f}; away from a target {r['away']['got']:.1f} of {r['away']['asked']:.1f} deg")
                 check(abs(r["swipe60"][1] - r["swipe120"][1]) < 5, "steer: the screen's event rate changes the look speed")
                 check(r["away"]["sel"] and r["away"]["got"] > .6 * r["away"]["asked"], "steer: aim assist fights the player")
+                continue
+            if job == "nerve":
+                print(f"nerve: a strike takes {r['near']:.2f} from a formation that sees it, {r['far']:.2f} from one far away; shaken ones back off {r['recoil']:.0f} m, "
+                      f"broken ones run {r['ran']:.0f} m and are back after {r['back']:.0f} s; a last run costs {r['vowHold']:.0f} containment, {r['vowCut']:.0f} if cut down first")
+                check(r["near"] > .1 and r["far"] < .02, "nerve: only those who see a strike may be frightened")
+                check(r["recoil"] > 1000 and r["ran"] > 8000 and r["back"] < 60, "nerve: recoil, flight and return")
+                check(r["vowHold"] > 5 and r["vowCut"] < 1, "nerve: a last run must hurt, and cutting it down must prevent that")
+                check(r["last"], "nerve: whoever ran must come back for the last stand")
+                check(r["reset"], "nerve: a new run must start steady")
                 continue
             print(f"{job}: {r['end'] or 'still flying'} after {r['time']:.0f} s, stage {r['stage']}, anchors left {r['anchors']}, ships destroyed {r['killed']}, "
                   f"longest strike {r['strikes']}, containment caused {r['pain']:.0f}, countered by {sorted(set(r['used']))}")

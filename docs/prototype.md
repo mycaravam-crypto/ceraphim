@@ -82,6 +82,25 @@ Every formation is made of one kind of ship:
 Ships rammed within four seconds of each other build a **chain**, which raises the speed of the next hit by up to 30%. A formation is a
 runway: rake it first, and the shield or the Aegis breaks at the end of it.
 
+## Nerve
+
+The guideline asks for a calm predator against mass panic. Every formation has nerve, from 1 to 0 (`prototype/src/nerve.js`, numbers under
+`nerve` in `rules.js`). It falls with its own dead, with a strike it can see within 16 km, and with every structure that goes down. It comes
+back slowly, and faster while the probe is nearly contained: seeing it held gives them hope.
+
+| State | What they do | What it means for you |
+|---|---|---|
+| Steady | hold formation, fire volleys | |
+| Shaken | loosen their ranks, fire single nervous shots, back away after each strike | harder to cut in one line, less dangerous |
+| Broken: running | flee for about 26 seconds, then rally | no threat; do not waste a target on them |
+| Broken: last run | turn round and blow themselves up around you: 14 containment | cut them down first, or be somewhere else |
+
+Bulwarks have the most grit, darts the least. Whoever is still running when the last stand begins comes back for it, and half of those that
+break from then on choose the last run. Cutting crews never break. `python tools/playtest.py nerve` checks these rules.
+
+In six pilot runs about a third of all formations were shaken at any time, 20 to 38 broke per run and 6 to 18 of those made a last run. Wins and
+run times matched `main` (six of six each, 3 to 4 minutes); containment caused was about 40% higher.
+
 ## What changed from 0.3, and why
 
 | Guideline | 0.3 | Now |

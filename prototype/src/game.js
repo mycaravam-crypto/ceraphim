@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { WORLD, COL, FEED, calm } from './config.js';
 import { T, tnt, STAGES, EVOS, LINES, load, store, fresh, opt } from './rules.js';
 import { createNetwork } from './network.js';
+import { createNerve } from './nerve.js';
 import { createIgnition } from './ignition.js';
 import { createStrike } from './strike.js';
 
@@ -47,7 +48,7 @@ export function createGame(ctx, m) { // m: { P, S, F, X, post, A, H, I }
     Object.assign(g, { stage: 0, time: 0, energy: T.energy, contain: 0, starved: false, boosting: false, pain: 0, freeT: 9, slow: 0, shake: 0, bank: 0, yawV: 0, pitchV: 0, sel: null, tethers: 0, tracked: 0, breachT: 0, inside: false, decoded: false, hidden: 0, shieldAt: -9, ringT: 0, holdRoom: T.holdBurst, breached: false, chain: 0, chainT: 0, sapT: 0, aegisOn: false, echoT: 0, pulseT: 0, snapT: 0, scanE: null, lance: 0, lanceT: 20, lanceF: 0, end: null, cam: null });
     g.stats = { ships: 0, rams: 0, topHit: 0, topV: 0, missed: 0, bestPass: 0, bestChain: 0, pass: 0, passT: 0, objects: 0 }; radT = 0;
     const k = 1 + (s.level - 1) * .15; for (const e of solid) Object.assign(e, { hp: T.hp[e.type] * k, max: T.hp[e.type] * k, det: 0, imp: 0, cd: rnd(1, 4), chg: 0, burst: 0, dead: false, tether: false }); for (const e of S.taps) Object.assign(e, { alive: true, det: 0, hp: 1, max: 1, imp: 0 });
-    for (const c of g.clouds) c.life = 0; blasts.length = 0; strike.reset(); link(); for (const e of S.taps) e.aegis = 0; F.fireRate = 1; F.budget = 70 + 12 * Math.min(4, s.level); P.shield.set(4); net.reset(s); net.deploy(s.level);
+    for (const c of g.clouds) c.life = 0; blasts.length = 0; strike.reset(); nerve.reset(); link(); for (const e of S.taps) e.aegis = 0; F.fireRate = 1; F.budget = 70 + 12 * Math.min(4, s.level); P.shield.set(4); net.reset(s); net.deploy(s.level);
     I.release(); H.title(STAGES[0][0], STAGES[0][1], 4.5);
   };
   function setStage(n) { if (n <= g.stage) return; g.stage = n; if (STAGES[n][0]) H.title(STAGES[n][0], STAGES[n][1], 3.6); if (n > 1) g.decoded = g.decoded || n > 2; }
@@ -231,7 +232,7 @@ export function createGame(ctx, m) { // m: { P, S, F, X, post, A, H, I }
     a3.sub(from).normalize(); a2.randomDirection().multiplyScalar(spread * (ok ? 1 : 3)); a3.add(a2).normalize(); X.foe.add(from, a3.clone().multiplyScalar(T.slug), 3.4, dmgK);
   }
   F.onFire = (from, f) => { if (g.end || g.stage === 0 || ig.inside) return; if (f.subverted) return; g.tracked++; shot(from, f.analyzed ? .8 : 1, T.spread, T.track.ship); if (Math.random() < .2) A.play('foe', { dist: from.distanceTo(g.pos) }); };
-  F.onKill = (p, v, f, kind) => { g.stats.ships++; if (kind === 'ram' && strike.later(p, v)) return; X.explosion(p, 1, { ring: kind === 'bolt', debris: true }); if (Math.random() < .5) A.play('explode', { k: .3, dist: p.distanceTo(g.pos) }); };
+  F.onKill = (p, v, f, kind) => { g.stats.ships++; nerve.loss(p, f, kind); if (kind === 'ram' && strike.later(p, v)) return; X.explosion(p, 1, { ring: kind === 'bolt', debris: true }); if (Math.random() < .5) A.play('explode', { k: .3, dist: p.distanceTo(g.pos) }); };
   F.onSubFire = (from, to) => { a3.copy(to).sub(from).normalize().multiplyScalar(T.slug); X.foe.add(from, a3.clone(), 1.6, 0); const b = X.foe.live[X.foe.live.length - 1]; if (b) b.mine = true; };
   F.onLeaderLost = f => { if (f.engaged) H.say('Formation leader down. They are scattering.', 2, 'good'); };
   function guns(dt) {
@@ -279,14 +280,14 @@ export function createGame(ctx, m) { // m: { P, S, F, X, post, A, H, I }
     for (let i = 0; i < n && !g.end && !ig.inside; i++) { strike.coast(h); if (strike.run) strike.step(h); else if (strike.focus || strike.wake) { g.old.copy(g.pos); g.pos.addScaledVector(g.vel, h); collide(h, g.vel.length()); } else fly(h); if (g.end || ig.inside) break; rounds(h); }
     strike.after(dt);
     if (g.echoT > 0) { g.echoT -= dt; g.echo.addScaledVector(echoView.vel, dt); if (Math.random() < dt * 20) X.burst(g.echo, { n: 2, speed: 120, size: 20, life: .8, color: COL.probe }); } g.hidden = Math.max(0, g.echoT);
-    probeView.boosting = g.boosting; F.update(dt, g.hidden > 0 ? echoView : probeView); if (ig.inside) return; guns(dt); if (!g.end) { ig.tick(dt); sense(dt); net.learn(dt); net.curtains(dt); net.command(dt); flow(); }
+    probeView.boosting = g.boosting; F.update(dt, g.hidden > 0 ? echoView : probeView); if (ig.inside) return; guns(dt); if (!g.end) { ig.tick(dt); sense(dt); net.learn(dt); net.curtains(dt); net.command(dt); nerve.update(dt); flow(); }
     { const k = g.aegis() ? g.wardensUp() / S.wardens.length : 0; for (const t of S.taps) t.aegis += (k - t.aegis) * Math.min(1, dt * 1.5); }
     X.chain?.(bonus() / T.chainMax); X.entry?.(clamp((46500 - g.pos.length()) / 4500, 0, 1) * clamp((g.vel.length() - 2500) / 5000, 0, 1));
     g.freeT += dt; if (g.tethers || g.shellOn) g.freeT = 0; if (g.freeT > T.releaseAfter) g.contain = Math.max(0, g.contain - T.release * dt);
     if (g.stage > 1 && g.vel.length() > 6000) g.radio('fast'); g.aliveFrac = F.aliveCount / ctx.q.ships;
     g.smooth = (g.smooth || 0) + ((g.trackedNow ? Math.min(6, g.trackedNow) : 0) - (g.smooth || 0)) * Math.min(1, dt * 4);
   };
-  const strike = createStrike(g, { collide, spin, axes, drain, targets, speed: topOver });
+  const strike = createStrike(g, { collide, spin, axes, drain, targets, speed: topOver }), nerve = g.nerve = createNerve(g, { hold });
   g.targets = targets; g.sealed = sealed; g.has = has; g.hiddenByPlanet = hiddenByPlanet; g.planetAng = planetAng;
   g.threat = () => Math.min(5, g.stage + (g.lost() > 3 ? 1 : 0) + (Object.keys(net.act).length ? 1 : 0));
 
