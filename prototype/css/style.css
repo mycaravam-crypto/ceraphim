@@ -117,6 +117,13 @@ kbd{font:inherit;font-size:13px;color:var(--dim);border:1px solid var(--line);bo
 .thinking #hud::before{opacity:1}
 .thinking :is(#corner,#readout,#motion,#say,#titleCard,#chain,#radio,#abilities,#stick,#rise,#sink,#pulse,#snap,#scan,#evolve,#marks span){opacity:.12!important}
 .quiet :is(#corner,#readout,#say,#titleCard,#chain,#marks,#iris,#prograde,#hitmark,#motion,#abilities,#touch,#evolve){opacity:0!important}
+#path text{fill:var(--ink-l,#eaf6ff);stroke:none;font-size:15px;font-weight:600}
+/* Powers: only there while time stands still, under the free thumb */
+#powers{position:absolute;left:var(--l);bottom:calc(var(--b) + 8px);display:grid;grid-template-columns:repeat(2,72px);gap:12px;visibility:hidden}
+.thinking #powers{visibility:visible}
+#powers button{width:72px;height:72px;border-radius:50%;pointer-events:auto;border:1.5px solid var(--ice);background:#071018d0;color:var(--ice);font-size:16px;font-weight:600;touch-action:none}
+#powers button[hidden]{display:none}#powers [data-v="1"]{border-color:#cfeaff50;color:var(--dim)}#powers [data-v="3"]{background:var(--ice);color:var(--ink)}
+.thinking.touch #stick,.touch.thinking #rise,.touch.thinking #sink{opacity:0!important}
 #rise,#sink{left:calc(var(--l) + 128px);width:46px;height:46px}#rise{bottom:calc(var(--b) + 62px)}#sink{bottom:calc(var(--b) + 8px)}
 .touch #radio{bottom:calc(var(--b) + 158px)}
 @media(orientation:landscape){

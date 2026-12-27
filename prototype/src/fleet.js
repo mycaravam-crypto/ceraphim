@@ -403,6 +403,11 @@ export function createFleet(ctx) {
     spawn(o) { const f = spawn(o); if (f) F.aliveCount += f.size; return f; }, order, update, sweep, kill, pick, within, reset, draw,
     get(i, p, v) { p?.fromArray(pos, i * 3); v?.fromArray(vel, i * 3); return st[i] === 1; }, isLeader: i => owner[i]?.leader === i, lunging: i => st[i] === 1 && lun[i] > 0, formationOf: i => st[i] === 1 ? owner[i] : null,
     push(p, r, speed, s = 2) { pushAt.copy(p); pushR = r; pushS = speed; pushT = s; return within(p, r, shove); },
+    // Everything falls towards p, winding round it. Ships caught cannot steer, and their formation's place goes with them
+    pull(p, r, speed, dt) {
+      const k1 = 1 - Math.exp(-2.6 * dt); within(p, r, i => { const k = i * 3, x = p.x - pos[k], y = p.y - pos[k + 1], z = p.z - pos[k + 2], l = Math.sqrt(x * x + y * y + z * z) + 1, s = Math.min(speed, l * 1.6) / l, w = .5 * s; stun[i] = Math.max(stun[i], .3); chg[i] = 0; wait[i] = -1; vel[k] += (x * s + z * w - vel[k]) * k1; vel[k + 1] += (y * s - vel[k + 1]) * k1; vel[k + 2] += (z * s - x * w - vel[k + 2]) * k1; });
+      for (const f of formations) if (f.center.distanceTo(p) < r) { f.center.lerp(p, 1 - Math.exp(-.9 * dt)); f.vel.multiplyScalar(Math.exp(-2 * dt)); }
+    },
     subvert(f, s) { if (f) { f.subverted = s; f.prey = null; f.foeT = 0; } }, setCoord(region, v) { coordOf.set(region, clamp(v, 0, 1)); },
     setLook({ plated, coated } = {}) { if (plated !== undefined) look.pT = plated ? 1 : 0; if (coated !== undefined) look.cT = coated ? 1 : 0; }, _pos: pos, _vel: vel, _state: st
   };

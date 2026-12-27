@@ -2,45 +2,53 @@
 // This module plans the line and moves the probe along it. What a hit does is decided in game.js: every leg goes through its collide().
 import * as THREE from 'three';
 import { WORLD, COL, calm } from './config.js';
-import { T } from './rules.js';
+import { T, POWERS } from './rules.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), UP = V(0, 1, 0);
 const a = V(), b = V(), c = V(), dir = V(), from = V(), to = V(), turn = new THREE.Quaternion(), part = new THREE.Quaternion(), look = new THREE.Matrix4();
 
 export function createStrike(g, k) { // k: { collide, spin, axes, drain, targets, speed } from game.js
   const { F, X, H, A, I, P } = g;
-  const s = g.strike = { focus: false, focusT: 0, focusMax: T.focus, chain: [], run: null, wake: null, glide: 0, nose: new THREE.Quaternion(), path: [], best: 0, dashT: 0 }; let pickT = 0, doom = [];
+  const s = g.strike = { focus: false, focusT: 0, focusMax: T.focus, chain: [], run: null, wake: null, glide: 0, nose: new THREE.Quaternion(), path: [], best: 0, dashT: 0, free: false, note: '', noteT: 0 }; let pickT = 0, doom = [];
   const alive = x => x.f ? x.f.alive > 0 && !(x.f.subverted > 0) : x.e.alive ;
   const at = (x, out) => out.copy(x.f ? x.f.center : x.e.pos);
-  s.reach = () => Math.min(T.strikeMax + (g.has('multi') ? 3 : 0), Math.floor(g.energy / T.strikeCost));
+  s.reach = () => Math.min(T.strikeMax + (g.has('multi') ? 3 : 0), s.chain.length + Math.floor((g.energy - spent()) / Math.max(.001, unit())));
+  const unit = () => s.free ? 0 : T.strikeCost, spent = () => s.chain.reduce((n, x) => n + unit() + (x.p ? POWERS[x.p].cost : 0), 0);
+  const tell = t => { s.note = t; s.noteT = 1.1; }
   s.abort = () => { s.run = s.wake = null; s.glide = 0; doom = []; g.boosting = false; };
-  s.reset = () => { s.focus = false; s.run = s.wake = null; s.glide = 0; s.chain = []; s.path = []; s.best = s.dashT = 0; doom = []; };
+  s.reset = () => { s.focus = false; s.run = s.wake = null; s.glide = 0; s.chain = []; s.path = []; s.best = s.dashT = 0; s.free = false; doom = []; };
 
   // ---------- What a leg runs into ----------
   function near(p, q, m, r) { a.copy(q).sub(p); const l = a.lengthSq(); b.copy(m).sub(p); const t = l ? clamp(b.dot(a) / l, 0, 1) : 0; return a.multiplyScalar(t).add(p).distanceToSquared(m) < r * r; }
   const ORIGIN = V(), crosses = (p, q, r) => near(p, q, ORIGIN, r);
   const headOn = (f, d) => f.kind === 'bulwark' && !g.has('skin') && f.fz.dot(d) < -.35;
   // A shield wall in the way, asked for or not. Only its middle holds; the rim can be cut like any other ship
-  s.wall = (p, q) => { c.copy(q).sub(p).normalize(); for (const f of F.formations) if (f.alive > 3 && !f.shell && !(f.subverted > 0) && headOn(f, c) && near(p, q, f.center, f.radius * .5)) return f; return null; };
+  s.wall = (p, q, x) => { if (x?.p === 'slip') return null; c.copy(q).sub(p).normalize(); for (const f of F.formations) if (f.alive > 3 && !(x?.p === 'turn' && x.f === f) && f.order !== 'envelop' && !(f.subverted > 0) && headOn(f, c) && p.distanceToSquared(f.center) > (f.radius * .5) ** 2 && near(p, q, f.center, f.radius * .5)) return f; return null; };
   // '' free, 'cost' it will cost energy, 'stop' the strike ends here. v: speed the probe is expected to have by then
   function judge(x, p, q, v) {
-    if (s.wall(p, q)) return 'stop';
+    if (s.wall(p, q, x)) return 'stop';
     if (g.shieldUp() && !g.inside && !g.breached && crosses(p, q, WORLD.shieldR) && v < T.breach[g.anchorsUp()]) return 'stop';
     if (x.e?.type === 'tap' && (!g.ig.canPrepare(x.e) || g.aegis() ? v < T.aegisBreak : v < T.tap)) return 'stop';
-    return x.f?.kind === 'sapper' || g.clouds.some(o => o.life > .5 && near(p, q, o.p, o.r)) ? 'cost' : '';
+    if (x.p === 'slip') return ''; return x.f?.kind === 'sapper' && x.p !== 'turn' || g.clouds.some(o => o.life > .5 && near(p, q, o.p, o.r)) ? 'cost' : '';
   }
 
   // ---------- Hold: thinking happens in real time ----------
   s.hold = () => {
     if (g.end || s.focus || s.run || g.cam) return; s.wake = null;
-    if (g.energy < T.strikeCost && s.dashT > 0) { A.play('no'); H.say('Not enough energy', 1.4); return; } // even empty, there is one dash to get clear
+    if (g.energy < unit() && s.dashT > 0) { A.play('no'); H.say('Not enough energy', 1.4); return; } // even empty, there is one dash to get clear
     s.focus = true; s.focusMax = s.focusT = T.focus * (g.net.act.chain ? T.interdict : 1); s.chain = []; pickT = 0; A.play('scan');
   };
+  // A power goes on the target crossed last; the same button takes it off again
+  s.power = id => {
+    const x = s.chain[s.chain.length - 1]; if (!s.focus || !g.has(id)) return; if (!x) { tell('Cross a target first'); A.play('no'); return; } if (x.p === id) { x.p = null; return; }
+    const why = g.powers.refuse(id, x) || (g.energy - spent() + (x.p ? POWERS[x.p].cost : 0) < POWERS[id].cost ? 'Not enough energy' : ''); if (why) { tell(why); A.play('no'); return; } x.p = id; s.note = ''; A.play('scanDone');
+  };
+  s.last = () => s.chain[s.chain.length - 1]; s.afford = id => g.energy - spent() >= POWERS[id].cost;
   s.cancel = () => { s.focus = false; s.chain = []; s.path = []; };
   s.think = dt => {
     const e = 1 - Math.exp(-30 * dt), lim = T.turnMax * dt, x = clamp(I.dx * e, -lim, lim), y = clamp(I.dy * e, -lim, lim); I.dx -= x; I.dy -= y; k.spin(y, x, 0); k.axes(); if (Math.abs(g.fwd.y) < .94) { k.spin(0, 0, -g.right.y * Math.min(1, 2.2 * dt)); k.axes(); }
     if ((pickT -= dt) <= 0 && s.chain.length < s.reach()) { const x2 = pick(); if (x2) { s.chain.push(x2); pickT = .06; A.play('boltHit'); } }
-    plan(); if ((s.focusT -= dt) <= 0) s.go();
+    if ((s.noteT -= dt) <= 0) s.note = ''; plan(); if ((s.focusT -= dt) <= 0) s.go();
   };
   // Everything in reach that is not on the line yet, for the HUD to mark: cb(position, state)
   s.offer = cb => {
@@ -59,29 +67,30 @@ export function createStrike(g, k) { // k: { collide, spin, axes, drain, targets
   }
   function plan() { // the line as the HUD draws it
     from.copy(g.pos); let n = 0, dead = false, left = 1; s.path.length = 0;
-    for (const x of s.chain) { at(x, to); const v = k.speed(g.chain + n) * left, j = judge(x, from, to, v); s.path.push({ p: to.clone(), state: dead ? 'dead' : j }); if (j === 'stop') dead = true; if (x.f) n += Math.min(12, x.f.alive * .25); else left *= T.toll[x.e.type] || 1; from.copy(to); }
+    for (const x of s.chain) { at(x, to); const v = k.speed(g.chain + n) * left, j = judge(x, from, to, v); s.path.push({ p: to.clone(), state: dead ? 'dead' : j, power: x.p ? POWERS[x.p].name : '' }); if (j === 'stop') dead = true; if (x.f) n += x.p === 'slip' || x.p === 'turn' ? 0 : Math.min(12, x.f.alive * .25); else if (x.p !== 'slip') left *= x.p === 'mass' ? T.massToll : T.toll[x.e.type] || 1; from.copy(to); }
   }
 
   // ---------- Let go ----------
   s.go = () => {
     if (!s.focus) return; const list = s.chain; s.cancel(); if (!list.length) list.push({ dash: g.pos.clone().addScaledVector(g.fwd, T.dash) }); else { g.net.see('chain', .03 * list.length); s.best = Math.max(s.best, list.length); }
-    s.run = { list, i: -1, blocked: null, left: 1 }; g.net.see('over', .05); g.sel = null; s.glide = 0; A.play('over'); leg();
+    s.run = { list, i: -1, blocked: null, left: 1, free: s.free, cuts: 0 }; g.net.see('over', .05); g.sel = null; s.glide = 0; if (!list[0].dash) s.free = false; A.play('over'); leg();
   };
   function leg() {
     const r = s.run, x = r.list[++r.i]; if (!x) return stop(); if (!x.dash && !alive(x)) return leg();
-    if (x.dash) s.dashT = T.dashGap; else if (g.energy < T.strikeCost) return stop(); if (g.energy > T.strikeCost) k.drain(T.strikeCost); r.x = x; r.from = g.pos.clone(); r.to = x.dash ? x.dash.clone() : at(x, V());
+    if (x.dash) s.dashT = T.dashGap; else if (!r.free && g.energy < T.strikeCost) return stop(); { const p = x.p ? POWERS[x.p].cost : 0, need = (r.free && !x.dash ? 0 : T.strikeCost) + p; if (g.energy > need) k.drain(need); else if (p) x.p = null; } r.x = x; r.from = g.pos.clone(); r.to = x.dash ? x.dash.clone() : at(x, V());
     if (x.e?.type === 'tap') r.to.multiplyScalar(.97); r.dir = r.to.clone().sub(r.from).normalize();
     if (r.i === r.list.length - 1 && !x.dash && x.e?.type !== 'tap') r.to.addScaledVector(r.dir, (x.f ? x.f.radius : x.e.r) * 1.2 + 300); // come out on the far side; the glide carries on from there
-    r.u = 0; r.len = Math.max(1, r.to.distanceTo(r.from)); r.cut = r.sap = false; s.nose.setFromUnitVectors(a.set(0, 0, -1), r.dir);
+    r.u = 0; r.len = Math.max(1, r.to.distanceTo(r.from)); r.cut = r.sap = r.fired = false; s.nose.setFromUnitVectors(a.set(0, 0, -1), r.dir);
   }
   s.step = h => {
     const r = s.run; if (!r) return; const v = k.speed(g.chain) * r.left, n = r.list[r.i + 1]; r.u = Math.min(1, r.u + v * h / r.len); g.old.copy(g.pos); g.pos.lerpVectors(r.from, r.to, r.u); g.vel.copy(r.dir).multiplyScalar(v); g.boosting = true; g.stats.topV = Math.max(g.stats.topV, v);
     if (n && !n.dash && r.u > .55) a.copy(at(n, b)).sub(r.to).normalize(); else a.copy(r.dir); turn.setFromUnitVectors(g.fwd, a); part.identity().slerp(turn, 1 - Math.exp(-12 * h)); g.quat.premultiply(part).normalize(); k.axes();
-    r.blocked = s.wall(g.old, g.pos); c.copy(g.pos); if (!r.blocked) k.collide(g.pos.distanceTo(g.old) / v, v); if (g.end || !s.run) return;
+    r.blocked = s.wall(g.old, g.pos, r.x); c.copy(g.pos); if (!r.blocked) k.collide(g.pos.distanceTo(g.old) / v, v); if (g.end || !s.run) return;
     if (r.blocked) { const f = r.blocked; k.drain(T.wallCost); F.push(f.center, f.radius + 700, 420, 2.5); g.pos.copy(f.center).addScaledVector(f.fz, f.radius * .5 + 900); g.vel.copy(r.dir).multiplyScalar(-1500); X.shock(g.pos, 1500, .8, COL.gold); A.play('shieldHit'); g.shake = .8; H.say('A wall of shields. Come at it from behind.', 2.6, 'danger'); return stop(); }
     if (c.distanceTo(g.pos) > 25) return stop(); // the shield, the Aegis or the ground held
     r.left *= Math.min(1, g.vel.length() / v); // what the hits took
-    const f = r.x.f; if (f && !r.cut && r.u > .5 && near(g.old, g.pos, f.center, 600)) { r.cut = true; if (f.leader >= 0 && F._state[f.leader] === 1) F.kill(f.leader, a.copy(r.dir).multiplyScalar(500), 'ram'); }
+    if (!r.fired && !r.x.dash && r.u > .3 && (r.u >= 1 || near(g.old, g.pos, at(r.x, b).clone(), 600))) { r.fired = true; if (r.x.p) g.powers.fire(r.x, at(r.x, V())); if (r.x.f && r.x.p !== 'slip' && r.x.p !== 'turn' && ++r.cuts === T.recur && g.has('recur')) { s.free = true; H.say('Recursion. The next strike is free.', 2.6, 'good'); } }
+    const f = r.x.p === 'slip' || r.x.p === 'turn' ? null : r.x.f; if (f && !r.cut && r.u > .5 && near(g.old, g.pos, f.center, 600)) { r.cut = true; if (f.leader >= 0 && F._state[f.leader] === 1) F.kill(f.leader, a.copy(r.dir).multiplyScalar(500), 'ram'); }
     if (r.u >= 1) leg();
   };
   // Kills made on the way burn only once the probe is past: first silence, then all of it

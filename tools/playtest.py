@@ -11,7 +11,7 @@ from playwright.sync_api import sync_playwright
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent / "prototype"
-LIMIT = {"siege": 900, "breach": 900, "thumb": 900, "naive": 300}  # game seconds before a run is stopped
+LIMIT = {"siege": 900, "breach": 900, "thumb": 900, "deep": 900, "naive": 300}  # game seconds before a run is stopped
 FPS = """()=>{const o=[];for(const h of[1/30,1/60,1/144]){document.getElementById('restart').click();game.auto=false;
  for(const c of['KeyW','KeyD'])dispatchEvent(new KeyboardEvent('keydown',{code:c}));for(let i=0;i<Math.round(2/h);i++)game.step(h);
  for(const c of['KeyW','KeyD'])dispatchEvent(new KeyboardEvent('keyup',{code:c}));o.push(game.s.pos)}return o}"""
@@ -57,7 +57,7 @@ def session(port, job):
 
 
 def main():
-    jobs = sys.argv[1:] or ["siege", "breach", "thumb", "naive", "fps", "steer"]
+    jobs = sys.argv[1:] or ["siege", "breach", "thumb", "deep", "naive", "fps", "steer"]
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(ROOT)))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     failed = []
@@ -88,7 +88,7 @@ def main():
                 continue
             print(f"{job}: {r['end'] or 'still flying'} after {r['time']:.0f} s, stage {r['stage']}, anchors left {r['anchors']}, ships destroyed {r['killed']}, "
                   f"longest strike {r['strikes']}, containment caused {r['pain']:.0f}, countered by {sorted(set(r['used']))}")
-            if job in ("siege", "breach", "thumb"):
+            if job in ("siege", "breach", "thumb", "deep"):
                 check(r["end"] == "won" and r.get("finale") == "end", f"{job}: the planet must fall")
                 check(r["used"], f"{job}: the Compact never adapted")
             if job == "naive":

@@ -21,6 +21,10 @@ export const T = {
   focus: 5, crawl: .035, interdict: .45, strikeMax: 6, strikeCost: 7,          // targets per strike, energy per target
   strikeReach: 60000, strikeShock: 420, dash: 12000, dashGap: 4, // m to a formation, m around the probe, m without a target, s between dashes on no energy
   glide: 5,                                                                    // how fast the probe sheds its speed after a strike (1/s): v / glide is the distance it flies past
+  slipFree: 25,                                                 // containment a slip takes off
+  massHit: 4, massCap: 2.2, massToll: .35, massShock: 2.6,      // damage, share of the cap, speed left, width of the path
+  wellR: 9000, wellCore: 700, wellLife: 5.5, wellSpeed: 1900, wellLook: 2300, // m it reaches, m it crushes at the end, s, m/s ships fall in, m drawn
+  turnTime: 30, recur: 4,                                       // s a turned formation fights for you; formations to cut for a free strike
   strikeHarvest: .06, strikeGrip: 900, wallCost: 16,                           // energy from each ship on the line; m around the probe for the structure you aimed at, so a hollow one is still hit; energy for running into a wall of shields
   breach: [0, 23300, 26300, 32000, 37300],                   // m/s to go through the shield, by anchors alive
   linked: .45,                                                  // share of damage that gets through while a relay feeds the target
@@ -51,6 +55,10 @@ export const T = {
   release: 8, releaseAfter: 1.3,                                // containment lost per second once nothing holds you
   launchGap: 38
 };
+// Powers: placed on a target of the strike while time stands still. cost: energy on top of the target's own
+export const POWERS = {
+  slip: { name: 'Slip', cost: 6 }, mass: { name: 'Mass', cost: 14 }, well: { name: 'Well', cost: 16 }, turn: { name: 'Turn', cost: 12, only: 'fleet' }
+};
 export const tnt = v => .5 * T.mass * v * v / 4.184e9;
 
 export const STAGES = [
@@ -63,16 +71,20 @@ export const STAGES = [
 
 // ---------- Evolution. The exterior never changes. ----------
 export const EVOS = [
+  { id: 'slip', domain: 'Propulsion', name: 'Slip', cost: 1, power: 1, text: 'Pass through a target without touching it. Shield walls, mines and tethers do not exist for you, and you come out behind.' },
   { id: 'snap', domain: 'Propulsion', name: 'Vector snap', cost: 1, text: 'Turn all momentum to where you look, at once. Breaks a lance lock.' },
   { id: 'deep', domain: 'Propulsion', name: 'Deep strike', cost: 2, need: 'snap', text: 'You strike at 39,600 m/s. Enough for an intact shield.' },
+  { id: 'mass', domain: 'Material', name: 'Mass', cost: 1, power: 1, text: 'Become four times as heavy for one target. It breaks stations and opens a wide path, but takes most of your speed.' },
   { id: 'chain', domain: 'Material', name: 'Momentum transfer', cost: 1, text: 'Every ship you ram takes its neighbours with it.' },
   { id: 'skin', domain: 'Material', name: 'Strong-force skin', cost: 2, need: 'chain', text: 'Rounds no longer cost energy. Plating and shield walls no longer stop you.' },
+  { id: 'well', domain: 'Physics', name: 'Gravity well', cost: 1, power: 1, text: 'Leave a singularity in a target. It drags every fleet within nine kilometres together, then collapses.' },
   { id: 'wake', domain: 'Physics', name: 'Gravity wake', cost: 1, text: 'What you pass tears nearby ships out of formation.' },
   { id: 'crush', domain: 'Physics', name: 'Singular pulse', cost: 2, need: 'wake', text: 'The pulse crushes everything close instead of pushing it.' },
+  { id: 'recur', domain: 'Cognition', name: 'Recursion', cost: 1, text: 'Cut four formations in one strike and the next strike needs no energy for its targets.' },
   { id: 'multi', domain: 'Cognition', name: 'Parallel thought', cost: 1, text: 'Three more targets in every strike.' },
   { id: 'insight', domain: 'Cognition', name: 'Structural insight', cost: 2, need: 'multi', text: 'Every target is analyzed on sight. Weak points take double.' },
-  { id: 'subvert', domain: 'Influence', name: 'Subversion', cost: 1, text: 'Scan a formation and it turns on its own for 25 seconds.' },
-  { id: 'echo', domain: 'Influence', name: 'False echo', cost: 2, need: 'subvert', text: 'The pulse leaves an echo. For 9 seconds they fight that instead.' }
+  { id: 'turn', domain: 'Influence', name: 'Turn', cost: 1, power: 1, text: 'Pass through a formation and leave a thought in it. It fights its own side for 30 seconds.' },
+  { id: 'echo', domain: 'Influence', name: 'False echo', cost: 2, need: 'turn', text: 'The pulse leaves an echo. For 9 seconds they fight that instead.' }
 ];
 
 // ---------- Adaptation: each counter answers one habit and opens another ----------
@@ -133,6 +145,7 @@ export const LINES = {
   vector: ['Defense analysis', 'Same direction every time. Mass there.'],
   fail: ['Defense analysis', 'That did nothing. Pull it back.'],
   echo: ['Lattice Control', 'Contact is there. No, there. Which one is it?'],
+  well: ['Lattice Control', 'We are losing whole wings. They are falling. Into what?'],
   turned: ['Squadron lead', 'Cease fire, we are friendly! Cease fire!'],
   buried: ['Core Survey', 'All three shafts are down. It has no way in.'],
   end3: ['Hespera, open channel', 'Is anyone']
@@ -140,10 +153,10 @@ export const LINES = {
 
 // ---------- Save ----------
 const KEY = 'ceraphim-04';
-export const fresh = () => ({ v: 4, level: 1, worlds: 0, best: 0, points: 0, evo: {}, mem: { impact: 0, chain: 0, over: 0, strafe: 0, vector: 0 } });
+export const fresh = () => ({ v: 4, level: 1, worlds: 0, best: 0, points: 1, evo: {}, powers: 1, mem: { impact: 0, chain: 0, over: 0, strafe: 0, vector: 0 } });
 export function load() {
   const s = fresh();
-  try { const o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (o && o.v === 4) { Object.assign(s, o); s.mem = Object.assign(fresh().mem, o.mem); } } catch (e) {}
+  try { const o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (o && o.v === 4) { Object.assign(s, o); if (!o.powers) { s.points++; if (o.evo?.subvert) s.evo.turn = 1; } s.mem = Object.assign(fresh().mem, o.mem); } } catch (e) {}
   return s;
 }
 export const store = s => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} };

@@ -69,6 +69,24 @@ brakes harder. The sharp turns between targets are the one deliberate break with
 **The puzzle is the order.** Bulwarks only stop you head on, so come at them from another target. Sappers drain you unless a pulse sets them
 off first. Ships cut on the way make the next hit faster, so the shield or the Aegis belongs at the end of the line.
 
+## Powers
+
+Evolutions used to change numbers. Now each technology domain has an ability that changes what you do. Four are **powers**: while time stands
+still, tap one (or press 1 to 4) and it goes on the target you crossed last. Tap again to take it off. The code is in `prototype/src/powers.js`.
+
+| Power | Domain | On a target | Price |
+|---|---|---|---|
+| Slip | Propulsion | pass through without touching: shield walls, mines and tethers do not exist, 25 containment drops off | 6 energy, no damage |
+| Mass | Material | four times as heavy: about double the damage on a station, hits ships up to 1.1 km away on a pass | 14 energy, 65% of the speed on a station |
+| Gravity well | Physics | a singularity drags every ship within 9 km together for 5.5 s, bends rounds, then crushes its core | 16 energy |
+| Turn | Influence | the formation fights its own side for 30 s; its shield wall does not stop you | 12 energy, no kills |
+
+**Recursion** (Cognition) is the fifth: cut four formations in one strike and the next strike's targets cost no energy. The probe starts with
+one adaptation, so the first choice comes before the first fight. Turn replaces Subversion, which worked through the scanner.
+
+They are meant to combine: a well gathers three fleets and the next strike goes through all of them; a slip puts you behind a wall that the
+next target needs you to hit from there.
+
 ## Mass combat
 
 Every formation is made of one kind of ship:
