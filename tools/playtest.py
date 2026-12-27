@@ -44,7 +44,7 @@ def session(port, job):
         pg.evaluate("game.auto = false")
         if job == "fps":
             result = pg.evaluate(FPS)
-        elif job in ("steer", "nerve", "tree", "network", "survival"):
+        elif job in ("steer", "nerve", "tree", "network", "survival", "counter"):
             pg.evaluate((HERE / f"{job}.js").read_text())
             result = pg.evaluate(f"{job}()")
         elif job in SCREEN:
@@ -63,7 +63,7 @@ def session(port, job):
 
 
 def main():
-    jobs = sys.argv[1:] or ["siege", "breach", "thumb", "deep", "naive", "fps", "steer", "phone", "sideways", "tablet", "nerve", "tree", "network", "survival"]
+    jobs = sys.argv[1:] or ["siege", "breach", "thumb", "deep", "naive", "fps", "steer", "phone", "sideways", "tablet", "nerve", "tree", "network", "survival", "counter"]
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(ROOT)))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     failed = []
@@ -97,6 +97,13 @@ def main():
                 print(f"steer: swipe {r['swipe60'][0]:.0f} deg, flick {r['swipe60'][1]:.0f}, 120 Hz {r['swipe120'][1]:.0f}, held {r['held'][1]:.0f}; away from a target {r['away']['got']:.1f} of {r['away']['asked']:.1f} deg")
                 check(abs(r["swipe60"][1] - r["swipe120"][1]) < 5, "steer: the screen's event rate changes the look speed")
                 check(r["away"]["sel"] and r["away"]["got"] > .6 * r["away"]["asked"], "steer: aim assist fights the player")
+                continue
+            if job == "counter":
+                o = r["out"]
+                print(f"counter: well crushes {o['well'][0]} ships, {o['well'][1]} in loose order; a turn lasts {o['turn'][0]:.0f} s, {o['turn'][1]:.0f} with codes; "
+                      f"a plain hit takes {o['mass'][0]}, a heavy one {o['mass'][2]}, {o['mass'][1]} when braced; slip frees {o['slip'][0]:.0f}, {o['slip'][1]:.0f} when woven")
+                for b in r["bad"]:
+                    check(False, "counter: " + b)
                 continue
             if job == "network":
                 print(f"network: {len(r['bad'])} problems")

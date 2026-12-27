@@ -156,6 +156,16 @@ They learn only while a unit that can report is near enough to see you, pay for 
 | Weaving | Pattern fire | shots lead your turns | slower fire |
 | Same direction | Massed flank | formations gather there | the other sides are open |
 
+The powers get answers too. One use is not a habit, and an unseen use teaches them nothing. No answer switches a power off; the line marks a
+power they expect.
+
+| Power | Answer | What is left of it | Opening |
+|---|---|---|---|
+| Gravity well | Loose order | reaches about half as far | shield walls stand open, no closing shells |
+| Turn | Challenge codes | 12 seconds instead of 30 | formations fire a fifth more slowly |
+| Mass | Bracing | about two thirds of the heavy damage, still well above a plain hit | station guns reload almost half as often |
+| Slip | Woven tethers | walls and mines as before, but a tether holds and 10 instead of 25 containment comes off | tethers catch you at 60% of the distance |
+
 Without the Citadel they learn much more slowly, and without any relay not at all. Half of what they learned carries into the next run.
 
 ### Nerve
@@ -263,6 +273,7 @@ Losing all three ends the run. Inside the planet the battle outside waits, and c
 | `tree` | every node can be reached, every passive changes a rule, taking all back restores them |
 | `network` | who can report, who gets orders and countermeasures, what a cut off formation does |
 | `nerve` | who gets frightened, runs, returns and makes a last run |
+| `counter` | answers to the powers: learned from repeated use only, announced, weaker but never useless, always with an opening |
 | `survival` | shared contact, reports, survival plans, carriers, emergency levels, radio, the price of plating. Fixed dice, same result every time |
 
 On 27 December 2026 all of them passed. The planning pilots won in 2.7 to 4.3 minutes; naive was still flying when its run was stopped. Pilots aim much faster
@@ -274,7 +285,7 @@ In the browser console, `game.s` returns the current state.
 
 **Never tested:** a person playing, a real phone or graphics card, sound, and threat levels above 2. Difficulty is therefore a guess.
 
-**Missing from the guideline:** other worlds and doctrines, the other nine deletion methods, counters that answer the powers.
+**Missing from the guideline:** other worlds and doctrines, the other nine deletion methods.
 
 **Simplified against the [architecture](architecture.md):** one simulation tier for all ships, no power or logistics layer in the defense
 network, one evolution currency instead of three, and relays, carriers and Citadel that always reach each other.

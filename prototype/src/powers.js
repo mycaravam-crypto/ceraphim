@@ -14,10 +14,11 @@ export function createPowers(g, scene) {
     refuse(id, x) { return x.e?.type === 'tap' ? 'Not on a core tap' : POWERS[id].only === 'fleet' && !x.f ? 'Only on a formation' : ''; },
     reset() { for (const w of wells) scene.remove(w.m); wells.length = crush.length = 0; },
     fire(x, p) {
+      const known = g.net.knows(x.p, x.f); g.net.see(x.p, T.habit); // they have to see it, and more than once
       if (x.p === 'well') open(p);
-      else if (x.p === 'turn') { F.subvert(x.f, T.turnTime); X.shock(p, x.f.radius * 1.4, 1.2, COL.probe); A.play('scanDone'); g.radio('turned', 20, true); }
+      else if (x.p === 'turn') { F.subvert(x.f, T.turnTime * (known ? T.codes.time : 1)); X.shock(p, x.f.radius * 1.4, 1.2, COL.probe); A.play('scanDone'); g.radio('turned', 20, true); }
       else if (x.p === 'slip') { // out of reach for a moment: whatever held the probe holds nothing
-        for (const w of g.S.wardens) if (w.tether) { w.tether = false; A.play('tetherBreak'); } g.contain = Math.max(0, g.contain - T.slipFree); X.shock(p, 700, .7, COL.probe); A.play('gate'); }
+        for (const w of g.S.wardens) if (w.tether && !known) { w.tether = false; A.play('tetherBreak'); } g.contain = Math.max(0, g.contain - (known ? T.woven.free : T.slipFree)); X.shock(p, 700, .7, COL.probe); A.play('gate'); }
       else if (x.p === 'mass') { X.shock(p, 3200, 1.1, COL.ember); A.play('bigRam', { k: 1.3 }); g.shake = 1; }
     },
     update(dt) {

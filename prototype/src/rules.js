@@ -21,6 +21,8 @@ export const T = {
   focus: 5, crawl: .035, interdict: .45, strikeMax: 6, strikeCost: 7,          // targets per strike, energy per target
   strikeReach: 60000, strikeShock: 420, dash: 12000, dashGap: 4, // m to a formation, m around the probe, m without a target, s between dashes on no energy
   glide: 5,                                                                    // how fast the probe sheds its speed after a strike (1/s): v / glide is the distance it flies past
+  // What is left of a power against its answer, and the price of that answer. habit: how much one use teaches them; it takes at least two
+  habit: .3, loose: { pull: .5, wide: 1.6 }, codes: { time: .4, rate: .8 }, brace: { hit: 2.5, cap: 1.5, guns: 1.8 }, woven: { free: 10, reach: .6 },
   slipFree: 25,                                                 // containment a slip takes off
   massHit: 4, massCap: 2.2, massToll: .35, massShock: 2.6,      // damage, share of the cap, speed left, width of the path
   wellR: 9000, wellCore: 700, wellLife: 5.5, wellSpeed: 1900, wellLook: 2300, // m it reaches, m it crushes at the end, s, m/s ships fall in, m drawn
@@ -91,9 +93,14 @@ export const COUNTERS = {
   chain: { name: 'Interdiction', cost: 30, value: 1, tell: 'Less time to think. Any relay you destroy ends it.' },
   over: { name: 'Debris curtains', cost: 30, value: 1.1, tell: 'The straight lane is mined. Go around, or pulse.' },
   strafe: { name: 'Pattern fire', cost: 25, value: .8, tell: 'They lead your turns, but fire slower.' },
-  vector: { name: 'Massed flank', cost: 20, value: 1, tell: 'Your usual side is full. The others are open.' }
+  vector: { name: 'Massed flank', cost: 20, value: 1, tell: 'Your usual side is full. The others are open.' },
+  // Answers to the powers. None switches a power off: it does less, and what they do for that opens something else
+  well: { name: 'Loose order', cost: 30, value: 1.15, tell: 'Wells reach about half as far. But their shield walls are open, and they cannot close a shell.' },
+  turn: { name: 'Challenge codes', cost: 30, value: 1.15, tell: 'Turned ships are found out sooner. But everyone checks before firing.' },
+  mass: { name: 'Bracing', cost: 30, value: 1.15, tell: 'Stations take a heavy hit better. But braced guns fire slowly.' },
+  slip: { name: 'Woven tethers', cost: 25, value: 1.1, tell: 'Slipping does not break a tether. But woven tethers reach less far.' }
 };
-export const OBS = { impact: 'Kinetic impacts', chain: 'How you plan', over: 'Long straight runs', strafe: 'Evasion pattern', vector: 'Approach direction' };
+export const OBS = { impact: 'Kinetic impacts', chain: 'How you plan', over: 'Long straight runs', strafe: 'Evasion pattern', vector: 'Approach direction', well: 'Gravity wells', turn: 'Turned formations', mass: 'Heavy hits', slip: 'Slipping' };
 
 // ---------- Intercepted traffic ----------
 export const LINES = {
@@ -149,6 +156,11 @@ export const LINES = {
   regroup: ['Squadron lead', 'No orders on any channel. Find a flag and form on it.'],
   rejoin: ['Squadron lead', 'We hear you again. Tell us where to stand.'],
   evac: ['Compact Fleet', 'Carriers, stop launching. Load everyone you can and go.'],
+  // 'c_' keeps the answers to the powers apart from what is said when a power is used
+  c_well: ['Defense analysis', 'It gathers us, then it strikes. So do not be gathered. Spread out.'],
+  c_turn: ['Defense analysis', 'Our own ships fire on us. Challenge everyone, even your wing.'],
+  c_mass: ['Defense analysis', 'It gets heavier before it hits. Brace every frame.'],
+  c_slip: ['Defense analysis', 'It passes through as if we were not there. Weave the tethers.'],
   fail: ['Defense analysis', 'That did nothing. Pull it back.'],
   echo: ['Lattice Control', 'Contact is there. No, there. Which one is it?'],
   well: ['Lattice Control', 'We are losing whole wings. They are falling. Into what?'],
@@ -167,7 +179,7 @@ export const LAST_WORDS = ['relays', 'citadel', 'wdown', 'aegis0', 'cdown']; // 
 
 // ---------- Save ----------
 const KEY = 'ceraphim-04';
-export const fresh = () => ({ v: 4, level: 1, worlds: 0, best: 0, points: T.gain.start, evo: {}, tree: 1, mem: { impact: 0, chain: 0, over: 0, strafe: 0, vector: 0 } });
+export const fresh = () => ({ v: 4, level: 1, worlds: 0, best: 0, points: T.gain.start, evo: {}, tree: 1, mem: { impact: 0, chain: 0, over: 0, strafe: 0, vector: 0, well: 0, turn: 0, mass: 0, slip: 0 } });
 export function load() {
   const s = fresh();
   try { const o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (o && o.v === 4) { Object.assign(s, o); if (!o.tree) { let n = o.points || 0; for (const id in o.evo) n += ['deep', 'skin', 'crush', 'insight', 'echo'].includes(id) ? 2 : 1; s.points = T.gain.start + n * 2; s.evo = {}; s.tree = 1; } /* before the tree: everything spent comes back, at the new rate */ s.mem = Object.assign(fresh().mem, o.mem); } } catch (e) {}
