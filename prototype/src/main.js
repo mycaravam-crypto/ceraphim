@@ -1,7 +1,9 @@
 // Boot, screens, camera direction and the frame loop.
 import * as THREE from 'three';
+import { createTree } from './treeview.js';
+import { apply } from './tree.js';
 import { WORLD, SUN, QUALITY, COL, calm } from './config.js';
-import { STAGES, LINES, COUNTERS, T, tnt, opt, storeOpt } from './rules.js';
+import { STAGES, LINES, COUNTERS, POWERS, T, tnt, opt, storeOpt } from './rules.js';
 import { createPlanet } from './planet.js';
 import { createStructures } from './structures.js';
 import { createFleet } from './fleet.js';
@@ -47,7 +49,7 @@ async function boot() {
   function play() { A.unlock(); A.resume(); show('play'); I.lock(); last = performance.now(); }
   function start() { cine = null; post.dim = 0; g.reset(); play(); }
   function pause() { if (state !== 'play') return; H.memory(g.net.rows()); show('pause'); A.suspend(); }
-  const openEvo = () => { H.evolution(g.evolution(), g.save.points, id => { if (g.evolve(id)) openEvo(); }); };
+  const tree = createTree(id => { g.evolve(id); openEvo(); }, () => { g.devolve(); openEvo(); }), openEvo = () => tree.show(g.save);
   function act(a) {
     if (a === 'hidden' || a === 'blur') { if (state === 'play') pause(); if (a === 'hidden') A.suspend(); return; }
     if (a === 'escape' || a === 'pause') { if (state === 'play') pause(); else if (state === 'pause' && a === 'pause' || state === 'evolve') play(); return; }
@@ -169,7 +171,7 @@ async function boot() {
   function tune(ms) { acc += ms; if (++cnt < 45) return; const av = acc / cnt, o = pr; acc = cnt = 0; if (av > 21 && pr > .7) { pr = Math.max(.7, pr * .85); good = -6; } else if (av < 17.5 && pr < maxPR && ++good > 3) { pr = Math.min(maxPR, pr * 1.12); good = 0; } if (o !== pr) layout(); }
   function frame(now) { if (!api.auto) return; requestAnimationFrame(frame); const ms = now - last; last = now; if (ms > 0 && ms < 200 && state === 'play') tune(ms); if (state === 'pause' || state === 'evolve') return; const dt = clamp(ms / 1000, 0, .05); step(dt); post.render(dt); }
   // For tools/playtest.py and the console
-  const api = window.game = { auto: true, g, T, gateOpen, step, render: (dt = .016) => post.render(dt), get state() { return state; }, get cine() { return cine; }, scene, camera, renderer, opt, layout,
+  const api = window.game = { auto: true, g, T, POWERS, apply, gateOpen, step, render: (dt = .016) => post.render(dt), get state() { return state; }, get cine() { return cine; }, scene, camera, renderer, opt, layout,
     get s() { return { state, stage: g.stage, time: g.time, energy: g.energy, contain: g.contain, anchors: g.anchorsUp(), relays: g.relaysUp(), citadel: S.citadel.alive, ships: F.aliveCount, killed: g.stats.ships, rams: g.stats.rams, best: g.stats.bestPass, topV: g.stats.topV, missed: g.stats.missed, tethers: g.tethers, tracked: g.trackedNow, inside: g.inside, v: g.vel.length(), pos: g.pos.toArray(), act: Object.keys(g.net.act), used: g.net.used, points: g.save.points, end: g.end, level: g.save.level, pain: g.pain, strikes: g.strike.best, focus: g.strike.focus, run: !!g.strike.run, wake: !!g.strike.wake, lance: g.lance, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; },
     aim(p) { g.quat.setFromRotationMatrix(new THREE.Matrix4().lookAt(g.pos, p, UP)); I.dx = I.dy = 0; }, look(x, y) { I.dx -= x; I.dy += y; } };
 
