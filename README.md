@@ -51,7 +51,7 @@ Everything is in `prototype/src/`, as plain ES modules:
 | `rules.js`, `config.js` | all balance and text; world layout |
 | `game.js`, `main.js`, `input.js` | the encounter; screens, camera and loop; controls |
 | `strike.js`, `powers.js` | the probe's weapon and what it can place on a target |
-| `fleet.js`, `network.js`, `nerve.js` | ships and formations; how the enemy thinks and learns; how it fears |
+| `fleet.js`, `network.js`, `nerve.js`, `survival.js` | ships and formations; who knows what and how the enemy learns; how it fears; what it does when cut off or losing |
 | `ignition.js` | Core Ignition, the way this planet ends |
 | `planet.js`, `structures.js`, `probe.js`, `fx.js`, `post.js`, `hud.js`, `audio.js` | what you see and hear |
 

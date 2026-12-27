@@ -7,7 +7,7 @@ tuning and findings.
 - [The idea](#the-idea)
 - [The encounter](#the-encounter)
 - [The probe](#the-probe): strike, powers, evolution, energy and containment
-- [The Compact](#the-compact): ships, counters, nerve
+- [The Compact](#the-compact): ships, network, counters, nerve, survival, emergency
 - [Core Ignition](#core-ignition)
 - [Findings for the full game](#findings-for-the-full-game)
 - [Testing](#testing)
@@ -46,10 +46,10 @@ The Compact defends Hespera with the Lattice: no unit fights alone.
    | Target | What it does |
    |---|---|
    | 4 shield anchors | hold the planetary shield |
-   | 3 command relays | coordinate the formations around them and feed the anchors; any two feed the Citadel. A fed target takes 45% damage |
+   | 3 command relays | link the formations around them to the [network](#network) and feed the anchors; any two feed the Citadel. A fed target takes 45% damage |
    | Citadel | aims the lance and runs their learning |
    | Wardens | hold you with tethers |
-   | Carriers | launch reinforcements |
+   | Carriers | launch reinforcements, link and refit formations near them |
 
 4. **Last stand.** Once the shield is down or breached, the rest of the fleet masses over a core tap. Wardens hold a dome over the taps,
    the Aegis, until only two are left or you strike it above 35,000 m/s.
@@ -119,19 +119,32 @@ nothing holds you.
 | Bulwark | pale gold plate in tight walls | from behind, Slip or Turn |
 | Sapper | pulsing red cage that lunges at you | a pulse sets it off, and its neighbours with it |
 
+### Network
+
+A formation is **linked** while the relay of its region lives, or within 14 km of any living relay, carrier or the Citadel (`network.js`).
+
+| | Linked | Cut off |
+|---|---|---|
+| Where you are | shared: relays see 70 km, the Citadel 95 km, everyone else 26 km, nobody through the planet | only what it sees itself, otherwise the last place it was told |
+| Counters | gets each new one, loses each withdrawn one | keeps what it had |
+| What it learns about you | counts at once | kept to itself, reported when it is linked again |
+| Fighting | volleys, shells, massed flank | loose ranks, single shots, one lone attack at a time |
+
+Relays, carriers and the Citadel always reach each other. That is the one simplification.
+
 ### Counters
 
-They learn only while a unit is near enough to see you, pay for each counter, keep at most two active, and withdraw one that does not work.
+They learn only while a linked unit is near enough to see you, pay for each counter, keep at most two active, and withdraw one that does not work.
 
 | Habit | Counter | Effect | Opening |
 |---|---|---|---|
 | Hitting ships | Reactive plating | impacts x0.6, each ship costs energy | plated ships fire less |
-| Long lines | Interdiction | 45% of the time to think | destroy any relay to end it |
+| Long lines | Interdiction | 45% of the time to think | destroy any relay to end it; needs a living relay |
 | Straight runs | Debris curtains | clouds in your lane | go around, or pulse |
 | Weaving | Pattern fire | shots lead your turns | slower fire |
 | Same direction | Massed flank | formations gather there | the other sides are open |
 
-Without the Citadel they learn much more slowly. Half of what they learned carries into the next run.
+Without the Citadel they learn much more slowly, and with no relay, carrier or Citadel left not at all. Half of what they learned carries into the next run.
 
 ### Nerve
 
@@ -142,10 +155,37 @@ recovers slowly, and faster while you are nearly contained.
 |---|---|
 | Steady | hold formation, fire volleys |
 | Shaken | loosen, fire single shots, back away after each strike |
-| Broken, running | flee for about 26 seconds, then rally |
-| Broken, last run | turn round and blow themselves up around you for 14 containment. Cut them down first |
+| Broken, running | flee for about 26 seconds, then rally. With nobody in command nearby they stay shaken |
+| Broken, last run | turn round and blow themselves up around you for 14 containment. Cut them down first. Two at most at once, and only at a probe they can see |
 
 Whoever is still running when the last stand begins comes back for it. From then on, half of those that break choose the last run.
+
+### Survival
+
+One plan per formation, decided every 0.7 s (`survival.js`).
+
+| Plan | When | What it does |
+|---|---|---|
+| Protect | cut off, steady, over half its ships, its structure still stands | stays with it. In the last stand it covers the core tap nearest to itself |
+| Regroup | cut off with nothing to guard, or too weak | makes for the nearest relay, carrier or Citadel and fights under it |
+| Refit | linked, 35% of its ships left | falls back to a carrier, which fills it up instead of launching a new formation |
+| Evacuate | the planet is lost: seed planted, or shield, relays and Citadel all gone | two frightened formations leave with each carrier |
+
+Carriers follow the same logic: they reinforce, go to meet ships that regroup on them (and launch nothing meanwhile), and finally evacuate.
+
+### Emergency
+
+The marks above the small network picture. Each step follows from an event and never goes back.
+
+| Level | Event |
+|---|---|
+| 1 Unknown contact | they track you |
+| 2 Hostile | you destroyed a ship or passed the pickets |
+| 3 Under attack | a relay, anchor or the Citadel is hit, or the shield breached |
+| 4 Command lost | the Citadel or the last relay is gone |
+| 5 Planet lost | the shield no longer protects it |
+
+Whoever is dead does not talk on the radio. Someone else says it, or nobody.
 
 ## Core Ignition
 
@@ -190,7 +230,9 @@ Losing all three ends the run. Inside the planet the battle outside waits, and c
 7. **Collision needs a shock front, not a ship-sized radius.** At strike speed a small radius hit almost nothing. 420 m takes dozens of ships
    in one pass. Hollow structures need a wider one still, or the probe slips through their middle.
 8. **Formation logic is cheap.** 2,560 steered ships cost under 1 ms of CPU per frame in the test container.
-9. **Test the rule, not only the win.** Shield walls did nothing for several versions while every pilot kept winning.
+9. **Test the rule, not only the win.** Shield walls did nothing for several versions while every pilot kept winning. The price of plating,
+   fewer shots, did nothing either: volleys grew as they became rarer.
+10. **Look for what the enemy knows by accident.** It picked what to defend by reading the player's own target selection.
 
 ## Testing
 
@@ -207,9 +249,10 @@ Losing all three ends the run. Inside the planet the battle outside waits, and c
 | `fps` | flight within 10 m and strikes within 200 m between 30 and 144 fps |
 | `steer` | look speed does not depend on the screen; aim assist lets go |
 | `nerve` | who gets frightened, runs, returns and makes a last run |
+| `network` | who knows what, survival plans, carriers, emergency levels, radio, the price of plating. Fixed dice, same result every time |
 
-On 27 December 2026 all of them passed. The planning pilots won in 3.5 to 4 minutes; naive was still flying when its run was stopped. Pilots aim much faster
-than a person.
+On 27 December 2026 all of them passed. The planning pilots won in 3 to 4.5 minutes; naive was still flying when its run was stopped. Pilots aim much faster
+than a person, and say nothing about whether a person can read any of this.
 
 In the browser console, `game.s` returns the current state.
 
@@ -220,10 +263,12 @@ In the browser console, `game.s` returns the current state.
 **Missing from the guideline:** other worlds and doctrines, the other nine deletion methods, counters that answer the powers.
 
 **Simplified against the [architecture](architecture.md):** one simulation tier for all ships, no power or logistics layer in the defense
-network, one evolution currency instead of three, and observations shared by the whole network at once.
+network, one evolution currency instead of three, and relays, carriers and Citadel that always reach each other.
 
 **To decide:**
 
 - Is an encounter this short acceptable? The target was 10 to 15 minutes.
 - Are last runs too harsh for people? Lower `vow` and `vowHold` if so.
 - How strong should flight assist be on PC?
+- Do people notice that a formation is cut off, regrouping or falling back? Its label and the count under the objective say so.
+- Counters to the four powers wait until this has been played by people.

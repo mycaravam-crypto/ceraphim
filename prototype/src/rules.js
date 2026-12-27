@@ -36,7 +36,13 @@ export const T = {
     own: .9, seen: .3, sight: 16000, massacre: 45, fall: .1,       // lost for its own dead, for a strike it saw (m; ships for full effect), for each structure
     mend: .012, hope: .03, hopeAt: 55, rallied: .7,              // regained per second, more while the probe is nearly contained; nerve after rallying
     recoil: 3200, recoilTime: 5, recoilFrom: 22000, flee: 45000, run: 26, quiet: 25, // m and s; quiet: seconds between messages
-    vow: .22, vowLast: .5, vowReach: 480, vowHold: 14 },          // chance to turn back instead of running, and in the last stand; m; containment
+    alone: .45,                                                  // nerve after running, with nobody in command nearby
+    vowMax: 2, vow: .22, vowLast: .5, vowReach: 480, vowHold: 14 },          // chance to turn back instead of running, and in the last stand; m; containment
+  // Who hears whom, and what the ones cut off do. m unless noted
+  net: { sight: 26000, relaySight: 70000, citadelSight: 95000,   // how far a formation, a relay and the Citadel see the probe
+    local: 14000, flagship: .8,                                  // how near a relay, carrier or Citadel links a formation; coordination under a carrier or the Citadel
+    reach: 110000, sturdy: .5, bold: .75, relief: .15,            // farthest it goes to regroup; share of ships to stay and guard; nerve to attack alone; nerve regained when linked again
+    battered: .35, escort: 2, hurry: 700 },                      // share of ships left to fall back for a refit; formations leaving with each carrier; m/s of a carrier in a hurry
   // Core Ignition, the first planetary deletion method. Each shaft trades length against how long its seed takes.
   ign: {
     taps: [
@@ -153,6 +159,10 @@ export const LINES = {
   over: ['Defense analysis', 'It always comes straight in. Fill the lane.'],
   strafe: ['Defense analysis', 'It weaves in a pattern. Model it.'],
   vector: ['Defense analysis', 'Same direction every time. Mass there.'],
+  siege: ['Ring Authority', 'It is not passing through. It is taking us apart.'],
+  regroup: ['Squadron lead', 'No orders on any channel. Find a flag and form on it.'],
+  rejoin: ['Squadron lead', 'We hear you again. Tell us where to stand.'],
+  evac: ['Compact Fleet', 'Carriers, stop launching. Load everyone you can and go.'],
   fail: ['Defense analysis', 'That did nothing. Pull it back.'],
   echo: ['Lattice Control', 'Contact is there. No, there. Which one is it?'],
   well: ['Lattice Control', 'We are losing whole wings. They are falling. Into what?'],
@@ -160,6 +170,14 @@ export const LINES = {
   buried: ['Core Survey', 'All three shafts are down. It has no way in.'],
   end3: ['Hespera, open channel', 'Is anyone']
 };
+
+// Said instead when whoever would have spoken is gone
+Object.assign(LINES, {
+  last_: ['Squadron lead', 'Nobody is giving orders. Get between it and the core.'],
+  crew_: ['Core Survey', 'Anyone with a cutter: collapse that shaft. Please.'],
+  grow3_: ['Hespera, open channel', 'If you can fly, take people. Anyone you can reach.']
+});
+export const LAST_WORDS = ['relays', 'citadel', 'wdown', 'aegis0', 'cdown']; // about their own loss, so these are still heard
 
 // ---------- Save ----------
 const KEY = 'ceraphim-04';
