@@ -130,7 +130,7 @@ export const LINES = {
   aegis: ['Warden Second', 'All wardens, raise the Aegis. This is the last thing we have.'],
   aegis0: ['Warden Second', 'The Aegis is gone. God help Hespera.'],
   sapper: ['Squadron lead', 'Sappers, let it hit you.'],
-  chain: ['Gunnery', 'It gets faster when it hits us. Get out of its way.'],
+  streak: ['Gunnery', 'It gets faster when it hits us. Get out of its way.'],
   flinch: ['Squadron lead', 'Hold your places. Hold... why is everyone moving back?'],
   broke: ['Picket lead', 'I am not doing this. I have a daughter. I am not doing this.'],
   vow: ['Squadron lead', 'We have seen how it ends. Turn us around.'],

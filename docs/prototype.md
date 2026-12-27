@@ -98,8 +98,9 @@ back slowly, and faster while the probe is nearly contained: seeing it held give
 Bulwarks have the most grit, darts the least. Whoever is still running when the last stand begins comes back for it, and half of those that
 break from then on choose the last run. Cutting crews never break. `python tools/playtest.py nerve` checks these rules.
 
-In six pilot runs about a third of all formations were shaken at any time, 20 to 38 broke per run and 6 to 18 of those made a last run. Wins and
-run times matched `main` (six of six each, 3 to 4 minutes); containment caused was about 40% higher.
+In 13 pilot runs 20 to 41% of all formations were shaken on average, 20 to 39 broke per run and 6 to 20 of those made a last run. It makes the
+fight harder: containment caused averaged 127, against 72 in 14 runs without nerve, and the pilots won 12 of 13 instead of 14 of 14. Run times
+stayed at 3 to 4.5 minutes. `vow` and `vowHold` are the numbers to lower if last runs prove too much for people.
 
 ## What changed from 0.3, and why
 
