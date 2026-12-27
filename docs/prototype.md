@@ -156,6 +156,18 @@ They learn only while a unit that can report is near enough to see you, pay for 
 | Weaving | Pattern fire | shots lead your turns | slower fire |
 | Same direction | Massed flank | formations gather there | the other sides are open |
 
+Your powers get an answer too, but only after two uses in the same run that somebody could report. All four reach linked formations or fed
+stations only, so cutting a relay is always a way out. While you plan, the power's name on the line says whether the target has the answer.
+
+| Power | Counter | Effect | Opening |
+|---|---|---|---|
+| Slip | Catch nets | slipping through a formation adds 8 containment instead of taking 25 off; it still gets you through | no closing shells; stations have no nets |
+| Mass | Shock bracing | a station fed by a relay takes half | the relay takes the other half, up to 55% of its strength |
+| Gravity well | Open order | ships resist the pull; about 40% as many are crushed | shield walls have gaps, go straight through |
+| Turn | Challenge codes | a turned formation lasts 40% of its time | everyone checks first and fires a third less |
+
+They announce every counter on the radio seven seconds before it works.
+
 Without the Citadel they learn much more slowly, and without any relay not at all. Half of what they learned carries into the next run.
 
 ### Nerve
@@ -245,6 +257,7 @@ Losing all three ends the run. Inside the planet the battle outside waits, and c
 9. **Test the rule, not only the win.** Shield walls did nothing for several versions while every pilot kept winning. The price of plating,
    fewer shots, did nothing either: volleys grew as they became rarer.
 10. **Look for what the enemy knows by accident.** It picked what to defend by reading the player's own target selection.
+11. **A counter needs a test of its size.** Ships that felt 40% of a gravity well all died anyway, and warnings were lost whenever the radio was busy.
 
 ## Testing
 
@@ -263,6 +276,7 @@ Losing all three ends the run. Inside the planet the battle outside waits, and c
 | `tree` | every node can be reached, every passive changes a rule, taking all back restores them |
 | `network` | who can report, who gets orders and countermeasures, what a cut off formation does |
 | `nerve` | who gets frightened, runs, returns and makes a last run |
+| `counters` | power counters: earned, announced, never a full stop, and each opening is real |
 | `survival` | shared contact, reports, survival plans, carriers, emergency levels, radio, the price of plating. Fixed dice, same result every time |
 
 On 27 December 2026 all of them passed. The planning pilots won in 2.7 to 4.3 minutes; naive was still flying when its run was stopped. Pilots aim much faster
@@ -274,7 +288,7 @@ In the browser console, `game.s` returns the current state.
 
 **Never tested:** a person playing, a real phone or graphics card, sound, and threat levels above 2. Difficulty is therefore a guess.
 
-**Missing from the guideline:** other worlds and doctrines, the other nine deletion methods, counters that answer the powers.
+**Missing from the guideline:** other worlds and doctrines, the other nine deletion methods.
 
 **Simplified against the [architecture](architecture.md):** one simulation tier for all ships, no power or logistics layer in the defense
 network, one evolution currency instead of three, and relays, carriers and Citadel that always reach each other.
@@ -285,4 +299,4 @@ network, one evolution currency instead of three, and relays, carriers and Citad
 - Are last runs too harsh for people? Lower `vow` and `vowHold` if so.
 - How strong should flight assist be on PC?
 - Do people notice that a formation is cut off, regrouping or falling back? Its label and the count under the objective say so.
-- Counters to the four powers wait until this has been played by people.
+- Are the power counters noticed, and do they change what people do? Their numbers (`T.answer`) come from tests, not from play.

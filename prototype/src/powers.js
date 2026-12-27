@@ -2,7 +2,7 @@
 // and takes effect when the probe gets there. strike.js decides when, this module does it.
 import * as THREE from 'three';
 import { COL, calm } from './config.js';
-import { T, POWERS } from './rules.js';
+import { T, POWERS, ANSWER } from './rules.js';
 
 const V = () => new THREE.Vector3(), a = V(), b = V(), clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
@@ -14,10 +14,13 @@ export function createPowers(g, scene) {
     refuse(id, x) { return x.e?.type === 'tap' ? 'Not on a core tap' : POWERS[id].only === 'fleet' && !x.f ? 'Only on a formation' : ''; },
     reset() { for (const w of wells) scene.remove(w.m); wells.length = crush.length = 0; },
     fire(x, p) {
+      const met = g.net.answered(x.p, x); g.net.see(ANSWER[x.p], T.answer.seen);
       if (x.p === 'well') open(p);
-      else if (x.p === 'turn') { F.subvert(x.f, T.turnTime); X.shock(p, x.f.radius * 1.4, 1.2, COL.probe); A.play('scanDone'); g.radio('turned', 20, true); }
+      else if (x.p === 'turn') { F.subvert(x.f, T.turnTime * (met ? T.answer.codes : 1)); X.shock(p, x.f.radius * 1.4, 1.2, COL.probe); A.play('scanDone'); g.radio('turned', 20, true); }
       else if (x.p === 'slip') { // out of reach for a moment: whatever held the probe holds nothing
-        for (const w of g.S.wardens) if (w.tether) { w.tether = false; A.play('tetherBreak'); } g.contain = Math.max(0, g.contain - T.slipFree); X.shock(p, 700, .7, COL.probe); A.play('gate'); }
+        for (const w of g.S.wardens) if (w.tether) { w.tether = false; A.play('tetherBreak'); }
+        if (met) { const n = Math.max(0, Math.min(T.answer.netHold, T.answer.netMax - g.contain)); g.contain += n; g.pain += n; H.say('Nets. Slip through a station, or a formation that is cut off', 2.6, 'danger'); } else g.contain = Math.max(0, g.contain - T.slipFree);
+        X.shock(p, 700, .7, met ? COL.amber : COL.probe); A.play('gate'); }
       else if (x.p === 'mass') { X.shock(p, 3200, 1.1, COL.ember); A.play('bigRam', { k: 1.3 }); g.shake = 1; }
     },
     update(dt) {
