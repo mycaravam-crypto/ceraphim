@@ -10,10 +10,11 @@ export function createNetwork(g) { // g: the game object, see game.js
     mem: {}, raw: {}, act: {}, used: [], budget: 100, plan: null, planT: 0, evalT: 0, curtT: 0, thinkT: 0, launchT: 0, watched: false, last: null,
     approach: new THREE.Vector3(),
     see(k, n) { if (!N.watched) return; N.mem[k] = Math.min(1, N.mem[k] + n); N.raw[k] = (N.raw[k] || 0) + n; },
-    mult: k => (N.act.impact ? (k === 'impact' ? .6 : 1.6) : 1) * (N.act.bolt ? (k === 'bolt' ? .45 : 1.35) : 1),
+    mult: () => N.act.impact ? .6 : 1,
+    lift(k) { if (N.act[k]) { drop(k); g.H.say(`${COUNTERS[k].name} is gone`, 2, 'good'); } },
     rows: () => Object.keys(OBS).map(k => ({ name: OBS[k], v: N.mem[k], counter: N.act[k] ? COUNTERS[k].name : '' }))
   };
-  const dress = () => g.F.setLook({ plated: !!N.act.impact, coated: !!N.act.bolt });
+  const dress = () => g.F.setLook({ plated: !!N.act.impact });
   const drop = k => { delete N.act[k]; dress(); };
 
   N.reset = save => {
@@ -78,10 +79,9 @@ export function createNetwork(g) { // g: the game object, see game.js
       if ((N.launchT -= dt) <= 0) { N.launchT = T.launchGap / (1 + .15 * (g.save.level - 1)); for (const c of S.carriers) if (c.alive && F.aliveCount < g.q.ships - g.unit * 2) { const e = g.goal() || S.taps[0]; add(g.unit, c.pos, 'swarm', 'reserve', 'screen', e.pos, 1100, e.pos, ['dart', 'bulwark', 'dart', 'sapper'][N.wave++ % 4]); } }
     }
     if ((N.thinkT -= dt) > 0) return; N.thinkT = .7;
-    if (g.stage === 0) return;
+    if (g.stage === 0 || g.ig.phase === 'escape') return;
     if (g.stage === 1 && !N.lane) { N.lane = true; for (const f of F.formations) if (f.lane) F.order(f, 'screen', { guard: ZERO, dist: f.lane }); }
-    if (g.ign.state === 'gone') return;                                 // nobody holds a line any more
-    const near = F.formations.filter(f => f.alive > 3 && !f.subverted && !f.crew).map(f => [f.center.distanceTo(g.pos), f]).sort((x, y) => x[0] - y[0]);
+    const near = F.formations.filter(f => f.alive > 3 && !f.subverted && !f.cut).map(f => [f.center.distanceTo(g.pos), f]).sort((x, y) => x[0] - y[0]);
     if (g.stage === 3) {
       const tap = g.nearTap(), out = a.copy(tap.pos).normalize(); let i = 0;
       for (const [, f] of near) { if (f.last) continue; f.last = true; const d = WORLD.shieldR + 1500 + (i % 5) * 1500; F.order(f, 'wall', { at: out.clone().multiplyScalar(d).add(b.randomDirection().multiplyScalar(350 + i * 55)), normal: out.clone(), r: 900 }); i++; }
@@ -104,6 +104,6 @@ export function createNetwork(g) { // g: the game object, see game.js
     const e = f.guard && g.S.all.find(x => x.pos === f.home); if (f.tag === 'vanguard') return g.F.order(f, 'screen', { guard: (g.goal() || g.S.citadel).pos, dist: 7000 });
     const to = e && e.alive ? e : g.goal(); if (to) { f.home = to.pos; g.F.order(f, 'screen', { guard: to.pos, dist: to.type === 'citadel' ? 11000 : 5200 }); }
   }
-  N.rally = () => { for (const f of g.F.formations) if (f.alive && !f.busy && !f.crew) { f.flank = false; const e = g.S.all.find(x => x.pos === f.home); if (e && !e.alive) back(f); } };
+  N.rally = () => { for (const f of g.F.formations) if (f.alive && !f.busy && !f.cut) { f.flank = false; const e = g.S.all.find(x => x.pos === f.home); if (e && !e.alive) back(f); } };
   return N;
 }

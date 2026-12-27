@@ -2,29 +2,44 @@
 
 export const T = {
   // The probe. Nothing the Compact flies reaches its cruise speed.
-  cruise: 2000, over: 9000, accel: 2.4, overAccel: 1.55,        // flight assist on: m/s, and how fast it gets there (1/s)
+  cruise: 2000, over: 30000, accel: 2.4,                        // m/s flying, m/s in a strike, and how fast cruise is reached (1/s)
   // Steering, flight assist on. grip: how fast the path follows the nose (1/s). Turning keeps speed; only reversing gives it up.
-  grip: 6, overGrip: 4.2, turnMax: 4.6,                         // turnMax: fastest look, rad/s
-  carve: 1.25, carveSave: .45,                                  // overdrive: rad/s that sideways input turns you; share of overdrive's cost a hard turn saves
-  free: { acc: 1500, overA: 6500, top: 5000, over: 13000 },     // flight assist off: pure momentum
+  grip: 6, turnMax: 4.6,                                        // turnMax: fastest look, rad/s
+  free: { acc: 1500, top: 5000 },                               // flight assist off: pure momentum
   mass: 2000,                                                   // kg
-  energy: 100, regen: 13, overDrain: 11, boltCost: .8, scanCost: 8, pulseCost: 24, snapCost: 8,
-  reserve: .45,                                                 // auto-fire never spends below this: that is overdrive's share
+  energy: 100, regen: 13, scanCost: 8, pulseCost: 24, snapCost: 8,
   restart: 24,                                                  // energy needed to leave starvation
   pulseR: 2700, pulseGap: 3, snapGap: 4,
   pierce: 2500, ramShip: 1100, shock: 270,                                 // above these the probe goes straight through
   harvest: .55,                                                 // energy taken from every ship rammed
-  // Structure in tonnes of TNT. 2 t of probe carry 1 t at cruise and 19 t at 9,000 m/s.
-  hp: { anchor: 42, relay: 24, citadel: 88, warden: 15, carrier: 28 },
+  // Structure in tonnes of TNT. 2 t of probe carry 1 t at cruise and 215 t at 30,000 m/s.
+  hp: { anchor: 467, relay: 267, citadel: 978, warden: 167, carrier: 311 },
+  toll: { anchor: .75, relay: .85, citadel: .7, warden: .95, carrier: .8 },  // speed left after going through one
   cap: { anchor: .4, relay: .55, citadel: .22, warden: 1, carrier: .6 },   // most one impact can take from an intact target
   weakR: 800, weakMul: 2, analyzedMul: 1.35,
-  bolt: 14000, boltDmg: .11, fireGap: .1, gun: 9500,
-  breach: [0, 7000, 7900, 9600, 11200],                         // m/s to go through the shield, by anchors alive
+  // The strike. focus: s of thought, crawl: how fast the battle moves meanwhile, interdict: share of thought left under that counter
+  focus: 5, crawl: .035, interdict: .45, strikeMax: 6, strikeCost: 7,          // targets per strike, energy per target
+  strikeReach: 60000, strikeShock: 420, dash: 12000, dashGap: 4, // m to a formation, m around the probe, m without a target, s between dashes on no energy
+  glide: 5,                                                                    // how fast the probe sheds its speed after a strike (1/s): v / glide is the distance it flies past
+  strikeHarvest: .06, strikeGrip: 900, wallCost: 16,                           // energy from each ship on the line; m around the probe for the structure you aimed at, so a hollow one is still hit; energy for running into a wall of shields
+  breach: [0, 23300, 26300, 32000, 37300],                   // m/s to go through the shield, by anchors alive
   linked: .45,                                                  // share of damage that gets through while a relay feeds the target
-  chainTime: 4, chainStep: .006, chainMax: .3,                  // each ship rammed in a row adds to overdrive's top speed
+  chainTime: 4, chainStep: .006, chainMax: .3,                  // each ship rammed in a row adds to the speed of the next hit
   sapDrain: 9, sapHold: 5, sapGap: .25, sapR: 430,              // ramming a sapper; how far one sets off the next
-  aegisMin: 3, aegisBreak: 10500,                               // wardens needed to hold the dome; m/s that goes through it anyway
-  tap: 6300,                                                    // m/s to go through the planet
+  aegisMin: 3, aegisBreak: 35000,                               // wardens needed to hold the dome; m/s that goes through it anyway
+  // Core Ignition, the first planetary deletion method. Each shaft trades length against how long its seed takes.
+  ign: {
+    taps: [
+      { name: 'Short shaft', depth: 21000, gates: 5, hold: 58, spin: .7, weak: 1 },
+      { name: 'Deep shaft', depth: 30000, gates: 8, hold: 42, spin: 1, weak: 1 },
+      { name: 'Old, cracked shaft', depth: 25000, gates: 6, hold: 36, spin: 1.3, weak: 1.6 }   // weak: how much faster crews cut it
+    ],
+    radius: 420, slow: 1900, fast: 4200, burn: 9, look: 900, side: 760,   // m, m/s, energy per second, m per radian, m/s
+    smash: 15, clean: 5,                                         // energy: breaking a gate costs, passing one clean pays
+    crews: 2, crewGap: 8, cut: 3.4, rout: .45, mend: 1.2, keep: .4, bold: .7,   // crews at once, s between them, shaft lost per second and crew, share left when one gives up; share of the growth a lost shaft leaves; how much faster crews cut after each one
+    glow: 4.2, escape: 14, escapeRate: .272, clear: 120000        // breakup clock at the point of no return, s to get out, its speed until then, m from the centre
+  },
+  tap: 21000,                                                   // m/s to go through the planet
   // The Compact. Fast rounds, slow turning: a gun follows only a limited angular speed (rad/s).
   slug: 4300, track: { ship: .5, gun: .36, lance: .1 }, spread: .006,
   slugDrain: 1.5, slugHold: .9, starvedHold: 1.9,              // what one round costs you: energy, containment
@@ -34,12 +49,7 @@ export const T = {
   shellHold: 3.2, debrisHold: 5,
   holdRate: 10, holdBurst: 40,                                  // however much hits you, containment climbs no faster than this per second, after one burst
   release: 8, releaseAfter: 1.3,                                // containment lost per second once nothing holds you
-  launchGap: 38,
-  // Core Ignition. rate: share of the way to the core per second and seed; each further seed adds a little less (share).
-  ignite: { rate: .02, share: .08, surveyed: 1.3, cool: .012,   // surveyed: a tap you scanned burns faster; cool: lost per second without a seed
-    firstCrew: 5, crewGap: 11, crewFrom: 14000, crewReach: 3400, crewBreak: .55, // crewBreak: a crew gives up below this share of its ships
-    chokeTime: 11, recover: .12, restrike: .6, goneTime: 7,   // seconds to quench a seed; seconds between the point of no return and the end
-    relief: 30, refund: 35 }                                    // what breaking a crew gives back: containment, energy
+  launchGap: 38
 };
 export const tnt = v => .5 * T.mass * v * v / 4.184e9;
 
@@ -47,19 +57,19 @@ export const STAGES = [
   ['Arrival', 'They have seen something. They do not know what.'],
   ['Interception', 'First contact with the Compact of Hespera.'],
   ['The Lattice', 'No unit here fights alone. Break what connects them.'],
-  ['Last stand', 'Everything they have left is between you and the core.'],
+  ['Last stand', 'Read a shaft, dive it, and light the core.'],
   ['', '']
 ];
 
 // ---------- Evolution. The exterior never changes. ----------
 export const EVOS = [
   { id: 'snap', domain: 'Propulsion', name: 'Vector snap', cost: 1, text: 'Turn all momentum to where you look, at once. Breaks a lance lock.' },
-  { id: 'deep', domain: 'Propulsion', name: 'Deep overdrive', cost: 2, need: 'snap', text: 'Overdrive reaches 11,900 m/s. Enough for an intact shield.' },
+  { id: 'deep', domain: 'Propulsion', name: 'Deep strike', cost: 2, need: 'snap', text: 'You strike at 39,600 m/s. Enough for an intact shield.' },
   { id: 'chain', domain: 'Material', name: 'Momentum transfer', cost: 1, text: 'Every ship you ram takes its neighbours with it.' },
-  { id: 'skin', domain: 'Material', name: 'Strong-force skin', cost: 2, need: 'chain', text: 'Rounds no longer cost energy. Plating no longer stops you.' },
-  { id: 'wake', domain: 'Physics', name: 'Gravity wake', cost: 1, text: 'Overdrive tears nearby ships out of formation behind you.' },
+  { id: 'skin', domain: 'Material', name: 'Strong-force skin', cost: 2, need: 'chain', text: 'Rounds no longer cost energy. Plating and shield walls no longer stop you.' },
+  { id: 'wake', domain: 'Physics', name: 'Gravity wake', cost: 1, text: 'What you pass tears nearby ships out of formation.' },
   { id: 'crush', domain: 'Physics', name: 'Singular pulse', cost: 2, need: 'wake', text: 'The pulse crushes everything close instead of pushing it.' },
-  { id: 'multi', domain: 'Cognition', name: 'Parallel targeting', cost: 1, text: 'Four bolts at four targets, every shot.' },
+  { id: 'multi', domain: 'Cognition', name: 'Parallel thought', cost: 1, text: 'Three more targets in every strike.' },
   { id: 'insight', domain: 'Cognition', name: 'Structural insight', cost: 2, need: 'multi', text: 'Every target is analyzed on sight. Weak points take double.' },
   { id: 'subvert', domain: 'Influence', name: 'Subversion', cost: 1, text: 'Scan a formation and it turns on its own for 25 seconds.' },
   { id: 'echo', domain: 'Influence', name: 'False echo', cost: 2, need: 'subvert', text: 'The pulse leaves an echo. For 9 seconds they fight that instead.' }
@@ -67,13 +77,13 @@ export const EVOS = [
 
 // ---------- Adaptation: each counter answers one habit and opens another ----------
 export const COUNTERS = {
-  impact: { name: 'Reactive plating', cost: 35, value: 1.05, tell: 'Ramming ships costs energy. Bolts bite deeper.' },
-  bolt: { name: 'Ablative coating', cost: 25, value: .9, tell: 'Bolts weaker. Impacts hit harder.' },
+  impact: { name: 'Reactive plating', cost: 35, value: 1.05, tell: 'Every ship you hit costs energy. Plated ships fire less.' },
+  chain: { name: 'Interdiction', cost: 30, value: 1, tell: 'Less time to think. Any relay you destroy ends it.' },
   over: { name: 'Debris curtains', cost: 30, value: 1.1, tell: 'The straight lane is mined. Go around, or pulse.' },
   strafe: { name: 'Pattern fire', cost: 25, value: .8, tell: 'They lead your turns, but fire slower.' },
   vector: { name: 'Massed flank', cost: 20, value: 1, tell: 'Your usual side is full. The others are open.' }
 };
-export const OBS = { impact: 'Kinetic impacts', bolt: 'Energy weapon', over: 'Overdrive runs', strafe: 'Evasion pattern', vector: 'Approach direction' };
+export const OBS = { impact: 'Kinetic impacts', chain: 'How you plan', over: 'Long straight runs', strafe: 'Evasion pattern', vector: 'Approach direction' };
 
 // ---------- Intercepted traffic ----------
 export const LINES = {
@@ -99,7 +109,17 @@ export const LINES = {
   breach: ['Ring Authority', 'It is under the shield. It is under the shield.'],
   open: ['Ring Authority', 'Shield is down. All of it.'],
   last: ['Compact Fleet', 'To every ship: put yourself between it and the core.'],
-  taps: ['Core Survey', 'If it puts something down a tap, we have minutes. Guard them.'],
+  taps: ['Core Survey', 'The taps go all the way down. Does it know that?'],
+  dive: ['Core Survey', 'It is in the shaft. Close the gates. Close all of them.'],
+  deep: ['Core Survey', 'Nothing survives down there. It is speeding up.'],
+  seeded: ['Core Survey', 'It left something in the core. The core is getting brighter.'],
+  crew: ['Compact Fleet', 'Cutting crews, collapse that shaft. Bury it.'],
+  grow1: ['Core Survey', 'Mantle temperature is off the scale. All stations.'],
+  grow2: ['Ring Authority', 'We can see it from the ring. The seas are glowing.'],
+  grow3: ['Compact Fleet', 'All ships, take people. Anyone you can reach.'],
+  sealed: ['Core Survey', 'The shaft is closed. It is still warm. Why is it still warm?'],
+  noreturn: ['Core Survey', 'It feeds itself now. There is nothing left to close.'],
+  families: ['Hespera, open channel', 'Do not wait for us. Go.'],
   linked: ['Lattice Control', 'Relay is feeding the anchor. The plating holds.'],
   aegis: ['Warden Second', 'All wardens, raise the Aegis. This is the last thing we have.'],
   aegis0: ['Warden Second', 'The Aegis is gone. God help Hespera.'],
@@ -107,32 +127,26 @@ export const LINES = {
   chain: ['Gunnery', 'It gets faster when it hits us. Get out of its way.'],
   low: ['Lattice Control', 'It is slowing. It can be held. Again.'],
   impact: ['Defense analysis', 'It is the weapon. Plate everything.'],
-  bolt: ['Defense analysis', 'Its light burns. Coat the hulls.'],
+  chain: ['Defense analysis', 'Before it moves, it plans. Take that second away.'],
   over: ['Defense analysis', 'It always comes straight in. Fill the lane.'],
   strafe: ['Defense analysis', 'It weaves in a pattern. Model it.'],
   vector: ['Defense analysis', 'Same direction every time. Mass there.'],
   fail: ['Defense analysis', 'That did nothing. Pull it back.'],
   echo: ['Lattice Control', 'Contact is there. No, there. Which one is it?'],
   turned: ['Squadron lead', 'Cease fire, we are friendly! Cease fire!'],
-  seed: ['Core Survey', 'It left something in the shaft. It is going down.'],
-  crew: ['Core Survey', 'Quench crews to the tap. Flood it. Flood all of it.'],
-  snuffed: ['Core Survey', 'It is out. It is out. Seal the shaft before it comes back.'],
-  half: ['Core Survey', 'The mantle is lit. We can see it from the surface.'],
-  gone: ['Core Survey', 'It feeds itself now. There is nothing left to flood.'],
-  end1: ['Hespera Orbital', 'Every city on the night side just lit up.'],
-  end2: ['Core Survey', 'It is not coming from above. It is us. It is the ground.'],
+  buried: ['Core Survey', 'All three shafts are down. It has no way in.'],
   end3: ['Hespera, open channel', 'Is anyone']
 };
 
 // ---------- Save ----------
 const KEY = 'ceraphim-04';
-export const fresh = () => ({ v: 4, level: 1, worlds: 0, best: 0, points: 0, evo: {}, mem: { impact: 0, bolt: 0, over: 0, strafe: 0, vector: 0 } });
+export const fresh = () => ({ v: 4, level: 1, worlds: 0, best: 0, points: 0, evo: {}, mem: { impact: 0, chain: 0, over: 0, strafe: 0, vector: 0 } });
 export function load() {
   const s = fresh();
   try { const o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (o && o.v === 4) { Object.assign(s, o); s.mem = Object.assign(fresh().mem, o.mem); } } catch (e) {}
   return s;
 }
 export const store = s => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} };
-export const opt = { auto: matchMedia('(pointer:coarse)').matches, assist: true, chase: false, inv: false, snd: true, sens: 1, low: matchMedia('(pointer:coarse)').matches };
+export const opt = { assist: true, chase: false, inv: false, snd: true, sens: 1, low: matchMedia('(pointer:coarse)').matches };
 try { Object.assign(opt, JSON.parse(localStorage.getItem('ceraphim-opt4') || '{}')); } catch (e) {}
 export const storeOpt = () => { try { localStorage.setItem('ceraphim-opt4', JSON.stringify(opt)); } catch (e) {} };

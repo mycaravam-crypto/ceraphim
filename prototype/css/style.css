@@ -40,10 +40,9 @@ b{font-weight:600}
 #hint{transition:opacity .6s}#hint.old{opacity:0}
 #aegis{display:flex;align-items:center;margin-top:8px;font-size:14px;color:#ffc080}#aegis.down{color:var(--ice)}
 #aegis::before{content:"";flex:none;width:54px;height:10px;margin-right:9px;background:linear-gradient(90deg,#ffb067 calc(var(--n)*9px),#cfeaff40 0);-webkit-mask:repeating-linear-gradient(90deg,#000 0 6px,#0000 6px 9px);mask:repeating-linear-gradient(90deg,#000 0 6px,#0000 6px 9px)}
-/* Core ignition: how deep it has burned, and one light per core tap */
-#burn{position:relative;margin-top:9px;padding-top:9px;width:172px;font-size:14px;color:#ffc080;display:flex;justify-content:space-between;align-items:center}#burn[hidden]{display:none}
-#burn::before{content:"";position:absolute;inset:0 0 auto;height:5px;background:linear-gradient(90deg,#ff7a2a var(--p),#cfeaff30 0)}#burn.hit::before{background:linear-gradient(90deg,#dff4ff var(--p),#cfeaff30 0)}
-#burn b{font-weight:600;font-variant-numeric:tabular-nums}#burn p{display:flex;gap:5px}#burn i{width:9px;height:9px;border-radius:50%;border:1.5px solid #cfeaff70}#burn i.lit{background:#ff7a2a;border-color:#ff7a2a}#burn i.hit{background:#dff4ff;border-color:#dff4ff}
+#ignite{margin-top:8px;font-size:14px;font-variant-numeric:tabular-nums}#ignite p{display:flex;align-items:center;gap:10px;margin:0 0 5px}#ignite p[hidden]{display:none}#ignite span{flex:none;width:70px}
+#ignite i{flex:none;width:132px;height:5px;background:linear-gradient(90deg,var(--c,#dff4ff) calc(var(--v)*100%),#cfeaff33 0)}#ignite p.bad{color:#ff9a7a;--c:#ff5a3a}
+.still #iris,.still #motion,.still #marks,.still #corner,.still #abilities,.under #abilities,.under #pulse,.under #scan,.under #snap,.still #prograde,.still #touch{opacity:0!important;transition:opacity .3s}
 #counters{display:flex;flex-wrap:wrap;gap:2px 16px;margin-top:8px;font-size:14px;color:var(--amber)}
 #counters span::before{content:"";display:inline-block;width:7px;height:7px;margin-right:7px;border:1.5px solid;transform:rotate(45deg)}
 
@@ -90,6 +89,7 @@ kbd{font:inherit;font-size:13px;color:var(--dim);border:1px solid var(--line);bo
 #chain.on{opacity:1;transition:none}
 #chain b{display:block;width:max-content;font-size:40px;font-weight:700;font-stretch:112%;font-variant-numeric:tabular-nums;transform-origin:0 100%;will-change:transform}
 #chain span{display:block;margin-top:4px;font-size:14px}
+@media(orientation:portrait) and (max-width:520px){#chain{left:auto;right:var(--r)}#chain b{font-size:30px;margin-left:auto}#chain span{font-size:13px;text-align:right}}
 /* Contacts */
 .mk{position:absolute;left:0;top:0;will-change:transform;color:var(--amber);opacity:.85}
 .mk svg,.mk i{filter:drop-shadow(0 0 2px #000)}
@@ -109,9 +109,14 @@ kbd{font:inherit;font-size:13px;color:var(--dim);border:1px solid var(--line);bo
 .t::after{content:"";position:absolute;inset:-1px;border-radius:50%;background:conic-gradient(var(--ice) calc(var(--cd)*1turn),#0000 0);-webkit-mask:radial-gradient(closest-side,#0000 calc(100% - 3px),#000 calc(100% - 2px));mask:radial-gradient(closest-side,#0000 calc(100% - 3px),#000 calc(100% - 2px));opacity:0}
 .t.wait{color:var(--dim)}.t.wait::after{opacity:1}
 .t.on,.t:active{background:var(--ice);color:var(--ink);text-shadow:none}
-#fire{width:84px;height:84px;right:var(--r);bottom:var(--b);font-size:18px}
-#boost{width:68px;height:68px;right:calc(var(--r) + 92px);bottom:var(--b);font-size:15px;border-width:2px;border-color:var(--ice);border-radius:50% 50% 50% 50%/62% 62% 38% 38%}
-#pulse{right:var(--r);bottom:calc(var(--b) + 94px)}#snap{right:calc(var(--r) + 55px);bottom:calc(var(--b) + 94px)}#scan{right:calc(var(--r) + 110px);bottom:calc(var(--b) + 94px)}
+#strike{width:104px;height:104px;right:var(--r);bottom:var(--b);font-size:22px;border-width:2px;border-color:var(--ice)}
+#pulse{right:var(--r);bottom:calc(var(--b) + 116px)}#snap{right:calc(var(--r) + 60px);bottom:calc(var(--b) + 112px)}#scan{right:calc(var(--r) + 112px);bottom:calc(var(--b) + 72px)}
+/* Strike: the line, and a view that goes quiet around it */
+#path{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke-width:2;filter:drop-shadow(0 0 2px #04070b)}
+#hud::before{content:"";position:absolute;inset:0;opacity:0;transition:opacity .12s;background:radial-gradient(ellipse at center,#0000 40%,#04101ae0)}
+.thinking #hud::before{opacity:1}
+.thinking :is(#corner,#readout,#motion,#say,#titleCard,#chain,#radio,#abilities,#stick,#rise,#sink,#pulse,#snap,#scan,#evolve,#marks span){opacity:.12!important}
+.quiet :is(#corner,#readout,#say,#titleCard,#chain,#marks,#iris,#prograde,#hitmark,#motion,#abilities,#touch,#evolve){opacity:0!important}
 #rise,#sink{left:calc(var(--l) + 128px);width:46px;height:46px}#rise{bottom:calc(var(--b) + 62px)}#sink{bottom:calc(var(--b) + 8px)}
 .touch #radio{bottom:calc(var(--b) + 158px)}
 @media(orientation:landscape){

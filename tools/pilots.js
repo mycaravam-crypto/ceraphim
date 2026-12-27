@@ -1,24 +1,40 @@
-// Scripted pilots for the headless playtest. Injected into the page; they use the same keys a person has.
-// siege: scans, dives through anchors in overdrive, recovers, then rams a core tap. Uses the pulse when held.
-// breach: kills two anchors, then goes through the shield at speed. bolts: never uses overdrive until the end. naive: flies straight in, no tactics.
+// Scripted pilots for the headless playtest. Injected into the page; they strike the way a person does: hold, sweep, let go.
+// siege: comes at shield walls from behind, avoids sappers, takes structures in order. breach: kills two anchors, then goes through the shield.
+// naive: strikes whatever is in front of it, again and again, head on. thumb: siege, but through touch events on the Strike button.
 window.pilot = (frames, style) => {
-  const G = game, g = G.g, key = (c, on) => dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code: c })), P = window.P ||= { k: 0, run: true, last: null, t: 0 };
-  const V = g.pos.constructor, dist = e => e.pos.distanceTo(g.pos);
+  const G = game, g = G.g, s = g.strike, H = 1 / 60, F = g.F, P = window.P ||= { wait: 0, plan: null, k: 0, x: 0, y: 0, away: 0 }, V = g.pos.constructor, thumb = style === 'thumb';
+  const key = c => { for (const t of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(t, { code: c })); }, btn = document.getElementById('strike');
+  const ev = (type, on) => { const e = new PointerEvent(type, { pointerId: 5, pointerType: thumb ? 'touch' : 'mouse', button: 0, clientX: P.x, clientY: P.y, bubbles: true, cancelable: true }); Object.defineProperty(e, 'timeStamp', { value: P.clock = (P.clock || 1000) + 16 }); on.dispatchEvent(e); };
+  const press = () => { P.x = innerWidth * .9; P.y = innerHeight * .8; ev('pointerdown', btn); }, letGo = () => ev('pointerup', window);
+  const c = new V(), wall = (f, from) => s.wall(from, f.center);
+  // What a thoughtful player would draw: the way round Hespera, then formations worth cutting, then the structure
+  function think() {
+    let t = g.goal(); const w = g.S.wardens.find(x => x.alive && x.tether), n = g.anchorsUp(); if (style === 'breach' && !g.aegis() && n <= 2 && g.stage === 2) t = g.nearTap(); if (t?.linked && t.linkFrom?.alive && style !== 'naive') t = t.linkFrom; if (w && style !== 'naive') t = w;
+    if (g.ig.phase === 'hold') { const cs = g.ig.crews.slice().sort((a, b) => (b.cutting ? 1 : 0) - (a.cutting ? 1 : 0)); t = cs[0] || null; if (cs[1]) return cs.slice(0, 3); if (!t) return []; }
+    const max = s.reach(), o = [], from = g.pos.clone(), fs = F.formations.filter(f => f.alive > 3 && !(f.subverted > 0));
+    const clear = (p, tap) => { const L = p.clone().sub(from), l = L.length(); L.normalize(); const b = -from.dot(L); return tap ? from.clone().sub(p).dot(p) > 0 : b <= 0 || b >= l || from.clone().addScaledVector(L, b).length() > 43500; };
+    while (o.length < max - (t ? 1 : 0)) { let best = null, m = style === 'naive' ? 40000 : 16000; for (const f of fs) { if (o.includes(f)) continue; const d = f.center.distanceTo(from); if (d > m || !clear(f.center)) continue; if (style !== 'naive' && (f.kind === 'sapper' || wall(f, from))) continue; if (style !== 'naive' && t && (t.pos || t.center).distanceTo(f.center) > (t.pos || t.center).distanceTo(g.pos) + 4000) continue; m = d; best = f; } if (!best) break; o.push(best); from.copy(best.center); if (o.length >= 3) break; }
+    if (t?.center) { if (!o.includes(t)) o.push(t); } else if (t && !(t.type === 'tap' && t.det < 3) && t.pos.distanceTo(g.pos) < 84000 && clear(t.pos, t.type === 'tap')) o.push(t); else if (t) P.away = 1; return o;
+  }
   for (let i = 0; i < frames && G.state === 'play'; i++) {
-    P.k += 1 / 60; const evo = ['snap', 'chain', 'wake', 'skin', 'deep', 'multi', 'crush'].find(id => !g.has(id) && g.evolution().some(e => e.id === id && e.state === 'open' && e.cost <= g.save.points)); if (evo && style !== 'naive') g.evolve(evo);
-    let t = g.goal(); const w = g.S.wardens.find(x => x.alive && x.tether); if (w && style !== 'naive') t = w; const n = g.anchorsUp();
-    if (t && t.linked && t.linkFrom?.alive && style !== 'naive') t = t.linkFrom;
-    if (style === 'breach' && !g.aegis() && n <= 2 && g.stage === 2) t = g.nearTap(); if (!t) break;
-    const p = (t.det === 3 && t.weak?.length ? t.weak[0] : t.pos).clone(), d = dist(t), e = g.energy; let od = false, aim = p;
-    // Hespera in the way: go around it
-    const L = p.clone().sub(g.pos), len = L.length(); L.normalize(); const b = -g.pos.dot(L); if (b > 0 && b < len) { const q = g.pos.clone().addScaledVector(L, b); if (q.length() < 48000 && !(g.stage === 3 && q.length() > 39000 && p.length() < 45000)) aim = q.setLength(62000); }
-    if (style === 'naive') od = e > 5; else {
-      if (P.run) { od = style !== 'bolts' || g.stage === 3; if (g.starved || e < 3) P.run = false; if (P.last === t && d < 1500) P.pass = true; if (P.pass && d > (style === 'bolts' ? 3200 : 7000)) { P.run = false; P.pass = false; } } else { if (e > 92) P.run = true; const a = g.pos.clone().sub(p).normalize(); if (style !== 'bolts') aim = g.pos.clone().add(new V(-a.z, .4 * Math.sin(P.k * .5), a.x).multiplyScalar(1000)).addScaledVector(a, d < 14000 ? 900 : -500); }
-      if (P.pass) aim = g.pos.clone().add(g.vel); P.last = t; if ((g.tethers || g.contain > 55 || g.shellOn) && e > 28 && i % 20 === 0) { key('KeyR', true); key('KeyR', false); }
-      if (i % 150 === 10 && !P.pass && (t.det < 3 || !g.decoded)) { key('KeyF', true); key('KeyF', false); }
+    P.k += H; const evo = ['chain', 'multi', 'wake', 'skin', 'snap', 'deep', 'crush'].find(id => !g.has(id) && g.evolution().some(e => e.id === id && e.state === 'open' && e.cost <= g.save.points)); if (evo && style !== 'naive') g.evolve(evo);
+    const ig = g.ig; if (ig.inside) { // down the shaft: line up with the widest part of the next opening. breach holds Strike and smashes through
+      const o = ig.gates.find(x => x.on && !x.gone && x.d > ig.s); let bx = 0, by = 0, bo = -1e9; if (o) { const eta = (o.d - ig.s) / Math.max(800, ig.v), k = { kind: o.kind, a: o.a + o.w * eta }; for (let r = 0; r < 340; r += 60) for (let q = 0; q < 24; q++) { const x = Math.cos(q / 24 * 6.283) * r, y = Math.sin(q / 24 * 6.283) * r, m = Math.min(G.gateOpen(k, x, y), 120) - Math.hypot(x - ig.tx, y - ig.ty) * .05; if (m > bo) { bo = m; bx = x; by = y; } } }
+      const lim = .7 / 60, cl = v => Math.max(-lim, Math.min(lim, v)); if (style !== 'breach') { g.I.dx = -cl((bx - ig.tx) / G.T.ign.look); g.I.dy = cl((by - ig.ty) / G.T.ign.look); } else if (!g.I.push) press();
+      G.step(H); continue;
+    } else if (g.I.push && !s.focus) letGo();
+    if (ig.phase === 'escape') { if (s.focus) letGo(); else if (!s.run) { G.aim(g.pos.clone().multiplyScalar(3)); press(); } G.step(H); continue; }
+    if (s.focus) {
+      const next = P.plan[P.at]; if (next && s.chain.some(x => (x.f || x.e) === next)) { P.at++; P.stuck = 0; } const q = P.plan[P.at];
+      if (!q || (P.stuck = (P.stuck || 0) + 1) > 70 || s.chain.length >= s.reach()) letGo();
+      else { const p = (q.center || q.pos).clone().sub(g.pos).normalize(), x = p.dot(g.right), y = p.dot(g.up), z = Math.max(.05, p.dot(g.fwd)), k = .09; const dx = Math.max(-k, Math.min(k, Math.atan2(x, z) * .4)), dy = Math.max(-k, Math.min(k, y * .4)); if (p.dot(g.fwd) < 0) { G.g.quat.setFromRotationMatrix(G.camera.matrixWorld.clone().lookAt(g.pos, (q.center || q.pos), new V(0, 1, 0))); } else if (thumb) { P.x += dx / .0046; P.y -= dy / .0046; ev('pointermove', window); } else { G.look(dx, dy); } }
+    } else if (!s.run && !s.wake) {
+      if ((g.tethers || g.contain > 45 || g.shellOn) && g.energy > 32 && P.k > (P.pulse || 0) && style !== 'naive') { key('KeyR'); P.pulse = P.k + 2; }
+      if (P.k > (P.scan || 0) && style !== 'naive') { P.scan = P.k + 2.5; const t = g.goal(); if (!g.decoded || t && t.det < 3) { if (t) G.aim(t.pos); if (!g.scanE && g.energy > 60) key('KeyF'); } }
+      if ((P.wait -= H) <= 0 && (g.energy > (style === 'naive' ? 10 : 45) || g.contain > 45 && (g.energy > 8 || s.dashT <= 0) && style !== 'naive')) { P.away = 0; P.plan = think(); if (g.contain > 45 && g.energy < 45 && style !== 'naive') { P.plan = []; G.aim(g.pos.clone().multiplyScalar(2)); } else if (!P.plan.length || P.away && P.plan.length < 2) { const t = g.ig.phase === 'hold' ? null : g.goal(); if (t) { const L = t.pos.clone().sub(g.pos), l = L.length(); L.normalize(); const b = -g.pos.dot(L), q = g.pos.clone().addScaledVector(L, b); G.aim(b > 0 && b < l && q.length() < 46000 ? q.setLength(64000) : t.pos); } P.plan = []; } P.at = P.stuck = 0; press(); P.wait = style === 'naive' ? .2 : .8; }
     }
-    const err = .012 * len * (d < 9000 ? .35 : 1); aim = aim.clone(); aim.x += Math.sin(P.k * 1.7) * err; aim.y += Math.cos(P.k * 2.3) * err; if (i % 3 === 0) G.aim(aim);
-    key('ShiftLeft', od); key('KeyW', true); key('KeyD', style === 'bolts' && Math.sin(P.k * .9) > 0); key('KeyA', style === 'bolts' && Math.sin(P.k * .9) <= 0); G.opt.auto = true; G.step(1 / 60);
+    const drift = !s.focus && !s.run && !s.wake && g.stage > 1 && style !== 'naive'; if (drift !== P.drift) { P.drift = drift; dispatchEvent(new KeyboardEvent(drift ? 'keydown' : 'keyup', { code: 'KeyD' })); }
+    G.step(H);
   }
   return G.s;
 };

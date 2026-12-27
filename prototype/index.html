@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Ceraphim</title>
-<meta name="claude:search" content="Ceraphim is a 3D space action game for phone and desktop. You are a small, mirror-smooth probe sent to end a world. Thousands of ships, an orbital ring, shield anchors and capital ships try to contain you while the network learns your habits. Ram through formations in overdrive, dismantle the planetary defence, then seed its core, defend the burn and watch the planet break apart from inside. Dark orbital look, sparse sensor display, touch or mouse and keyboard. Also: formerly Null Vector, space combat, planet destroyer, three.js.">
+<meta name="claude:search" content="Ceraphim is a 3D space action game for phone and desktop. You are a small, mirror-smooth probe sent to end a world. Thousands of ships, an orbital ring, shield anchors and capital ships try to contain you while the network learns your habits. Hold to stop time, sweep a line through whole formations, let go, dismantle the planetary defence, then dive to the core, light it, and get clear before the planet breaks apart. Dark orbital look, sparse sensor display, touch or mouse and keyboard. Also: formerly Null Vector, space combat, planet destroyer, three.js.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#04070b">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -32,6 +32,7 @@
 <div id="hud">
  <div id="hurt"></div>
  <div id="marks"></div>
+ <svg id="path" aria-hidden="true"></svg>
  <canvas id="iris" aria-hidden="true"></canvas>
  <svg id="prograde" viewBox="0 0 30 30" aria-hidden="true"><path d="M15 6c3 5 5 7 5 10a5 5 0 0 1-10 0c0-3 2-5 5-10z"/></svg>
  <svg id="hitmark" viewBox="0 0 40 40" aria-hidden="true"><path d="M6 6l8 8M34 6l-8 8M6 34l8-8M34 34l-8-8"/></svg>
@@ -46,7 +47,7 @@
   </div>
  </div>
  <div id="aegis" hidden><span></span></div>
- <div id="burn" hidden><b></b><p aria-hidden="true"><i></i><i></i><i></i></p></div>
+ <div id="ignite" hidden><p><span></span><i></i></p><p><span></span><i></i></p></div>
  <div id="counters"></div></div>
 
  <div id="readout"><b></b><span></span></div>
@@ -65,7 +66,7 @@
   <div id="stick" class="idle"><i></i></div>
   <button class="t" id="rise">Up</button><button class="t" id="sink">Down</button>
   <button class="t" id="scan">Scan</button><button class="t" id="snap">Snap</button><button class="t" id="pulse">Pulse</button>
-  <button class="t" id="boost">Over<br>drive</button><button class="t" id="fire">Fire</button>
+  <button class="t" id="strike">Strike</button>
  </div>
 </div>
 
@@ -89,7 +90,6 @@
   </div>
   <div id="opts">
    <h3>Settings</h3>
-   <label>Fire on its own <input type="checkbox" id="oAuto"></label>
    <label>Flight assist <input type="checkbox" id="oAssist"></label>
    <label>Outside view <input type="checkbox" id="oChase"></label>
    <label>Invert vertical <input type="checkbox" id="oInv"></label>

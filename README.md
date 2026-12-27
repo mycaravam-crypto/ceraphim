@@ -29,8 +29,8 @@ Open http://localhost:8000. It needs WebGL 2. three.js is included; only the fon
 | Fly and strafe | left thumb | WASD |
 | Up, down | Up, Down | Space, C |
 | Aim | right thumb | mouse |
-| Overdrive and ram | Overdrive | Shift |
-| Fire | automatic on target, or Fire | left button |
+| Strike | hold Strike, sweep across targets, let go | hold left button, sweep, let go |
+| Dash | tap Strike | click |
 | Scan | Scan | F or right button |
 | Gravity pulse | Pulse | R |
 | Vector snap (once evolved) | Snap | X |
@@ -43,7 +43,7 @@ Open http://localhost:8000. It needs WebGL 2. three.js is included; only the fon
 
 | Path | Contents |
 |---|---|
-| `prototype/` | Browser build, plain ES modules, no build step. `src/game.js` holds the encounter, `src/network.js` the enemy's mind, `src/rules.js` all balance and text |
+| `prototype/` | Browser build, plain ES modules, no build step. `src/game.js` holds the encounter, `src/strike.js` the probe's weapon, `src/network.js` the enemy's mind, `src/rules.js` all balance and text |
 | `docs/game-guideline.md` | Authoritative creative and gameplay direction |
 | `docs/architecture.md` | Unreal Engine technical architecture and backlog |
 | `docs/prototype.md` | Prototype coverage, known gaps and playtest findings |

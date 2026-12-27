@@ -5,25 +5,23 @@ const $ = id => document.getElementById(id), clamp = (v, a, b) => Math.max(a, Ma
 export function createInput({ onAct, onTouch, playing }) {
   const keys = {}, pad = $('pad'), stickE = $('stick'), knob = stickE.firstElementChild;
   const stick = { id: 0, x: 0, y: 0, ox: 0, oy: 0 }, look = { id: 0, x: 0, y: 0, t: 0, vx: 0, vy: 0 }, coast = { x: 0, y: 0 }, mouse = { x: 0, y: 0 };
-  let touch = matchMedia('(pointer:coarse)').matches, locked = false, mouseFire = false, fireId = 0, latch = false;
+  let touch = matchMedia('(pointer:coarse)').matches, locked = false, mouseHold = false, holdId = 0;
   const I = {
     dx: 0, dy: 0, slow: 1,                                        // look, in radians, taken and cleared by the game
     get x() { return clamp(k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft') + stick.x, -1, 1); },
     get z() { return clamp(k('KeyW', 'ArrowUp') - k('KeyS', 'ArrowDown') - stick.y, -1, 1); },
     get y() { return k('Space', 'Rise') - k('KeyC', 'Sink'); },
     get roll() { return k('KeyQ') - k('KeyE'); },
+    get push() { return mouseHold || !!holdId || !!(keys.ShiftLeft || keys.ShiftRight); }, // Strike held: inside a shaft it means full speed
     get brake() { return !!keys.KeyX; },
-    get fire() { return mouseFire || !!fireId; },
-    get boost() { return latch || !!(keys.ShiftLeft || keys.ShiftRight); },
     get touch() { return touch; }, get locked() { return locked; }, get aiming() { return !!(look.id || stick.id); },
-    unlatch() { latch = false; },
     // Without pointer lock (refused in some frames) the cursor's offset from the centre steers instead
     frame(dt) {
       if (coast.x || coast.y) { turn(coast.x * dt, coast.y * dt, 1); const k = Math.exp(-5 * dt); coast.x *= k; coast.y *= k; if (Math.hypot(coast.x, coast.y) < .05) coast.x = coast.y = 0; } // a flick carries the view on
       if (!touch && !locked) { const f = v => Math.abs(v) < .07 ? 0 : v; turn(f(mouse.x) * 900 * dt, f(mouse.y) * 700 * dt, .0018); }
     },
     lock() { if (touch) return; try { pad.requestPointerLock?.()?.catch?.(() => {}); } catch (e) {} },
-    release() { for (const c in keys) keys[c] = false; mouseFire = latch = false; fireId = stick.id = look.id = 0; stick.x = stick.y = I.dx = I.dy = coast.x = coast.y = 0; home(); $('fire').classList.remove('on'); if (document.pointerLockElement) document.exitPointerLock(); },
+    release() { for (const c in keys) keys[c] = false; mouseHold = false; holdId = stick.id = look.id = 0; stick.x = stick.y = I.dx = I.dy = coast.x = coast.y = 0; home(); $('strike').classList.remove('on'); if (document.pointerLockElement) document.exitPointerLock(); },
     press(code, on) { keys[code] = on; }
   };
   const k = (a, b) => (keys[a] || keys[b] ? 1 : 0);
@@ -40,7 +38,7 @@ export function createInput({ onAct, onTouch, playing }) {
 
   pad.addEventListener('pointerdown', e => {
     if (!playing()) { onAct('tap'); return; } e.preventDefault();
-    if (e.pointerType === 'mouse') { setTouch(false); if (!locked) I.lock(); if (e.button === 0) mouseFire = true; if (e.button === 2) onAct('scan'); return; }
+    if (e.pointerType === 'mouse') { setTouch(false); if (!locked) I.lock(); if (e.button === 0) { mouseHold = true; onAct('hold'); } if (e.button === 2) onAct('scan'); return; }
     setTouch(true);
     if (e.clientX < innerWidth * .45 && !stick.id) { stick.id = e.pointerId; stick.ox = clamp(e.clientX, 70, innerWidth); stick.oy = clamp(e.clientY, 70, innerHeight - 70); stickE.classList.remove('idle'); stickE.style.left = stick.ox + 'px'; stickE.style.top = stick.oy + 'px'; }
     else if (!look.id) grab(e);
@@ -53,13 +51,13 @@ export function createInput({ onAct, onTouch, playing }) {
     } else if (e.pointerId === look.id) drag(e);
   });
   for (const t of ['pointerup', 'pointercancel']) addEventListener(t, e => {
-    if (e.pointerType === 'mouse') { mouseFire = false; return; }
+    if (e.pointerType === 'mouse') { if (mouseHold && (e.button === 0 || t === 'pointercancel')) { mouseHold = false; onAct(t === 'pointerup' ? 'go' : 'cancel'); } return; }
     if (e.pointerId === stick.id) { stick.id = 0; stick.x = stick.y = 0; home(); }
-    if (e.pointerId === look.id) letGo(e, t === 'pointerup');
-    if (e.pointerId === fireId) { fireId = 0; $('fire').classList.remove('on'); }
+    if (e.pointerId === look.id) letGo(e, t === 'pointerup' && e.pointerId !== holdId);
+    if (e.pointerId === holdId) { holdId = 0; $('strike').classList.remove('on'); onAct(t === 'pointerup' ? 'go' : 'cancel'); }
   });
-  $('fire').addEventListener('pointerdown', e => { e.preventDefault(); if (e.pointerType === 'mouse') { mouseFire = true; return; } fireId = e.pointerId; if (!look.id) grab(e); $('fire').classList.add('on'); });
-  $('boost').addEventListener('pointerdown', e => { e.preventDefault(); latch = !latch; });
+  // The thumb that holds Strike also sweeps: the same drag moves the view
+  $('strike').addEventListener('pointerdown', e => { e.preventDefault(); if (e.pointerType === 'mouse') { mouseHold = true; onAct('hold'); return; } holdId = e.pointerId; if (!look.id) grab(e); $('strike').classList.add('on'); onAct('hold'); });
   for (const a of ['scan', 'pulse', 'snap']) $(a).addEventListener('pointerdown', e => { e.preventDefault(); onAct(a); });
   for (const [id, code] of [['rise', 'Rise'], ['sink', 'Sink']]) { $(id).addEventListener('pointerdown', e => { e.preventDefault(); keys[code] = true; }); for (const t of ['pointerup', 'pointercancel', 'pointerleave']) $(id).addEventListener(t, () => { keys[code] = false; }); }
   addEventListener('keydown', e => {
