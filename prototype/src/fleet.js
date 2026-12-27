@@ -2,6 +2,7 @@
 // Sections: tables, geometry, shaders, state, slots, orders, steering, fire control, queries, drawing.
 import * as THREE from 'three';
 import { WORLD, SUN, COL, calm } from './config.js';
+import { T as RULES } from './rules.js';
 
 const TAU = Math.PI * 2, GOLD = 2.399963229728653, MAXF = 72;
 const FLOOR = WORLD.planetR + 700, CLEAR = WORLD.shieldR + 2500;       // members stay above FLOOR, transits go around CLEAR
@@ -269,7 +270,7 @@ export function createFleet(ctx) {
     if (n !== n0) { f.alive = n; f.reT = 2.4; f.dirty = true; } if (!n) return;
     if (owner[f.leader] !== f || st[f.leader] !== 1) { if (f.headless <= 0) { f.headless = 9; f.leader = -1; F.onLeaderLost(f); } if ((f.headless -= dt) <= 0) { f.leader = m[0]; f.dirty = true; f.reT = 0; } }
     if (f.dirty && (f.reT -= dt) <= 0) { f.dirty = false; closeRanks(f, n); }
-    const ragged = 1 - f.coord, co = (coordOf.get(f.region) ?? 1) * (f.leader < 0 ? .35 : 1) * (f.order === 'scatter' ? .15 : 1); f.coord += (co - f.coord) * (1 - Math.exp(-1.1 * dt));
+    const ragged = 1 - f.coord, co = (coordOf.get(f.region) ?? 1) * (f.leader < 0 ? .35 : 1) * (f.order === 'scatter' ? .15 : 1) * ((f.nerve ?? 1) < RULES.nerve.shaken ? .6 : 1); f.coord += (co - f.coord) * (1 - Math.exp(-1.1 * dt));
     const T = clock + f.phase, R = f.radius, cx = f.center.x, cy = f.center.y, cz = f.center.z, vx = f.vel.x, vy = f.vel.y, vz = f.vel.z, fx = f.fx, fy = f.fy, fz = f.fz;
     const N1 = f.slots, morphing = f.mT < 4, sameA = f.shape === f.from, idt = 1 / Math.max(dt, 1e-3), engaged = f.probeDist < F.reach * 1.5 && f.state !== 'break' && f.order !== 'scatter' && f.order !== 'patrol';
     const close = f.probeDist < f.extent + 1000, fast = pSpeed > 2600, gain = 1.15 * (1 - .62 * ragged), K = f.spec, agile = AGILE * K.agile * (f.state === 'break' ? 1.35 : 1), am = ACC * K.acc * dt, bomb = K.id === 2 && f.subverted <= 0 && F.fireRate > 0 && f.probeDist < f.extent + LUNGE.from, turn = 1 - Math.exp(-3.4 * dt), damp = 1 - Math.exp(-6 * dt); let ext = 0, diving = 0;
