@@ -87,13 +87,13 @@ const HULL_V = `${BASIS}${KINDS}
 attribute vec3 color;attribute float k;attribute vec4 pc;uniform float t,plated;uniform vec3 sun;varying vec3 vN,vC,vW,vO,vM;varying vec4 vS;varying float vK,vL,vD;
 mat3 spin(vec3 a,float x){float c=cos(x),s=sin(x),o=1.-c;return mat3(o*a.x*a.x+c,o*a.x*a.y+a.z*s,o*a.x*a.z-a.y*s,o*a.x*a.y-a.z*s,o*a.y*a.y+c,o*a.y*a.z+a.x*s,o*a.x*a.z+a.y*s,o*a.y*a.z-a.x*s,o*a.z*a.z+c);}
 void main(){mat3 B=basis();vec3 p=position,n=normal;float seed=fract(iS.w),kd=kindOf(iS.z);vO=position;vM=normal;
- if(k>2.5)p*=plated;
+ if(k>2.5)p*=plated*step(4.,iS.w);
  if(iS.y>0.){ // three pieces, each with its own way to go; the torn edges glow
   float a=iS.y*3.8,s2=fract(seed*17.3+pc.w*.37);vec3 ax=normalize(vec3(sin(seed*40.+pc.w*2.),cos(seed*71.+pc.w*3.),sin(seed*97.+pc.w)));
   vec3 out3=normalize(pc.xyz+vec3(sin(seed*31.+pc.w*2.1),cos(seed*53.+pc.w*4.2),sin(seed*13.+pc.w*1.3))*9.+1e-3);mat3 r=spin(ax,a*(1.2+s2*4.5));
   p=r*(p-pc.xyz)*(1.-smoothstep(.8,1.,iS.y))+pc.xyz+out3*a*(26.+s2*60.);n=r*n;if(kd>1.5&&k>.5&&k<1.5)p*=0.;}
  if(k>.5&&k<1.5)p+=normal*(iS.x*4.+(kd>1.5?beat(t,seed)*3.5:0.));
- p*=iS.w>=2.?(kd<.5?1.75:1.4):1.12;
+ p*=mod(iS.w,4.)>=2.?(kd<.5?1.75:1.4):1.12;
  vec3 w=B*p+iPos;vN=B*n;vC=color;vK=k;vS=vec4(iS.xy,iS.z-2.*kd,seed);vD=kd;vW=w;vL=lit(iPos,sun);gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`;
 const HULL_F = `${KINDS}uniform float t,coated;uniform vec3 sun;varying vec3 vN,vC,vW,vO,vM;varying vec4 vS;varying float vK,vL,vD;
 float h2(vec2 p){p=fract(p*vec2(.1031,.1130)+.17);p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*43.);}
@@ -119,7 +119,7 @@ void main(){vec3 n=normalize(vN),e=normalize(cameraPosition-vW);if(!gl_FrontFaci
 // One glint per ship, never smaller than a pixel or two. Dart: an amber point. Bulwark: a pale gold bar. Sapper: a red heartbeat
 const LIGHT_V = `${BASIS}${KINDS}
 attribute vec2 q;uniform float px,t;varying vec2 u;varying vec3 vC;
-void main(){float kd=kindOf(iS.z),sub=iS.z-2.*kd,seed=fract(iS.w),lead=step(2.,iS.w),dead=iS.y,ch=iS.x*iS.x,bar=kd>.5&&kd<1.5?1.:0.;vec3 z=normalize(iDir);u=q;
+void main(){float kd=kindOf(iS.z),sub=iS.z-2.*kd,seed=fract(iS.w),lead=step(2.,mod(iS.w,4.)),dead=iS.y,ch=iS.x*iS.x,bar=kd>.5&&kd<1.5?1.:0.;vec3 z=normalize(iDir);u=q;
  vec4 g=viewMatrix*vec4(kd>1.5?iPos:iPos+z*(iS.x>.02?31.:-39.*(1.+lead*.7)),1.);float pix=max(1.,-g.z)*px;vec3 col=lampOf(kd,sub);float b=beat(t,seed);
  float w=kd>1.5?15.+20.*b+ch*12.:bar>.5?15.+ch*20.:11.+ch*36.;w+=lead*8.;float mn=pix*(kd>1.5?1.7+1.9*b:1.8+bar*.3)+pix*(lead*1.1+ch*2.4);float s=max(w,mn),hold=clamp(w/mn,0.,1.);
  if(dead>0.){s=max(26.*(1.-dead),pix*1.8);g=viewMatrix*vec4(iPos,1.);vC=vec3(3.,.95,.22)*(1.-dead)*(1.-dead)*(.8+.2*sin(t*30.+seed*50.));bar=0.;}
@@ -135,7 +135,7 @@ void main(){float a=max(0.,1.-length(u));gl_FragColor=vec4(vC*a*a*(1.+2.*a*a),1.
 const RIB_V = `${BASIS}${KINDS}
 attribute vec2 q;uniform float px,t;varying vec2 u;varying vec3 vC;
 vec3 at(float s){return iPos*(2.*s*s-3.*s+1.)+iDir*(4.*s-4.*s*s)+iUp*(2.*s*s-s);}
-void main(){float kd=kindOf(iS.z),sub=iS.z-2.*kd,seed=fract(iS.w),lead=step(2.,iS.w),dead=iS.y,s=q.y;float len=length(iPos-iUp);u=q;
+void main(){float kd=kindOf(iS.z),sub=iS.z-2.*kd,seed=fract(iS.w),lead=step(2.,mod(iS.w,4.)),dead=iS.y,s=q.y;float len=length(iPos-iUp);u=q;
  float s0=min(.6,42./max(len,1.))*step(0.,-dead);s=s0+(1.-s0)*s;vec3 a=at(s),b=at(s+.04);
  if(kd>1.5)a+=normalize(cross(iPos-iUp,vec3(.3,1.,.2))+1e-3)*sin(s*15.-t*8.+seed*40.)*s*22.;
  vec4 c=viewMatrix*vec4(a,1.),d=viewMatrix*vec4(b,1.);vec2 v=d.xy/max(1.,-d.z)-c.xy/max(1.,-c.z);float l=length(v);v=l>1e-7?v/l:vec2(1.,0.);
@@ -204,12 +204,18 @@ export function createFleet(ctx) {
     }
     f.leader = f.m[0]; f.extent = f.radius * 2; formations.push(f); if (ord || guard) order(f, ord || 'screen', { guard, at, shape: ord && ord !== 'hold' ? undefined : shape, r }); return f;
   }
+  // New ships from p take the empty places, up to n in all
+  function refill(f, n, p) {
+    let k = 0; for (let j = 0; j < f.alive; j++) if (owner[f.m[j]] === f && st[f.m[j]] === 1) f.m[k++] = f.m[j]; n = Math.min(n, f.m.length, k + nFree);
+    for (; k < n; k++) { const i = free[--nFree], q = i * 3; f.m[k] = i; owner[i] = f; st[i] = 1; seed[i] = Math.random(); slot[i] = f.m.length + k; chg[i] = stun[i] = death[i] = lun[i] = 0; wait[i] = -1; fresh[i] = 1; vel.fill(0, q, q + 3); acc.fill(0, q, q + 3); w1.randomDirection().multiplyScalar(60 + k * 5).add(p); for (const t of [pos, tgt, t1, t2]) w1.toArray(t, q); f.fz.toArray(dir, q); F.aliveCount++; }
+    f.alive = k; closeRanks(f, k);
+  }
   function square(f, up) { f.fx.crossVectors(up, f.fz); if (f.fx.lengthSq() < 1e-4) f.fx.set(1, 0, 0).addScaledVector(f.fz, -f.fz.x); if (f.fx.lengthSq() < 1e-4) f.fx.set(0, 0, 1); f.fx.normalize(); f.fy.crossVectors(f.fz, f.fx).normalize(); }
 
   // The formation as a single mind: where should its centre be, where should it look
-  const goal = V(), gaze = V(), pp = V(), pv = V(), away = V(); let pSpeed = 0;
+  const goal = V(), gaze = V(), pp = V(), pv = V(), away = V(), seenP = pp, seenV = pv; let pSpeed = 0;
   function command(f, dt) {
-    f.sT += dt; const c = f.center; away.copy(c).sub(pp); const d = f.probeDist = away.length(); if (d > 1) away.divideScalar(d); else away.set(0, 1, 0);
+    f.sT += dt; const c = f.center, pp = f.eye ? f.eye.p : seenP, pv = f.eye ? f.eye.v : seenV, pSpeed = pv.length(); f.probeDist = c.distanceTo(seenP); away.copy(c).sub(pp); const d = away.length(); // f.eye: where it believes the probe is, if it cannot see it if (d > 1) away.divideScalar(d); else away.set(0, 1, 0);
     let top = TRANSIT, slew = .9; const watch = d < 24000; gaze.copy(watch ? away : c).multiplyScalar(watch ? -1 : 1);
     if (f.subverted > 0) { f.subverted = Math.max(0, f.subverted - dt); turncoat(f, dt); if (f.prey) { goal.copy(f.prey.center); gaze.copy(goal).sub(c); if (gaze.length() < 2200) goal.copy(c); slew = 1.6; return drive(f, dt, top, slew); } }
     switch (f.order) {
@@ -233,7 +239,7 @@ export function createFleet(ctx) {
     drive(f, dt, top, slew);
   }
   function drive(f, dt, top, slew) {
-    top *= f.spec.top;
+    top *= f.spec.top; const pv = f.eye ? f.eye.v : seenV;
     const c = f.center; w1.copy(goal).sub(c); let L = w1.length();
     if (L > 1500) { // around the planet, never through it
       w2.copy(w1).divideScalar(L); const t = -c.dot(w2); if (t > 0 && t < L) { w3.copy(c).addScaledVector(w2, t); const m = w3.length(); if (m < CLEAR) { if (m < 1) w3.set(0, 1, 0); else w3.divideScalar(m); w1.copy(w3).multiplyScalar(CLEAR + 5000).sub(c); L = Math.max(w1.length(), 3000); w1.setLength(L); } }
@@ -270,7 +276,7 @@ export function createFleet(ctx) {
     if (n !== n0) { f.alive = n; f.reT = 2.4; f.dirty = true; } if (!n) return;
     if (owner[f.leader] !== f || st[f.leader] !== 1) { if (f.headless <= 0) { f.headless = 9; f.leader = -1; F.onLeaderLost(f); } if ((f.headless -= dt) <= 0) { f.leader = m[0]; f.dirty = true; f.reT = 0; } }
     if (f.dirty && (f.reT -= dt) <= 0) { f.dirty = false; closeRanks(f, n); }
-    const ragged = 1 - f.coord, co = (coordOf.get(f.region) ?? 1) * (f.leader < 0 ? .35 : 1) * (f.order === 'scatter' ? .15 : 1) * ((f.nerve ?? 1) < RULES.nerve.shaken ? .6 : 1); f.coord += (co - f.coord) * (1 - Math.exp(-1.1 * dt));
+    const ragged = 1 - f.coord, co = Math.max(coordOf.get(f.region) ?? 1, f.local || 0) * (f.leader < 0 ? .35 : 1) * (f.order === 'scatter' ? .15 : 1) * ((f.nerve ?? 1) < RULES.nerve.shaken ? .6 : 1); f.coord += (co - f.coord) * (1 - Math.exp(-1.1 * dt));
     const T = clock + f.phase, R = f.radius, cx = f.center.x, cy = f.center.y, cz = f.center.z, vx = f.vel.x, vy = f.vel.y, vz = f.vel.z, fx = f.fx, fy = f.fy, fz = f.fz;
     const N1 = f.slots, morphing = f.mT < 4, sameA = f.shape === f.from, idt = 1 / Math.max(dt, 1e-3), engaged = f.probeDist < F.reach * 1.5 && f.state !== 'break' && f.order !== 'scatter' && f.order !== 'patrol';
     const close = f.probeDist < f.extent + 1000, fast = pSpeed > 2600, gain = 1.15 * (1 - .62 * ragged), K = f.spec, agile = AGILE * K.agile * (f.state === 'break' ? 1.35 : 1), am = ACC * K.acc * dt, bomb = K.id === 2 && f.subverted <= 0 && F.fireRate > 0 && f.probeDist < f.extent + LUNGE.from, turn = 1 - Math.exp(-3.4 * dt), damp = 1 - Math.exp(-6 * dt); let ext = 0, diving = 0;
@@ -320,7 +326,7 @@ export function createFleet(ctx) {
   // ---------- Fire control: synchronised volleys while the lattice holds, single nervous shots when it does not ----------
   function fire(f, dt) {
     if (F.fireRate <= 0 || !f.spec.share || f.subverted > 0 || !f.alive || f.probeDist > F.reach + f.extent * .5 || f.order === 'scatter' && f.coord < .05) return false;
-    if ((f.cd -= dt * F.fireRate) > 0) return true; const sync = f.coord > .5, share = F.budget * VOLLEY / F.fireRate / Math.max(inReach, 1) * .9 * f.spec.share;
+    if ((f.cd -= dt * F.fireRate * (f.rate || 1)) > 0) return true; const sync = f.coord > .5, share = F.budget * VOLLEY / F.fireRate / Math.max(inReach, 1) * .9 * f.spec.share;
     if (sync) { const n = Math.min(f.alive, Math.max(3, Math.min(share, 46))), step = f.alive / n, off = Math.random() * step; let any = false;
       for (let j = off; j < f.alive; j += step) { const i = f.m[j | 0], k = i * 3; if (stun[i] > 0 || chg[i] > 0) continue; const x = pos[k] - pp.x, y = pos[k + 1] - pp.y, z = pos[k + 2] - pp.z; if (x * x + y * y + z * z > F.reach * F.reach) continue; wait[i] = slot[i] / f.slots * WAVE; any = true; }
       f.cd = VOLLEY * rnd(.92, 1.1); if (any) { f.charging = CHARGE + WAVE; F.onCharge(f); }
@@ -374,7 +380,7 @@ export function createFleet(ctx) {
     for (const L of layers) L.n = 0; let close = 0; const c = camera.position, e = camera.matrixWorld.elements, bx = e[8], by = e[9], bz = e[10];
     renderer.getDrawingBufferSize(size); U.px.value = 2 * Math.tan(camera.fov * Math.PI / 360) / Math.max(size.y, 1) * Math.max(1, size.y / 900); U.t.value = clock % 1000;
     for (let i = 0; i < N; i++) {
-      if (!st[i]) continue; const k = i * 3, f = owner[i], dead = st[i] === 2 ? death[i] : 0, K = f ? f.spec : KIND.dart, sub = K.id * 2 + (f && f.subverted > 0 ? Math.min(1, f.subverted) : 0), w = seed[i] * .999 + (f && f.leader === i ? 2 : 0); let ch = lun[i] > 0 ? .95 : chg[i];
+      if (!st[i]) continue; const k = i * 3, f = owner[i], dead = st[i] === 2 ? death[i] : 0, K = f ? f.spec : KIND.dart, sub = K.id * 2 + (f && f.subverted > 0 ? Math.min(1, f.subverted) : 0), w = seed[i] * .999 + (f && f.leader === i ? 2 : 0) + (f?.act?.impact ? 4 : 0); let ch = lun[i] > 0 ? .95 : chg[i];
       if (!dead && f && !K.id) { const s = Math.sin(clock * 2.1 - slot[i] / f.slots * 8 + f.phase); if (s > .8) { const p = (s - .8) * 1.5 * f.coord; if (p > ch) ch = p; } } // one pulse of light travelling through all of them
       const x = pos[k] - c.x, y = pos[k + 1] - c.y, z = pos[k + 2] - c.z, d2 = x * x + y * y + z * z, behind = x * bx + y * by + z * bz; if (behind > 700 || dead && d2 < 25600) continue;
       put(lights, k, f ? f.fy.x : 0, f ? f.fy.y : 1, f ? f.fy.z : 0, ch, dead, sub, w); ribbon(k, ch, dead, sub, w); const dl = d2 * K.lod; if (dl > MID2) continue;
@@ -409,7 +415,7 @@ export function createFleet(ctx) {
       const k1 = 1 - Math.exp(-2.6 * dt); within(p, r, i => { const k = i * 3, x = p.x - pos[k], y = p.y - pos[k + 1], z = p.z - pos[k + 2], l = Math.sqrt(x * x + y * y + z * z) + 1, s = Math.min(speed, l * 1.6) / l, w = .5 * s; stun[i] = Math.max(stun[i], .3); chg[i] = 0; wait[i] = -1; vel[k] += (x * s + z * w - vel[k]) * k1; vel[k + 1] += (y * s - vel[k + 1]) * k1; vel[k + 2] += (z * s - x * w - vel[k + 2]) * k1; });
       for (const f of formations) if (f.center.distanceTo(p) < r) { f.center.lerp(p, 1 - Math.exp(-.9 * dt)); f.vel.multiplyScalar(Math.exp(-2 * dt)); }
     },
-    subvert(f, s) { if (f) { f.subverted = s; f.prey = null; f.foeT = 0; } }, setCoord(region, v) { coordOf.set(region, clamp(v, 0, 1)); },
+    subvert(f, s) { if (f) { f.subverted = s; f.prey = null; f.foeT = 0; } }, refill, setCoord(region, v) { coordOf.set(region, clamp(v, 0, 1)); },
     setLook({ plated, coated } = {}) { if (plated !== undefined) look.pT = plated ? 1 : 0; if (coated !== undefined) look.cT = coated ? 1 : 0; }, _pos: pos, _vel: vel, _state: st
   };
   reset(); return F;

@@ -25,6 +25,6 @@ window.network = () => {
   // 4. No new post without a relay; the last stand reaches the others first
   stage([0]); { const f = put(150000, 0), o = put(150000, 1); f.home = o.home = new V(1, 2, 3); N.back(f); N.back(o); ok(f.order === 'hold', 'a cut off formation got a new post'); ok(o.order === 'screen', 'a formation with a relay got no new post'); }
   stage([0]); { const f = put(120000, 0), o = put(120000, 1); g.stage = 3; step(1.5); ok(o.last, 'the call for the last stand did not arrive'); ok(!f.last, 'a cut off formation heard the call'); step(G.T.standDelay); ok(f.last, 'a cut off formation never saw the shield fall'); }
-  stage(); ok(N.reach === 1 && !Object.keys(N.act).length, 'a new run does not start clean');
+  stage(); ok(N.cut === 0 && !Object.keys(N.act).length, 'a new run does not start clean');
   return { bad };
 };

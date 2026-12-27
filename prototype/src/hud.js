@@ -180,7 +180,7 @@ export function createHud() {
   let counterKey = '', hintT = 0;
   function slowPart(s) {
     text($('stage'), s.stageName || ''); text($('objective'), s.objective || ''); const hi = $('hint'), hs = s.hint || ''; if (seen.get(hi) !== hs) { text(hi, hs); hintT = clock; flag(hi, 'long', hs.length > 30); } flag(hi, 'old', hs.length > 30 && clock - hintT > 14);
-    text($('count'), s.ships ? num(s.ships) + ' ships' : '');
+    text($('count'), s.ships ? num(s.ships) + ' ships' + (s.cutOff ? `, ${s.cutOff} ${s.cutOff > 1 ? 'formations' : 'formation'} cut off` : '') : '');
     text($('spd'), num(s.speed) + ' m/s'); text($('mode'), s.mode || ''); flag($('motion'), 'fast', s.boosting);
     const st = $('status'); text(st, s.tethers ? `${s.tethers} ${s.tethers > 1 ? 'tethers hold' : 'tether holds'} you` : s.boosting && s.shield > 0 && s.breachSpeed && titleT <= 0 && !(s.hint || '').includes(num(s.breachSpeed)) ? `Shield breaks at ${num(s.breachSpeed)} m/s` : s.tracked ? `${num(s.tracked)} tracking you` : ''); flag(st, 'danger', s.tethers);
     const ck = (s.counters || []).map(c => c.name).join('|'); if (ck !== counterKey) { counterKey = ck; $('counters').replaceChildren(...(s.counters || []).map(c => el('span', '', c.name))); }
