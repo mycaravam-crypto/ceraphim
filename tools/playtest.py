@@ -2,7 +2,7 @@
 
     pip install playwright && playwright install chromium
     python tools/playtest.py            # all checks, about a minute
-    python tools/playtest.py siege      # one job: siege breach thumb deep naive fps steer phone sideways tablet nerve tree network survival counters
+    python tools/playtest.py siege      # one job: siege breach thumb deep naive fps steer phone sideways tablet nerve tree network survival counters builds
 
 Set CHROME to a Chromium binary to use that one. The pilots live in tools/pilots.js.
 """
@@ -44,7 +44,7 @@ def session(port, job):
         pg.evaluate("game.auto = false")
         if job == "fps":
             result = pg.evaluate(FPS)
-        elif job in ("steer", "nerve", "tree", "network", "survival", "counters"):
+        elif job in ("steer", "nerve", "tree", "network", "survival", "counters", "builds"):
             pg.evaluate((HERE / f"{job}.js").read_text())
             result = pg.evaluate(f"{job}()")
         elif job in SCREEN:
@@ -63,7 +63,7 @@ def session(port, job):
 
 
 def main():
-    jobs = sys.argv[1:] or ["siege", "breach", "thumb", "deep", "naive", "fps", "steer", "phone", "sideways", "tablet", "nerve", "tree", "network", "survival", "counters"]
+    jobs = sys.argv[1:] or ["siege", "breach", "thumb", "deep", "naive", "fps", "steer", "phone", "sideways", "tablet", "nerve", "tree", "network", "survival", "counters", "builds"]
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(ROOT)))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     failed = []
@@ -104,9 +104,14 @@ def main():
                     check(False, "network: " + b)
                 continue
             if job == "tree":
-                print(f"tree: {r['nodes']} nodes, {r['minor']} passive, the farthest is {r['far']} points away, {len(r['bad'])} problems")
+                print(f"tree: {r['nodes']} nodes, {r['minor']} passive, the farthest is {r['far']} points away, a full run pays {r['world']}, {len(r['bad'])} problems")
                 for b in r["bad"]:
                     check(False, "tree: " + b)
+                continue
+            if job == "builds":
+                print("builds: " + ", ".join(f"{k} {v:.2f}" for k, v in r["seen"].items()) + f", {len(r['bad'])} problems")
+                for b in r["bad"]:
+                    check(False, "builds: " + b)
                 continue
             if job == "nerve":
                 print(f"nerve: a strike takes {r['near']:.2f} from a formation that sees it, {r['far']:.2f} from one far away; shaken ones back off {r['recoil']:.0f} m, "

@@ -13,6 +13,7 @@ export function createNetwork(g) { // g: the game object, see game.js
     mem: {}, raw: {}, act: {}, used: [], budget: 100, plan: null, planT: 0, evalT: 0, curtT: 0, thinkT: 0, launchT: 0, last: null, informed: false, nodes: [], cut: 0, alert: 0,
     contact: { p: new THREE.Vector3(), v: new THREE.Vector3(), age: 0 }, approach: new THREE.Vector3(),
     see(k, n) {
+      n *= T.learn;
       if (N.informed) { N.mem[k] = Math.min(1, N.mem[k] + n); N.raw[k] = (N.raw[k] || 0) + n; return; }
       for (const f of g.F.formations) if (witness(f) && !f.linked) { f.notes ||= {}; f.notes[k] = Math.min(1, (f.notes[k] || 0) + n); }
     },
@@ -123,7 +124,7 @@ export function createNetwork(g) { // g: the game object, see game.js
   N.command = dt => {
     const F = g.F, S = g.S; for (const f of F.formations) if (f.busy > 0) f.busy -= dt;
     if (g.stage === 2 || g.stage === 3) {                               // carriers refill the lattice while they live
-      if ((N.launchT -= dt) <= 0) { N.launchT = T.launchGap / (1 + .15 * (g.save.level - 1)); for (const c of S.carriers) if (c.alive && c.role === 'reinforce' && F.aliveCount < g.q.ships - g.unit * 2) { if (g.survival.refit(c)) continue; const e = N.target(); add(g.unit, c.pos, 'swarm', 'reserve', 'screen', e.pos, 1100, e.pos, ['dart', 'bulwark', 'dart', 'sapper'][N.wave++ % 4]); } }
+      if ((N.launchT -= dt) <= 0) { N.launchT = T.launchGap / (1 + .15 * (g.save.level - 1)); for (const c of S.carriers) if (c.alive && c.role === 'reinforce' && !(c.sub > 0) && F.aliveCount < g.q.ships - g.unit * 2) { if (g.survival.refit(c)) continue; const e = N.target(); add(g.unit, c.pos, 'swarm', 'reserve', 'screen', e.pos, 1100, e.pos, ['dart', 'bulwark', 'dart', 'sapper'][N.wave++ % 4]); } }
     }
     if ((N.thinkT -= dt) > 0) return; N.thinkT = .7;
     if (g.stage === 0 || g.ig.phase === 'escape') return;

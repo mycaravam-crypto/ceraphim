@@ -93,25 +93,46 @@ They combine: a well gathers three fleets, and the next strike goes through all 
 
 ### Evolution
 
-A tree of 40 nodes grows outward from the probe (`tree.js`, drawn by `treeview.js`). You can take any node that touches one you own; each costs
-one point. Tapping a distant node shows the shortest way to it and takes the whole path at once.
+A tree of 185 nodes grows outward from the probe (`tree.js`, drawn by `treeview.js`). You can take any node that touches one you own; each
+costs one point. Tapping a distant node shows the shortest way to it and takes the whole path at once.
 
-- **25 small nodes are passive:** faster flight, more energy, a longer second to think. They are the road to the large ones.
-- **15 large nodes change what you do.** Powers in bold.
+**It is larger than you can afford.** You start with three points and a full run pays up to 28: anchors and relays give two, the Citadel four,
+wardens and carriers one, a clean escape two. One world buys about a sixth of the tree: a keystone, the large nodes around it and a start
+somewhere else.
 
-| Domain | Three nodes from the probe | Five nodes, at the rim |
+- **140 small nodes are passive** and are the road to the rest. Each group strengthens the large node it leads to.
+- **35 large nodes change what you do.** Powers in bold.
+- **10 keystones at the rim shape a whole build.** Each has a price, and each domain has two that close each other.
+
+| Domain | 3 points | 4 points | 7 points | Keystones, 10 points |
+|---|---|---|---|---|
+| Propulsion | **Slip**, Vector snap | Gathering speed | Cold return, Clean exit, Deep strike | Ghost line or Free fall |
+| Material | **Mass**, Momentum transfer | Through the heart | Spall, Devour, Strong-force skin | Neutron body or Single point |
+| Physics | **Gravity well**, Gravity wake | Tidal force | Aftershock, Shock front, Singular pulse | Open wound or Standing field |
+| Cognition | Recursion, Parallel thought | Pattern match | Tempo, Stillness, Structural insight | Instinct or Endless thought |
+| Influence | **Turn**, Dread | Inside voice | Contagion, Feast of fear, False echo | Puppeteer or Terror |
+
+Five more large nodes sit on the borders and reward a mix: Bow wave (Propulsion and Material), Hunger (Material and Physics), Decaying orbit
+(Physics and Cognition), False orders (Cognition and Influence), Ghost story (Influence and Propulsion).
+
+| Keystone | You gain | You pay |
 |---|---|---|
-| Propulsion | **Slip**, Vector snap | Deep strike |
-| Material | **Mass**, Momentum transfer | Strong-force skin |
-| Physics | **Gravity well**, Gravity wake | Singular pulse |
-| Cognition | Recursion, Parallel thought | Structural insight |
-| Influence | **Turn**, Dread | False echo |
+| Ghost line | free Slip on every target but the last, which is hit 40% harder for each one passed | Slip no longer loosens containment |
+| Free fall | three times the flying speed; flying alone cuts ships and stations | half the time to think |
+| Neutron body | free Mass on every target | 20% strike speed, half the flying speed |
+| Single point | three times the force on a structure, relays do not protect it | one target per strike |
+| Open wound | a dash leaves a gravity well behind | half the strike range |
+| Standing field | free pulse, twice as often | targets cost double |
+| Instinct | targets cost a third | thinking hardly slows the battle |
+| Endless thought | no time limit while thinking | 4 energy a second |
+| Puppeteer | every formation on the line is turned, free | 40% softer on structures, shorter turns |
+| Terror | strikes are seen twice as far and frighten 2.5 times as much | those who break turn on you twice as often |
 
-Neighbouring domains are linked near the rim, so a specialist can cross over instead of starting again. All points can be taken back at any time,
-free of charge.
+Some builds that fit one or two worlds: *ghost assassin* (Ghost line, Gathering speed, Ghost story), *singularity* (Open wound, Tidal force,
+Aftershock, Decaying orbit), *whisperer* (Puppeteer, Inside voice, Contagion), *wrecking ball* (Neutron body, Spall, Devour).
 
-You start with three points, enough for one large node. Anchors and relays give two, the Citadel four, wardens and carriers one, a clean escape
-two. The tree carries over from run to run. Older saves get everything they spent back.
+Neighbouring domains also touch close to the probe, so a specialist can cross over. All points can be taken back at any time, free of charge.
+The tree carries over from run to run. Older saves get everything they spent back.
 
 ### Energy and containment
 
@@ -242,7 +263,7 @@ Losing all three ends the run. Inside the planet the battle outside waits, and c
    line keeps the probe fast and leaves the player something to think about.
 3. **Momentum has to be seen.** When the probe stopped dead behind its target, it read as hitting a wall. Gliding on fixed that.
 4. **Evolutions should be decisions.** Most of the first ten only changed numbers or worked in the background. Powers placed on a target
-   are choices.
+   are choices. So are keystones: a gain with a price, and one that closes another.
 
 **Readability**
 
@@ -273,7 +294,8 @@ Losing all three ends the run. Inside the planet the battle outside waits, and c
 | `phone`, `sideways`, `tablet` | every control can be reached, two thumbs work, a cancelled touch does not strike |
 | `fps` | flight within 10 m and strikes within 200 m between 30 and 144 fps |
 | `steer` | look speed does not depend on the screen; aim assist lets go |
-| `tree` | every node can be reached, every passive changes a rule, taking all back restores them |
+| `tree` | every node can be reached, every passive changes a rule, keystones close each other, taking all back restores the rules |
+| `builds` | the new large nodes, each in a small staged fight: does it do what its text says? |
 | `network` | who can report, who gets orders and countermeasures, what a cut off formation does |
 | `nerve` | who gets frightened, runs, returns and makes a last run |
 | `counters` | power counters: earned, announced, never a full stop, and each opening is real |
@@ -297,6 +319,8 @@ network, one evolution currency instead of three, and relays, carriers and Citad
 
 - Is an encounter this short acceptable? The target was 10 to 15 minutes.
 - Are last runs too harsh for people? Lower `vow` and `vowHold` if so.
+- Are the keystones equally good? Scripted pilots won with each of them, but they do not play to a build's strengths. With Free fall
+  and Hunger together they often run short of energy and forget to scan a shaft.
 - How strong should flight assist be on PC?
 - Do people notice that a formation is cut off, regrouping or falling back? Its label and the count under the objective say so.
 - Are the power counters noticed, and do they change what people do? Their numbers (`T.answer`) come from tests, not from play.

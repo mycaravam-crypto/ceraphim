@@ -26,12 +26,13 @@ export function createNerve(g, k) { // k: { hold } from game.js
     dead.clear(); if (recoils > 1) g.radio('flinch', 50);
   }
   const frighten = (f, n) => { calm(f); f.nerve = clamp(f.nerve - n / f.grit, 0, 1); };
+  N.frighten = frighten;
   const release = f => { f.busy = 0; f.engaged = f.shell = f.flank = f.solo = false; };
   const away = (f, d) => a.copy(f.center).sub(f.eye?.p || g.pos).normalize().addScaledVector(b.copy(f.center).normalize(), .6).normalize().multiplyScalar(d).add(f.center);
 
   function recoil(f) { release(f); f.recoil = C.recoilTime; F.order(f, 'hold', { at: away(f, C.recoil), face: b.copy(g.pos).sub(f.center), shape: f.kind === 'bulwark' ? undefined : 'swarm' }); }
   function snap(f) { // the moment it breaks
-    release(f); f.recoil = 0; f.plan = ''; N.broke++;
+    release(f); f.recoil = 0; f.plan = ''; N.broke++; if (g.has('feast')) { g.energy = Math.min(T.energy, g.energy + T.feastEnergy); g.contain = Math.max(0, g.contain - T.feastFree); }
     if (f.sees !== false && F.formations.reduce((n, o) => n + (o.alive && o.vow ? 1 : 0), 0) < C.vowMax && Math.random() < (g.stage === 3 ? C.vowLast : C.vow)) return vow(f); // only at something it can see, and never many at once
     f.fled = C.run; F.order(f, 'scatter', { at: away(f, C.flee) }); g.radio('broke', 40);
     if (f.center.distanceTo(g.pos) < 20000 && g.time - told > C.quiet) { told = g.time; H.say('A formation breaks and runs', 2, 'good'); }

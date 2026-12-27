@@ -32,7 +32,7 @@ Open http://localhost:8000. It needs WebGL 2 and has no build step. three.js is 
 
 With flight assist off, Q and E roll and X brakes.
 
-You start with three points for the evolution tree, enough to reach your first power. Hespera falls in three steps: break the shield, get past the last stand, light the core.
+You start with three points for the evolution tree, enough to reach your first power. The tree has 185 nodes and a full run pays for about 30, so you pick a build. Points can be moved at any time, free of charge. Hespera falls in three steps: break the shield, get past the last stand, light the core.
 
 ## Documents
 

@@ -182,9 +182,10 @@ h3{font-size:16px;font-weight:600;margin-bottom:4px}
 #evoCard em{font-style:normal;font-size:14px;color:var(--dim)}#evoCard b{font-size:21px;font-weight:500;line-height:1.2}#evoCard p{margin:4px 0 12px;font-size:15px;line-height:1.35;color:#c6d8e1}
 #evoCard div{margin-top:auto;display:flex;gap:10px}#evoCard .alt{flex:1;padding:0 12px;font-size:16px;font-weight:600}#evoTake:not(:disabled){background:var(--ice);color:var(--ink)}#evoTake:disabled{color:var(--dim);border-color:#cfeaff22;cursor:default}
 .lines line{stroke:#cfeaff30;stroke-width:1.5}.lines .own{stroke:var(--ice);stroke-width:3}.lines .way{stroke:var(--amber);stroke-width:2.5;stroke-dasharray:5 4}
-.core{fill:#e9f6ff}#tree text{fill:var(--ice);font-size:14px;text-anchor:middle;paint-order:stroke;stroke:#04070b;stroke-width:4px}#tree .area{fill:var(--dim);font-size:19px;font-weight:300}#tree.small .node text{display:none}#tree.small .area{font-size:28px}
+.core{fill:#e9f6ff}#tree text{fill:var(--ice);font-size:14px;text-anchor:middle;paint-order:stroke;stroke:#04070b;stroke-width:4px}#tree .area{fill:var(--dim);font-size:19px;font-weight:300}#tree.small .node text{display:none}#tree.small .area{font-size:40px}
 .node{cursor:pointer;outline:none}.node .body{fill:#0a141c;stroke:#cfeaff70;stroke-width:1.5}.node .ring{fill:none;stroke:none}.node .sign{fill:none;stroke:#cfeaffa0;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .node.far text{opacity:.6}.node.near .body{stroke:var(--ice);stroke-width:2}.node.near .sign{stroke:var(--ice)}.node.power .ring{stroke:#cfeaff45;stroke-width:1}
+.node.key .spikes{fill:#cfeaff70}.node.near .spikes,.node.own .spikes{fill:var(--ice)}.node.way .spikes{fill:var(--amber)}.node.shut{opacity:.3}
 .node.own .body{fill:var(--ice);stroke:var(--ice)}.node.own .sign{stroke:var(--ink)}.node.own.power .ring{stroke:var(--ice)}
 .node.way .body{stroke:var(--amber);stroke-width:2.5}.node.pick .ring{stroke:var(--amber);stroke-width:2}
 @media(orientation:landscape){#tree{inset:0 300px 0 0;width:calc(100% - 300px);height:100%}#evo header{left:auto;width:268px;z-index:1}#evoCard{left:auto;width:300px;top:0;justify-content:flex-end;border:0;border-left:1px solid var(--line);padding-top:calc(var(--t) + 8px)}#evoCard div{margin-top:8px;flex-direction:column}#evoCard .alt{flex:none}}

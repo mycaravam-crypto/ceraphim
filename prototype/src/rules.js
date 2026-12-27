@@ -25,6 +25,13 @@ export const T = {
   massHit: 4, massCap: 2.2, massToll: .35, massShock: 2.6,      // damage, share of the cap, speed left, width of the path
   wellR: 9000, wellCore: 700, wellLife: 5.5, wellSpeed: 1900, wellLook: 2300, // m it reaches, m it crushes at the end, s, m/s ships fall in, m drawn
   turnTime: 30, recur: 4,                                       // s a turned formation fights for you; formations to cut for a free strike
+  // What the large nodes of the tree do
+  gather: .04, bowFrom: 30000, bowMax: 2, coldHit: 2, coldCap: 1.6, coldWide: 1.4,       // speed per target on the line; m/s and width of the bow wave; the target after a Slip
+  passHit: .4, passCap: .2, spearHit: 3, spearCap: 2, puppetHit: .6,                      // keystones: force and share of the cap for each target passed, for a single one, for a puppeteer
+  heartToll: .25, spallR: 3500, spallMax: 40, devour: 15, exitFree: 4,
+  tide: 30, tideR: .5, again: .5, woundCost: 10, exhale: .5,                              // t of TNT per second, share of the well it reaches; life of the second well; energy; share of the pulse
+  tempo: 2.5, tempoCost: .5, thinkCost: 4, learn: 1, orders: .5,                          // s, share of the price; energy per second of endless thought; how fast they learn; share of turnTime
+  moleTime: 20, spreadR: 12000, spreadMax: 3, spookFear: .45, feastEnergy: 12, feastFree: 10, echoTime: 9, echoGap: 18,
   strikeHarvest: .06, strikeGrip: 900, wallCost: 16,                           // energy from each ship on the line; m around the probe for the structure you aimed at, so a hollow one is still hit; energy for running into a wall of shields
   breach: [0, 23300, 26300, 32000, 37300],                   // m/s to go through the shield, by anchors alive
   linked: .45,                                                  // share of damage that gets through while a relay feeds the target
@@ -71,12 +78,13 @@ export const T = {
   release: 8, releaseAfter: 1.3,                                // containment lost per second once nothing holds you
   launchGap: 38,
   sight: 26000, selfDefense: 8000, standDelay: 20,              // m a unit sees you; m at which a formation without a relay attacks; s until those join the last stand
-  gain: { start: 3, anchor: 2, relay: 2, citadel: 4, warden: 1, carrier: 1, clear: 2 } // evolution points; every node of the tree costs one
+  gain: { start: 3, anchor: 2, relay: 2, citadel: 4, warden: 1, carrier: 1, clear: 2 } // evolution points, about 30 in a full run; every node of the tree costs one, and there are 185
 };
 // Powers: placed on a target of the strike while time stands still. cost: energy on top of the target's own
 export const POWERS = {
   slip: { name: 'Slip', cost: 6 }, mass: { name: 'Mass', cost: 14 }, well: { name: 'Well', cost: 16 }, turn: { name: 'Turn', cost: 12, only: 'fleet' }
 };
+export const GIVES = { slip: 'phantom', mass: 'neutron', turn: 'puppet' }; // keystones that lay a power on targets by themselves, free; owning one is owning the power
 export const tnt = v => .5 * T.mass * v * v / 4.184e9;
 
 export const STAGES = [
@@ -86,8 +94,6 @@ export const STAGES = [
   ['Last stand', 'Read a shaft, dive it, and light the core.'],
   ['', '']
 ];
-
-// ---------- Evolution. The exterior never changes. ----------
 
 // ---------- Adaptation: each counter answers one habit and opens another ----------
 export const COUNTERS = {
@@ -180,10 +186,10 @@ export const LAST_WORDS = ['relays', 'citadel', 'wdown', 'aegis0', 'cdown']; // 
 
 // ---------- Save ----------
 const KEY = 'ceraphim-04';
-export const fresh = () => ({ v: 4, level: 1, worlds: 0, best: 0, points: T.gain.start, evo: {}, tree: 1, mem: { impact: 0, chain: 0, over: 0, strafe: 0, vector: 0, nets: 0, brace: 0, spread: 0, codes: 0 } });
+export const fresh = () => ({ v: 4, level: 1, worlds: 0, best: 0, points: T.gain.start, evo: {}, tree: 2, mem: { impact: 0, chain: 0, over: 0, strafe: 0, vector: 0, nets: 0, brace: 0, spread: 0, codes: 0 } });
 export function load() {
   const s = fresh();
-  try { const o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (o && o.v === 4) { Object.assign(s, o); if (!o.tree) { let n = o.points || 0; for (const id in o.evo) n += ['deep', 'skin', 'crush', 'insight', 'echo'].includes(id) ? 2 : 1; s.points = T.gain.start + n * 2; s.evo = {}; s.tree = 1; } /* before the tree: everything spent comes back, at the new rate */ s.mem = Object.assign(fresh().mem, o.mem); } } catch (e) {}
+  try { const o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (o && o.v === 4) { Object.assign(s, o); if (!o.tree) { let n = o.points || 0; for (const id in o.evo) n += ['deep', 'skin', 'crush', 'insight', 'echo'].includes(id) ? 2 : 1; s.points = T.gain.start + n * 2; s.evo = {}; } /* before the tree: everything spent comes back, at the new rate */ else if (o.tree < 2) { s.points += Object.keys(s.evo).length; s.evo = {}; } /* the small tree: likewise */ s.tree = 2; s.mem = Object.assign(fresh().mem, o.mem); } } catch (e) {}
   return s;
 }
 export const store = s => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} };
