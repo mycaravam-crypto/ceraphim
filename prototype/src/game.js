@@ -1,7 +1,8 @@
 // The encounter: flight, energy, containment, impacts, fire control, stages. Visuals live in the other modules.
 import * as THREE from 'three';
 import { WORLD, COL, FEED, calm } from './config.js';
-import { T, tnt, STAGES, EVOS, LINES, load, store, fresh, opt } from './rules.js';
+import { T, tnt, STAGES, LINES, load, store, fresh, opt } from './rules.js';
+import { NODES, node, path, apply } from './tree.js';
 import { createNetwork } from './network.js';
 import { createNerve } from './nerve.js';
 import { createIgnition } from './ignition.js';
@@ -44,7 +45,7 @@ export function createGame(ctx, m) { // m: { P, S, F, X, post, A, H, I }
 
   // ---------- Start of a run ----------
   g.reset = () => {
-    ig.reset(); g.sealed3 = false; const s = g.save; P.reset(); S.reset(); F.reset(); X.reset(); X.mine.clear(); X.foe.clear(); for (const h in heard) delete heard[h]; for (let i = 0; i < 6; i++) X.beam('t' + i, null); X.beam('lance', null);
+    ig.reset(); g.sealed3 = false; const s = g.save; apply(s.evo); P.reset(); S.reset(); F.reset(); X.reset(); X.mine.clear(); X.foe.clear(); for (const h in heard) delete heard[h]; for (let i = 0; i < 6; i++) X.beam('t' + i, null); X.beam('lance', null);
     g.pos.copy(WORLD.start); g.old.copy(g.pos); g.quat.setFromRotationMatrix(new THREE.Matrix4().lookAt(g.pos, a1.set(0, 9000, 0), a2.set(0, 1, 0))); axes(); g.vel.copy(g.fwd).multiplyScalar(1900); g.acc.set(0, 0, 0);
     Object.assign(g, { stage: 0, time: 0, energy: T.energy, contain: 0, starved: false, boosting: false, pain: 0, freeT: 9, slow: 0, shake: 0, bank: 0, yawV: 0, pitchV: 0, sel: null, tethers: 0, tracked: 0, breachT: 0, inside: false, decoded: false, hidden: 0, shieldAt: -9, ringT: 0, holdRoom: T.holdBurst, breached: false, chain: 0, chainT: 0, sapT: 0, aegisOn: false, echoT: 0, pulseT: 0, snapT: 0, scanE: null, lance: 0, lanceT: 20, lanceF: 0, end: null, cam: null });
     g.stats = { ships: 0, rams: 0, topHit: 0, topV: 0, missed: 0, bestPass: 0, bestChain: 0, pass: 0, passT: 0, objects: 0 }; radT = 0;
@@ -165,11 +166,11 @@ export function createGame(ctx, m) { // m: { P, S, F, X, post, A, H, I }
   function fallen(e, ram) {
     const p = e.pos, d = p.distanceTo(g.pos), size = { anchor: 14, relay: 11, citadel: 30, warden: 6, carrier: 10 }[e.type]; X.explosion(p, size, { ring: true, debris: true }); X.shock(p, size * 900, 1.8, COL.gold); post.flash(ram ? .5 : .2); g.shake = 1; g.energy = T.energy; g.starved = false; g.contain = Math.max(0, g.contain - 25);
     F.within(p, size * 170, i => { a2.randomDirection().multiplyScalar(900); F.kill(i, a2, 'wave'); });
-    if (e.type === 'anchor') { g.save.points++; const n = g.anchorsUp(); S.ring.breakAt(ringAngle(p)); P.shield.set(n); A.play('anchorDown', { dist: d }); H.title(n ? `${n} ${n > 1 ? 'anchors' : 'anchor'} left` : 'The shield is down', n && n < 3 ? `The shield now breaks at ${T.breach[n].toLocaleString('en-US')} m/s` : n ? 'The ring is open to space' : 'Hespera has nothing in front of it', 3.2); g.radio(['open', 'anchor3', 'anchor2', 'anchor'][n], 0, true); if (!n) { P.shield.collapse(a3.copy(p).normalize().clone()); A.play('shieldCollapse'); S.taps.forEach(t => { t.det = Math.max(2, t.det); }); } }
-    if (e.type === 'relay') { net.lift('chain'); g.save.points++; F.setCoord(e.index, .1); A.play('relayDown', { dist: d }); const n = g.relaysUp(); H.title('Relay destroyed', n ? 'What it fed is exposed, and its formations have lost each other' : 'Nobody is coordinating them now', 3); g.radio(n ? 'relay' : 'relays', 0, true); }
-    if (e.type === 'citadel') { g.save.points += 2; g.lance = 0; A.play('anchorDown', { k: 1.4, dist: d }); H.title('The Citadel falls', 'No lance. No one left to learn from you.', 3.6); g.radio('citadel', 0, true); }
-    if (e.type === 'warden') { A.play('explode', { k: 1.4, dist: d }); H.say('Warden destroyed. Tether gone.', 2.2, 'good'); g.radio('wdown', 60); }
-    if (e.type === 'carrier') { A.play('explode', { k: 1.8, dist: d }); H.say('Carrier destroyed. Fewer reinforcements.', 2.6, 'good'); g.radio('cdown', 0, true); }
+    if (e.type === 'anchor') { g.save.points += T.gain.anchor; const n = g.anchorsUp(); S.ring.breakAt(ringAngle(p)); P.shield.set(n); A.play('anchorDown', { dist: d }); H.title(n ? `${n} ${n > 1 ? 'anchors' : 'anchor'} left` : 'The shield is down', n && n < 3 ? `The shield now breaks at ${T.breach[n].toLocaleString('en-US')} m/s` : n ? 'The ring is open to space' : 'Hespera has nothing in front of it', 3.2); g.radio(['open', 'anchor3', 'anchor2', 'anchor'][n], 0, true); if (!n) { P.shield.collapse(a3.copy(p).normalize().clone()); A.play('shieldCollapse'); S.taps.forEach(t => { t.det = Math.max(2, t.det); }); } }
+    if (e.type === 'relay') { net.lift('chain'); g.save.points += T.gain.relay; F.setCoord(e.index, .1); A.play('relayDown', { dist: d }); const n = g.relaysUp(); H.title('Relay destroyed', n ? 'What it fed is exposed, and its formations have lost each other' : 'Nobody is coordinating them now', 3); g.radio(n ? 'relay' : 'relays', 0, true); }
+    if (e.type === 'citadel') { g.save.points += T.gain.citadel; g.lance = 0; A.play('anchorDown', { k: 1.4, dist: d }); H.title('The Citadel falls', 'No lance. No one left to learn from you.', 3.6); g.radio('citadel', 0, true); }
+    if (e.type === 'warden') { g.save.points += T.gain.warden; A.play('explode', { k: 1.4, dist: d }); H.say('Warden destroyed. Tether gone.', 2.2, 'good'); g.radio('wdown', 60); }
+    if (e.type === 'carrier') { g.save.points += T.gain.carrier; A.play('explode', { k: 1.8, dist: d }); H.say('Carrier destroyed. Fewer reinforcements.', 2.6, 'good'); g.radio('cdown', 0, true); }
     if (['anchor', 'relay', 'citadel'].includes(e.type)) { store(g.save); if (ram && !strike.run && !calm && d < 6000) g.cam = { t: 0, life: 1.9, p: p.clone(), dir: g.vel.clone().normalize(), side: g.right.clone(), size }; }
     link(); if (g.aegisOn && !g.aegis()) { g.aegisOn = false; H.title('The Aegis breaks', 'The core taps are open', 3.2); A.play('shieldCollapse'); g.radio('aegis0', 0, true); }
     if (g.chain) g.chainT = T.chainTime; net.rally();
@@ -293,8 +294,11 @@ export function createGame(ctx, m) { // m: { P, S, F, X, post, A, H, I }
   g.threat = () => Math.min(5, g.stage + (g.lost() > 3 ? 1 : 0) + (Object.keys(net.act).length ? 1 : 0));
 
   // ---------- Evolution ----------
-  g.evolution = () => EVOS.map(e => ({ id: e.id, domain: e.domain, name: e.name, text: e.text, cost: e.cost, power: !!e.power, state: has(e.id) ? 'owned' : e.need && !has(e.need) ? 'locked' : 'open' }));
-  g.evolve = id => { const e = EVOS.find(x => x.id === id); if (!e || has(id) || e.need && !has(e.need) || g.save.points < e.cost) { A.play('no'); return false; } g.save.points -= e.cost; g.save.evo[id] = 1; store(g.save); A.play('evolve'); return true; };
+  // What the tree holds, for the screens and the pilots. cost: points to get there, the way included
+  g.evolution = () => NODES.map(n => ({ id: n.id, domain: n.domain, name: n.name, kind: n.kind, state: has(n.id) ? 'owned' : 'open', cost: path(g.save.evo, n.id).length }));
+  const grown = () => { apply(g.save.evo); g.energy = Math.min(g.energy, T.energy); store(g.save); };
+  g.evolve = id => { const way = node(id) ? path(g.save.evo, id) : []; if (!way.length || way.length > g.save.points) { A.play('no'); return false; } g.save.points -= way.length; for (const k of way) g.save.evo[k] = 1; grown(); A.play('evolve'); return true; };
+  g.devolve = () => { g.save.points += Object.keys(g.save.evo).length; g.save.evo = {}; grown(); A.play('gate'); };
   g.finish = won => { const s = g.save; for (const k in net.mem) s.mem[k] = net.mem[k]; if (won) { s.worlds++; s.level++; if (!s.best || g.time < s.best) s.best = g.time; } store(s); };
   g.wipe = () => { g.save = fresh(); store(g.save); };
   return g;

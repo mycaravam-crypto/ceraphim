@@ -32,7 +32,7 @@ Open http://localhost:8000. It needs WebGL 2 and has no build step. three.js is 
 
 With flight assist off, Q and E roll and X brakes.
 
-You start with one evolution to choose. Hespera falls in three steps: break the shield, get past the last stand, light the core.
+You start with three points for the evolution tree, enough to reach your first power. Hespera falls in three steps: break the shield, get past the last stand, light the core.
 
 ## Documents
 
@@ -51,6 +51,7 @@ Everything is in `prototype/src/`, as plain ES modules:
 | `rules.js`, `config.js` | all balance and text; world layout |
 | `game.js`, `main.js`, `input.js` | the encounter; screens, camera and loop; controls |
 | `strike.js`, `powers.js` | the probe's weapon and what it can place on a target |
+| `tree.js`, `treeview.js` | the evolution tree and its screen |
 | `fleet.js`, `network.js`, `nerve.js` | ships and formations; how the enemy thinks and learns; how it fears |
 | `ignition.js` | Core Ignition, the way this planet ends |
 | `planet.js`, `structures.js`, `probe.js`, `fx.js`, `post.js`, `hud.js`, `audio.js` | what you see and hear |

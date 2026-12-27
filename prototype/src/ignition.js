@@ -165,7 +165,7 @@ export function createIgnition(ctx, g, api) { // api: { hold, drain, feed, axes,
     const l0 = ig.left; ig.left -= dt; const d = g.pos.length(); g.shake = Math.max(g.shake, calm ? 0 : .22 + .25 * (1 - ig.left / C.escape));
     if (l0 > 5.8 && ig.left <= 5.8) A.play('breakup'); // its blow lands when the crust lets go
     if (l0 > 7 && ig.left <= 7) g.radio('families', 0, true);
-    if (!ig.clear && d > C.clear) { ig.clear = true; g.save.points++; H.say('Clear. One evolution point.', 3, 'good'); A.play('evolve'); }
+    if (!ig.clear && d > C.clear) { ig.clear = true; g.save.points += T.gain.clear; H.say(`Clear. ${T.gain.clear} evolution points.`, 3, 'good'); A.play('evolve'); }
     if (ig.left <= 0) { g.entry = n.clone(); api.setEnd('won'); }
   }
 

@@ -103,10 +103,9 @@
 </section>
 
 <section id="evo" class="sheet" aria-label="Evolution">
- <h2>Evolve</h2>
- <p class="lead" id="evoPts"></p>
- <div id="evoList"></div>
- <div class="acts"><button class="go" id="evoClose">Continue</button></div>
+ <svg id="tree" role="group" aria-label="Evolution tree"></svg>
+ <header><h2>Evolve</h2><p id="evoPts"></p><button class="quiet" id="evoBack">Take all back</button></header>
+ <div id="evoCard"><em id="evoKind"></em><b id="evoName"></b><p id="evoText" aria-live="polite"></p><div><button class="alt" id="evoTake" hidden></button><button class="alt" id="evoClose">Continue</button></div></div>
 </section>
 
 <section id="end" class="sheet" aria-label="Result">

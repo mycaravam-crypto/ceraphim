@@ -93,15 +93,25 @@ They combine: a well gathers three fleets, and the next strike goes through all 
 
 ### Evolution
 
-Points come from strategic targets, and you start with one. **Bold** are powers.
+A tree of 40 nodes grows outward from the probe (`tree.js`, drawn by `treeview.js`). You can take any node that touches one you own; each costs
+one point. Tapping a distant node shows the shortest way to it and takes the whole path at once.
 
-| Domain | One point | Two points, needs the one before the arrow |
+- **25 small nodes are passive:** faster flight, more energy, a longer second to think. They are the road to the large ones.
+- **15 large nodes change what you do.** Powers in bold.
+
+| Domain | Three nodes from the probe | Five nodes, at the rim |
 |---|---|---|
-| Propulsion | **Slip**, Vector snap | Vector snap → Deep strike |
-| Material | **Mass**, Momentum transfer | Momentum transfer → Strong-force skin |
-| Physics | **Gravity well**, Gravity wake | Gravity wake → Singular pulse |
-| Cognition | Recursion, Parallel thought | Parallel thought → Structural insight |
-| Influence | **Turn** | Turn → False echo |
+| Propulsion | **Slip**, Vector snap | Deep strike |
+| Material | **Mass**, Momentum transfer | Strong-force skin |
+| Physics | **Gravity well**, Gravity wake | Singular pulse |
+| Cognition | Recursion, Parallel thought | Structural insight |
+| Influence | **Turn**, Dread | False echo |
+
+Neighbouring domains are linked near the rim, so a specialist can cross over instead of starting again. All points can be taken back at any time,
+free of charge.
+
+You start with three points, enough for one large node. Anchors and relays give two, the Citadel four, wardens and carriers one, a clean escape
+two. The tree carries over from run to run. Older saves get everything they spent back.
 
 ### Energy and containment
 
@@ -158,7 +168,7 @@ should show what is worth sharing.
 | Enter | strike it at 21,000 m/s or more, once shield and Aegis allow it | too slow: you bounce off |
 | Dive | steer down through moving gates; holding Strike breaks them for energy | a closed gate throws you back |
 | Defend | destroy the cutting crews while the seed grows | the shaft collapses; 40% of the growth survives, later crews are faster |
-| Escape | get beyond 120 km within 14 seconds | too slow costs only the bonus point |
+| Escape | get beyond 120 km within 14 seconds | too slow costs only two bonus points |
 
 | Shaft | Depth | Gates | Seed needs |
 |---|---|---|---|
@@ -206,6 +216,7 @@ Losing all three ends the run. Inside the planet the battle outside waits, and c
 | `phone`, `sideways`, `tablet` | every control can be reached, two thumbs work, a cancelled touch does not strike |
 | `fps` | flight within 10 m and strikes within 200 m between 30 and 144 fps |
 | `steer` | look speed does not depend on the screen; aim assist lets go |
+| `tree` | every node can be reached, every passive changes a rule, taking all back restores them |
 | `nerve` | who gets frightened, runs, returns and makes a last run |
 
 On 27 December 2026 all of them passed. The planning pilots won in 3.5 to 4 minutes; naive was still flying when its run was stopped. Pilots aim much faster
