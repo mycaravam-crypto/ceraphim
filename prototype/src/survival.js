@@ -12,11 +12,11 @@ import { T } from './rules.js';
 const a = new THREE.Vector3(), b = new THREE.Vector3();
 
 export function createSurvival(g) {
-  const { F, S, H } = g, C = T.net, M = { regrouped: 0, refitted: 0, evacuating: false };
+  const { F, S, H } = g, C = T.net, M = { regrouped: 0, refitted: 0, evacuating: false }; let standT = 0;
   const nearest = (list, p, max = 1e9) => { let o = null, m = max; for (const e of list) { const d = e.pos.distanceTo(p); if (d < m) { m = d; o = e; } } return o; };
   const release = f => { f.busy = 0; f.engaged = f.shell = f.flank = f.solo = f.last = false; };
   const count = (plan, flag) => F.formations.reduce((n, f) => n + (f.alive && f.plan === plan && f.flag === flag ? 1 : 0), 0);
-  M.reset = () => { M.regrouped = M.refitted = 0; M.evacuating = false; for (const c of S.carriers) c.role = 'reinforce'; };
+  M.reset = () => { M.regrouped = M.refitted = 0; M.evacuating = false; standT = 0; for (const c of S.carriers) c.role = 'reinforce'; };
 
   // Linked again, by arriving somewhere or because a carrier came close. f.flag: whom it was making for
   M.joined = f => {
@@ -27,8 +27,9 @@ export function createSurvival(g) {
 
   function alone(f) {
     if (f.solo && f.busy > 0) return; if (!f.plan || f.solo) { release(f); f.plan = ''; }
-    if (g.stage === 3) { // the shield is gone, everyone can see that. Each covers the tap nearest to itself, not the one the probe is near
-      const tap = g.net.target(f.center); if (f.plan === 'protect' && f.flag === tap) return; f.plan = 'protect'; f.flag = tap; a.copy(tap.pos).normalize();
+    if (f.sees && g.stage > 1 && f.center.distanceTo(g.pos) < T.selfDefense && !(g.hidden > 0) && F.formations.reduce((n, o) => n + (o.alive && o.solo ? 1 : 0), 0) < 2) { f.solo = f.engaged = true; f.shell = false; f.busy = 7; F.order(f, 'strike', {}); return; } // nobody sends them: each defends itself, and never closes a shell
+    if (g.stage === 3 && g.time - standT > T.standDelay) { // nobody called them, but by now they have seen the shield fall. Each covers the tap nearest to itself, not the one the probe is near
+      const tap = g.net.target(f.center); if (f.plan === 'protect' && f.flag === tap) return; f.plan = 'protect'; f.flag = tap; f.last = true; a.copy(tap.pos).normalize();
       F.order(f, 'wall', { at: b.randomDirection().multiplyScalar(1200).addScaledVector(a, WORLD.shieldR + 3000), normal: a.clone(), r: 900 }); return;
     }
     const home = S.all.find(e => e.alive && e.pos === f.home), sturdy = (f.nerve ?? 1) >= T.nerve.shaken && f.alive >= f.size * C.sturdy, node = nearest(g.net.nodes, f.center, C.reach);
@@ -36,7 +37,6 @@ export function createSurvival(g) {
       if (f.plan !== 'regroup') g.radio('regroup', 60); f.plan = 'regroup'; f.flag = node; F.order(f, 'hold', { at: a.copy(f.center).sub(node.pos).setLength(C.local * .6).add(node.pos) }); return;
     }
     const keep = home || nearest(S.all.filter(e => e.alive && e.type !== 'tap'), f.center); if (f.plan !== 'protect' || f.flag !== keep) { f.plan = 'protect'; f.flag = keep; if (keep) F.order(f, 'screen', { guard: keep.pos, dist: 3500 }); else F.order(f, 'hold', {}); }
-    if (f.sees && f.nerve > C.bold && f.center.distanceTo(g.pos) < 9000 && !(g.hidden > 0) && !F.formations.some(o => o.alive && o.solo)) { f.solo = f.engaged = true; f.busy = 8; F.order(f, 'strike', {}); } // on its own judgement, one at a time, never a shell
   }
 
   function linked(f) {
@@ -58,6 +58,7 @@ export function createSurvival(g) {
     }
   }
   M.think = () => {
+    if (g.stage === 3) standT ||= g.time;
     carriers();
     for (const f of F.formations) {
       if (f.alive < 4 || f.cut || f.subverted > 0 || g.nerve.afraid(f)) continue;
@@ -73,6 +74,6 @@ export function createSurvival(g) {
   };
   // Its turn to launch: true if it filled up a formation beside it instead
   M.refit = c => { const f = F.formations.find(f => f.alive && f.plan === 'refit' && f.flag === c && f.center.distanceTo(c.pos) < C.local); if (!f) return false; F.refill(f, Math.ceil(f.size * .8), c.pos); f.nerve = Math.max(f.nerve ?? 1, T.nerve.rallied); M.refitted++; return true; };
-  M.name = f => f.plan === 'regroup' ? 'Regrouping' : f.plan === 'refit' ? 'Falling back' : f.plan === 'evacuate' ? 'Evacuating' : f.linked === false ? 'Cut off' : '';
+  M.name = f => f.plan === 'regroup' ? 'Regrouping' : f.plan === 'refit' ? 'Falling back' : f.plan === 'evacuate' ? 'Evacuating' : '';
   return M;
 }

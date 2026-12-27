@@ -39,9 +39,9 @@ export const T = {
     alone: .45,                                                  // nerve after running, with nobody in command nearby
     vowMax: 2, vow: .22, vowLast: .5, vowReach: 480, vowHold: 14 },          // chance to turn back instead of running, and in the last stand; m; containment
   // Who hears whom, and what the ones cut off do. m unless noted
-  net: { sight: 26000, relaySight: 70000, citadelSight: 95000,   // how far a formation, a relay and the Citadel see the probe
+  net: { relaySight: 70000, citadelSight: 95000,   // how far a relay and the Citadel see the probe; everyone else: sight, below
     local: 14000, flagship: .8,                                  // how near a relay, carrier or Citadel links a formation; coordination under a carrier or the Citadel
-    reach: 110000, sturdy: .5, bold: .75, relief: .15,            // farthest it goes to regroup; share of ships to stay and guard; nerve to attack alone; nerve regained when linked again
+    reach: 110000, sturdy: .5, relief: .15,            // farthest it goes to regroup; share of ships to stay and guard; nerve regained when linked again
     battered: .35, escort: 2, hurry: 700 },                      // share of ships left to fall back for a refit; formations leaving with each carrier; m/s of a carrier in a hurry
   // Core Ignition, the first planetary deletion method. Each shaft trades length against how long its seed takes.
   ign: {
@@ -65,7 +65,9 @@ export const T = {
   shellHold: 3.2, debrisHold: 5,
   holdRate: 10, holdBurst: 40,                                  // however much hits you, containment climbs no faster than this per second, after one burst
   release: 8, releaseAfter: 1.3,                                // containment lost per second once nothing holds you
-  launchGap: 38
+  launchGap: 38,
+  sight: 26000, selfDefense: 8000, standDelay: 20,              // m a unit sees you; m at which a formation without a relay attacks; s until those join the last stand
+  gain: { start: 3, anchor: 2, relay: 2, citadel: 4, warden: 1, carrier: 1, clear: 2 } // evolution points; every node of the tree costs one
 };
 // Powers: placed on a target of the strike while time stands still. cost: energy on top of the target's own
 export const POWERS = {
@@ -82,22 +84,6 @@ export const STAGES = [
 ];
 
 // ---------- Evolution. The exterior never changes. ----------
-export const EVOS = [
-  { id: 'slip', domain: 'Propulsion', name: 'Slip', cost: 1, power: 1, text: 'Pass through a target without touching it. Shield walls, mines and tethers do not exist for you, and you come out behind.' },
-  { id: 'snap', domain: 'Propulsion', name: 'Vector snap', cost: 1, text: 'Turn all momentum to where you look, at once. Breaks a lance lock.' },
-  { id: 'deep', domain: 'Propulsion', name: 'Deep strike', cost: 2, need: 'snap', text: 'You strike at 39,600 m/s. Enough for an intact shield.' },
-  { id: 'mass', domain: 'Material', name: 'Mass', cost: 1, power: 1, text: 'Become four times as heavy for one target. It breaks stations and opens a wide path, but takes most of your speed.' },
-  { id: 'chain', domain: 'Material', name: 'Momentum transfer', cost: 1, text: 'Every ship you ram takes its neighbours with it.' },
-  { id: 'skin', domain: 'Material', name: 'Strong-force skin', cost: 2, need: 'chain', text: 'Rounds no longer cost energy. Plating and shield walls no longer stop you.' },
-  { id: 'well', domain: 'Physics', name: 'Gravity well', cost: 1, power: 1, text: 'Leave a singularity in a target. It drags every fleet within nine kilometres together, then collapses.' },
-  { id: 'wake', domain: 'Physics', name: 'Gravity wake', cost: 1, text: 'What you pass tears nearby ships out of formation.' },
-  { id: 'crush', domain: 'Physics', name: 'Singular pulse', cost: 2, need: 'wake', text: 'The pulse crushes everything close instead of pushing it.' },
-  { id: 'recur', domain: 'Cognition', name: 'Recursion', cost: 1, text: 'Cut four formations in one strike and the next strike needs no energy for its targets.' },
-  { id: 'multi', domain: 'Cognition', name: 'Parallel thought', cost: 1, text: 'Three more targets in every strike.' },
-  { id: 'insight', domain: 'Cognition', name: 'Structural insight', cost: 2, need: 'multi', text: 'Every target is analyzed on sight. Weak points take double.' },
-  { id: 'turn', domain: 'Influence', name: 'Turn', cost: 1, power: 1, text: 'Pass through a formation and leave a thought in it. It fights its own side for 30 seconds.' },
-  { id: 'echo', domain: 'Influence', name: 'False echo', cost: 2, need: 'turn', text: 'The pulse leaves an echo. For 9 seconds they fight that instead.' }
-];
 
 // ---------- Adaptation: each counter answers one habit and opens another ----------
 export const COUNTERS = {
@@ -181,10 +167,10 @@ export const LAST_WORDS = ['relays', 'citadel', 'wdown', 'aegis0', 'cdown']; // 
 
 // ---------- Save ----------
 const KEY = 'ceraphim-04';
-export const fresh = () => ({ v: 4, level: 1, worlds: 0, best: 0, points: 1, evo: {}, powers: 1, mem: { impact: 0, chain: 0, over: 0, strafe: 0, vector: 0 } });
+export const fresh = () => ({ v: 4, level: 1, worlds: 0, best: 0, points: T.gain.start, evo: {}, tree: 1, mem: { impact: 0, chain: 0, over: 0, strafe: 0, vector: 0 } });
 export function load() {
   const s = fresh();
-  try { const o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (o && o.v === 4) { Object.assign(s, o); if (!o.powers) { s.points++; if (o.evo?.subvert) s.evo.turn = 1; } s.mem = Object.assign(fresh().mem, o.mem); } } catch (e) {}
+  try { const o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (o && o.v === 4) { Object.assign(s, o); if (!o.tree) { let n = o.points || 0; for (const id in o.evo) n += ['deep', 'skin', 'crush', 'insight', 'echo'].includes(id) ? 2 : 1; s.points = T.gain.start + n * 2; s.evo = {}; s.tree = 1; } /* before the tree: everything spent comes back, at the new rate */ s.mem = Object.assign(fresh().mem, o.mem); } } catch (e) {}
   return s;
 }
 export const store = s => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} };

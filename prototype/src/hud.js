@@ -250,14 +250,6 @@ export function createHud() {
     if (document.activeElement && document.activeElement !== body) document.activeElement.blur();
     if (!touch && FOCUS[name]) $(FOCUS[name]).focus({ preventScroll: true });
   }
-  function evolution(list, points, onPick) {
-    text($('evoPts'), points ? `${points} ${points > 1 ? 'adaptations' : 'adaptation'} ready. The surface stays as it is; what it can do changes.` : 'Nothing left to spend. Break more of their network.');
-    $('evoList').replaceChildren(...list.map(u => {
-      const b = el('button', 'ev ' + u.state); b.disabled = u.state !== 'open' || points < (u.cost ?? 1);
-      b.append(el('em', '', u.power ? `${u.domain}: a power for your strike` : u.domain), el('b', '', u.name), el('u', '', u.state === 'owned' ? 'Active' : u.state === 'locked' ? 'Not yet' : `Take${u.cost > 1 ? `, ${u.cost}` : ''}`), el('span', '', u.text));
-      b.addEventListener('click', () => onPick(u.id)); return b;
-    }));
-  }
   function memory(rows) { // [{ name, v 0..1, counter? }] or [name, v, counter?]
     $('memory').replaceChildren(...rows.map(r => { const [name, v, counter] = Array.isArray(r) ? r : [r.name, r.v, r.counter]; const d = el('div', 'row'), l = el('div', '', name), i = el('i'); if (counter) l.append(el('span', '', `Answered with ${counter.toLowerCase()}`)); i.style.setProperty('--v', Math.round(clamp(v, 0, 1) * 100) + '%'); i.setAttribute('role', 'img'); i.setAttribute('aria-label', Math.round(v * 100) + '% certain'); d.append(l, i); return d; }));
   }
@@ -269,7 +261,7 @@ export function createHud() {
 
   setTouch(matchMedia('(pointer:coarse)').matches); measure();
   return {
-    show, setTouch, update, say, radio, title, evolution, memory, results, cine,
+    show, setTouch, update, say, radio, title, memory, results, cine,
     ready(label) { const b = $('start'); b.disabled = false; b.textContent = label || 'Begin'; if (!touch) b.focus({ preventScroll: true, focusVisible: false }); },
     fail(t) { const b = $('start'); b.disabled = true; b.dataset.failed = 1; b.textContent = 'Cannot start'; document.querySelector('#intro .lead').textContent = t; show('intro'); },
     hit(kind) { hitA = 1; $('hitmark').style.color = kind === 'kill' || kind === 'ram' ? '#fff' : kind === 'blocked' ? AMBER : ICE; },

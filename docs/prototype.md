@@ -93,15 +93,25 @@ They combine: a well gathers three fleets, and the next strike goes through all 
 
 ### Evolution
 
-Points come from strategic targets, and you start with one. **Bold** are powers.
+A tree of 40 nodes grows outward from the probe (`tree.js`, drawn by `treeview.js`). You can take any node that touches one you own; each costs
+one point. Tapping a distant node shows the shortest way to it and takes the whole path at once.
 
-| Domain | One point | Two points, needs the one before the arrow |
+- **25 small nodes are passive:** faster flight, more energy, a longer second to think. They are the road to the large ones.
+- **15 large nodes change what you do.** Powers in bold.
+
+| Domain | Three nodes from the probe | Five nodes, at the rim |
 |---|---|---|
-| Propulsion | **Slip**, Vector snap | Vector snap → Deep strike |
-| Material | **Mass**, Momentum transfer | Momentum transfer → Strong-force skin |
-| Physics | **Gravity well**, Gravity wake | Gravity wake → Singular pulse |
-| Cognition | Recursion, Parallel thought | Parallel thought → Structural insight |
-| Influence | **Turn** | Turn → False echo |
+| Propulsion | **Slip**, Vector snap | Deep strike |
+| Material | **Mass**, Momentum transfer | Strong-force skin |
+| Physics | **Gravity well**, Gravity wake | Singular pulse |
+| Cognition | Recursion, Parallel thought | Structural insight |
+| Influence | **Turn**, Dread | False echo |
+
+Neighbouring domains are linked near the rim, so a specialist can cross over instead of starting again. All points can be taken back at any time,
+free of charge.
+
+You start with three points, enough for one large node. Anchors and relays give two, the Citadel four, wardens and carriers one, a clean escape
+two. The tree carries over from run to run. Older saves get everything they spent back.
 
 ### Energy and containment
 
@@ -122,19 +132,21 @@ nothing holds you.
 ### Network
 
 A formation is **linked** while the relay of its region lives, or within 14 km of any living relay, carrier or the Citadel (`network.js`).
+Destroying a relay cuts its formations off:
 
 | | Linked | Cut off |
 |---|---|---|
 | Where you are | shared: relays see 70 km, the Citadel 95 km, everyone else 26 km, nobody through the planet | only what it sees itself, otherwise the last place it was told |
-| Counters | gets each new one, loses each withdrawn one | keeps what it had |
-| What it learns about you | counts at once | kept to itself, reported when it is linked again |
-| Fighting | volleys, shells, massed flank | loose ranks, single shots, one lone attack at a time |
+| Report what you do | at once | kept to itself until it is linked again |
+| Use countermeasures | yes | no, and they do not pay for them either |
+| Orders | sent at you from 13 km, close shells, mass on a flank | defend themselves within 8 km, two at a time; the rest is in [Survival](#survival) |
+| Last stand | called at once, over the tap you threaten | 20 seconds later, when they have seen the shield fall, over the tap nearest to them |
 
-Relays, carriers and the Citadel always reach each other. That is the one simplification.
+When the last relay falls, every countermeasure ends and they learn nothing more. Carriers and the Citadel can still give orders.
 
 ### Counters
 
-They learn only while a linked unit is near enough to see you, pay for each counter, keep at most two active, and withdraw one that does not work.
+They learn only while a unit that can report is near enough to see you, pay for each counter, keep at most two active, and withdraw one that does not work.
 
 | Habit | Counter | Effect | Opening |
 |---|---|---|---|
@@ -144,7 +156,7 @@ They learn only while a linked unit is near enough to see you, pay for each coun
 | Weaving | Pattern fire | shots lead your turns | slower fire |
 | Same direction | Massed flank | formations gather there | the other sides are open |
 
-Without the Citadel they learn much more slowly, and with no relay, carrier or Citadel left not at all. Half of what they learned carries into the next run.
+Without the Citadel they learn much more slowly, and without any relay not at all. Half of what they learned carries into the next run.
 
 ### Nerve
 
@@ -198,7 +210,7 @@ should show what is worth sharing.
 | Enter | strike it at 21,000 m/s or more, once shield and Aegis allow it | too slow: you bounce off |
 | Dive | steer down through moving gates; holding Strike breaks them for energy | a closed gate throws you back |
 | Defend | destroy the cutting crews while the seed grows | the shaft collapses; 40% of the growth survives, later crews are faster |
-| Escape | get beyond 120 km within 14 seconds | too slow costs only the bonus point |
+| Escape | get beyond 120 km within 14 seconds | too slow costs only two bonus points |
 
 | Shaft | Depth | Gates | Seed needs |
 |---|---|---|---|
@@ -248,10 +260,12 @@ Losing all three ends the run. Inside the planet the battle outside waits, and c
 | `phone`, `sideways`, `tablet` | every control can be reached, two thumbs work, a cancelled touch does not strike |
 | `fps` | flight within 10 m and strikes within 200 m between 30 and 144 fps |
 | `steer` | look speed does not depend on the screen; aim assist lets go |
+| `tree` | every node can be reached, every passive changes a rule, taking all back restores them |
+| `network` | who can report, who gets orders and countermeasures, what a cut off formation does |
 | `nerve` | who gets frightened, runs, returns and makes a last run |
-| `network` | who knows what, survival plans, carriers, emergency levels, radio, the price of plating. Fixed dice, same result every time |
+| `survival` | shared contact, reports, survival plans, carriers, emergency levels, radio, the price of plating. Fixed dice, same result every time |
 
-On 27 December 2026 all of them passed. The planning pilots won in 3 to 4.5 minutes; naive was still flying when its run was stopped. Pilots aim much faster
+On 27 December 2026 all of them passed. The planning pilots won in 2.7 to 4.3 minutes; naive was still flying when its run was stopped. Pilots aim much faster
 than a person, and say nothing about whether a person can read any of this.
 
 In the browser console, `game.s` returns the current state.

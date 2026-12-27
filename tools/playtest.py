@@ -2,7 +2,7 @@
 
     pip install playwright && playwright install chromium
     python tools/playtest.py            # all checks, about a minute
-    python tools/playtest.py siege      # one job: siege breach thumb deep naive fps steer phone sideways tablet nerve network
+    python tools/playtest.py siege      # one job: siege breach thumb deep naive fps steer phone sideways tablet nerve tree network survival
 
 Set CHROME to a Chromium binary to use that one. The pilots live in tools/pilots.js.
 """
@@ -44,7 +44,7 @@ def session(port, job):
         pg.evaluate("game.auto = false")
         if job == "fps":
             result = pg.evaluate(FPS)
-        elif job in ("steer", "nerve", "network"):
+        elif job in ("steer", "nerve", "tree", "network", "survival"):
             pg.evaluate((HERE / f"{job}.js").read_text())
             result = pg.evaluate(f"{job}()")
         elif job in SCREEN:
@@ -63,7 +63,7 @@ def session(port, job):
 
 
 def main():
-    jobs = sys.argv[1:] or ["siege", "breach", "thumb", "deep", "naive", "fps", "steer", "phone", "sideways", "tablet", "nerve", "network"]
+    jobs = sys.argv[1:] or ["siege", "breach", "thumb", "deep", "naive", "fps", "steer", "phone", "sideways", "tablet", "nerve", "tree", "network", "survival"]
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(ROOT)))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     failed = []
@@ -98,6 +98,16 @@ def main():
                 check(abs(r["swipe60"][1] - r["swipe120"][1]) < 5, "steer: the screen's event rate changes the look speed")
                 check(r["away"]["sel"] and r["away"]["got"] > .6 * r["away"]["asked"], "steer: aim assist fights the player")
                 continue
+            if job == "network":
+                print(f"network: {len(r['bad'])} problems")
+                for b in r["bad"]:
+                    check(False, "network: " + b)
+                continue
+            if job == "tree":
+                print(f"tree: {r['nodes']} nodes, {r['minor']} passive, the farthest is {r['far']} points away, {len(r['bad'])} problems")
+                for b in r["bad"]:
+                    check(False, "tree: " + b)
+                continue
             if job == "nerve":
                 print(f"nerve: a strike takes {r['near']:.2f} from a formation that sees it, {r['far']:.2f} from one far away; shaken ones back off {r['recoil']:.0f} m, "
                       f"broken ones run {r['ran']:.0f} m and are back after {r['back']:.0f} s; a last run costs {r['vowHold']:.0f} containment, {r['vowCut']:.0f} if cut down first")
@@ -107,10 +117,10 @@ def main():
                 check(r["last"], "nerve: whoever ran must come back for the last stand")
                 check(r["reset"], "nerve: a new run must start steady")
                 continue
-            if job == "network":
-                print(f"network: {len(r['ok'])} rules hold, {len(r['bad'])} broken; with plating a formation fires {r['plated']:.0%} of its usual shots")
+            if job == "survival":
+                print(f"survival: {len(r['ok'])} rules hold, {len(r['bad'])} broken; with plating a formation fires {r['plated']:.0%} of its usual shots")
                 for text in r["bad"]:
-                    check(False, f"network: {text}")
+                    check(False, f"survival: {text}")
                 continue
             print(f"{job}: {r['end'] or 'still flying'} after {r['time']:.0f} s, stage {r['stage']}, anchors left {r['anchors']}, ships destroyed {r['killed']}, "
                   f"longest strike {r['strikes']}, containment caused {r['pain']:.0f}, countered by {sorted(set(r['used']))}")

@@ -1,7 +1,9 @@
 // Boot, screens, camera direction and the frame loop.
 import * as THREE from 'three';
+import { createTree } from './treeview.js';
+import { apply } from './tree.js';
 import { WORLD, SUN, QUALITY, COL, calm } from './config.js';
-import { STAGES, LINES, COUNTERS, T, tnt, opt, storeOpt } from './rules.js';
+import { STAGES, LINES, COUNTERS, POWERS, T, tnt, opt, storeOpt } from './rules.js';
 import { createPlanet } from './planet.js';
 import { createStructures } from './structures.js';
 import { createFleet } from './fleet.js';
@@ -47,7 +49,7 @@ async function boot() {
   function play() { A.unlock(); A.resume(); show('play'); I.lock(); last = performance.now(); }
   function start() { cine = null; post.dim = 0; g.reset(); play(); }
   function pause() { if (state !== 'play') return; H.memory(g.net.rows()); show('pause'); A.suspend(); }
-  const openEvo = () => { H.evolution(g.evolution(), g.save.points, id => { if (g.evolve(id)) openEvo(); }); };
+  const tree = createTree(id => { g.evolve(id); openEvo(); }, () => { g.devolve(); openEvo(); }), openEvo = () => tree.show(g.save);
   function act(a) {
     if (a === 'hidden' || a === 'blur') { if (state === 'play') pause(); if (a === 'hidden') A.suspend(); return; }
     if (a === 'escape' || a === 'pause') { if (state === 'play') pause(); else if (state === 'pause' && a === 'pause' || state === 'evolve') play(); return; }
@@ -132,7 +134,7 @@ async function boot() {
       o.kind = e.type; o.name = e.name; o.det = e.det; o.focus = e === g.sel || e === g.scanE; o.hp = e.hp / e.max; o.linked = !!e.linked; o.primary = main; o.threat = !!e.tether || e === S.citadel && g.lance > 0; o.info = g.hiddenByPlanet(e.pos, d) ? 'Behind Hespera' : e.det === 3 && e.weak?.length && e.type !== 'tap' ? 'Weak point marked' : e.tether ? 'Tether attached' : e.type === 'carrier' && e.role !== 'reinforce' ? e.role === 'rescue' ? 'Going to meet cut-off ships' : 'Taking people off' : '';
     }
     let k = 0; const fs = under ? [] : F.formations; for (const f of fs) { if (f.alive < 4) continue; const d = f.center.distanceTo(g.pos), foc = f === g.selForm && !g.sel || f === g.scanE; if (!foc && !f.cut && !f.vow && (d > 22000 || k > 4)) continue; k++; const o = item('f' + f.id); fill(o, f.center, f.radius); if (!o.on && !foc && !f.engaged && !f.cut && !f.vow) { list.pop(); k--; continue; }
-      o.kind = 'formation'; o.name = f.cut ? 'Cutting crew' : f.subverted ? 'Subverted' : g.nerve.name(f) || { envelop: 'Closing shell', strike: 'Strike formation' }[f.engaged ? f.shell ? 'envelop' : 'strike' : ''] || 'Formation'; o.det = f.analyzed ? 3 : 2; o.ship = f.kind || 'dart'; o.focus = foc; o.hp = f.alive / f.size; o.primary = false; o.threat = !!f.engaged || !!f.cut || !!f.vow; o.info = `${f.alive} ships`; }
+      o.kind = 'formation'; o.name = f.cut ? 'Cutting crew' : f.subverted ? 'Subverted' : g.nerve.name(f) || { envelop: 'Closing shell', strike: 'Strike formation' }[f.engaged ? f.shell ? 'envelop' : 'strike' : ''] || (g.net.linked(f) ? 'Formation' : 'Cut off'); o.det = f.analyzed ? 3 : 2; o.ship = f.kind || 'dart'; o.focus = foc; o.hp = f.alive / f.size; o.primary = false; o.threat = !!f.engaged || !!f.cut || !!f.vow; o.info = `${f.alive} ships`; }
     if (g.stage === 0 && !g.decoded || g.scanE === 'planet') { const o = item('planet'); fill(o, planetV, WORLD.planetR); o.kind = 'planet'; o.name = 'Hespera'; o.det = g.decoded ? 3 : 1; o.focus = true; o.hp = 1; o.primary = true; o.threat = false; o.info = g.scanE === 'planet' ? 'Reading traffic' : 'Unread'; }
     const [ob, hint] = g.objective(); s.speed = g.vel.length(); s.mode = g.strike.focus ? 'Thinking' : g.strike.run ? 'Strike' : g.starved ? 'Starved' : g.boosting ? 'Full speed' : g.strike.glide ? 'Gliding' : s.speed > 60 ? opt.assist ? 'Powered' : 'Inertial' : 'Holding';
     s.energy = g.energy / T.energy; s.contain = g.contain / 100; s.tethers = g.tethers; s.tracked = Math.round(g.smooth || 0); s.stage = g.stage; document.body.classList.toggle('still', ig.phase === 'seed'); document.body.classList.toggle('under', under); s.stageName = under ? g.ig.def.name : ig.phase === 'hold' ? 'Core Ignition' : ig.phase === 'escape' ? 'Point of no return' : STAGES[g.stage][0]; s.objective = ob; s.hint = hint; s.ships = under ? 0 : F.aliveCount; s.cutOff = g.net.cut; s.killed = g.stats.ships; s.contacts = list.length;
@@ -169,7 +171,7 @@ async function boot() {
   function tune(ms) { acc += ms; if (++cnt < 45) return; const av = acc / cnt, o = pr; acc = cnt = 0; if (av > 21 && pr > .7) { pr = Math.max(.7, pr * .85); good = -6; } else if (av < 17.5 && pr < maxPR && ++good > 3) { pr = Math.min(maxPR, pr * 1.12); good = 0; } if (o !== pr) layout(); }
   function frame(now) { if (!api.auto) return; requestAnimationFrame(frame); const ms = now - last; last = now; if (ms > 0 && ms < 200 && state === 'play') tune(ms); if (state === 'pause' || state === 'evolve') return; const dt = clamp(ms / 1000, 0, .05); step(dt); post.render(dt); }
   // For tools/playtest.py and the console
-  const api = window.game = { auto: true, g, T, gateOpen, step, render: (dt = .016) => post.render(dt), get state() { return state; }, get cine() { return cine; }, scene, camera, renderer, opt, layout,
+  const api = window.game = { auto: true, g, T, POWERS, apply, gateOpen, step, render: (dt = .016) => post.render(dt), get state() { return state; }, get cine() { return cine; }, scene, camera, renderer, opt, layout,
     get s() { return { state, stage: g.stage, time: g.time, energy: g.energy, contain: g.contain, anchors: g.anchorsUp(), relays: g.relaysUp(), citadel: S.citadel.alive, ships: F.aliveCount, killed: g.stats.ships, rams: g.stats.rams, best: g.stats.bestPass, topV: g.stats.topV, missed: g.stats.missed, tethers: g.tethers, tracked: g.trackedNow, inside: g.inside, v: g.vel.length(), pos: g.pos.toArray(), act: Object.keys(g.net.act), used: g.net.used, points: g.save.points, end: g.end, level: g.save.level, pain: g.pain, strikes: g.strike.best, focus: g.strike.focus, run: !!g.strike.run, wake: !!g.strike.wake, lance: g.lance, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; },
     aim(p) { g.quat.setFromRotationMatrix(new THREE.Matrix4().lookAt(g.pos, p, UP)); I.dx = I.dy = 0; }, look(x, y) { I.dx -= x; I.dy += y; } };
 
