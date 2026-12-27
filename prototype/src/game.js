@@ -1,10 +1,11 @@
 // The encounter: flight, energy, containment, impacts, fire control, stages. Visuals live in the other modules.
 import * as THREE from 'three';
 import { WORLD, COL, FEED, calm } from './config.js';
-import { T, tnt, STAGES, LINES, load, store, fresh, opt } from './rules.js';
+import { T, tnt, STAGES, LINES, LAST_WORDS, load, store, fresh, opt } from './rules.js';
 import { NODES, node, path, apply } from './tree.js';
 import { createNetwork } from './network.js';
 import { createNerve } from './nerve.js';
+import { createSurvival } from './survival.js';
 import { createIgnition } from './ignition.js';
 import { createStrike } from './strike.js';
 import { createPowers } from './powers.js';
@@ -39,7 +40,9 @@ export function createGame(ctx, m) { // m: { P, S, F, X, post, A, H, I }
 
   // ---------- Radio ----------
   const heard = {}; let radT = 0;
-  g.radio = (k, every, force) => { if (heard[k] && (!every || g.time - heard[k] < every)) return; if (radT > 2 && !force) return; heard[k] = g.time || .01; radT = 5.5; const [who, text] = LINES[k]; H.radio(who, text, 5, !g.decoded && g.stage < 2); A.play('radio'); };
+  const speaks = { 'Lattice Control': () => g.relaysUp() > 0, 'Defense analysis': () => net.nodes.length > 0, 'Compact Fleet': () => net.nodes.length > 0, 'Warden Second': () => g.wardensUp() > 0, Citadel: () => S.citadel.alive };
+  g.radio = (k, every, force) => { // the dead do not talk: somebody else says it, or nobody
+    if (speaks[LINES[k][0]]?.() === false && !LAST_WORDS.includes(k)) { if (!LINES[k += '_']) return; } if (heard[k] && (!every || g.time - heard[k] < every)) return; if (radT > 2 && !force) return; heard[k] = g.time || .01; radT = 5.5; const [who, text] = LINES[k]; H.radio(who, text, 5, !g.decoded && g.stage < 2); A.play('radio'); };
 
   const ig = g.ig = createIgnition(ctx, g, { hold: (n, q) => hold(n, q), drain: n => drain(n), feed: n => feed(n), axes: () => axes(), setEnd: e => { g.end = e; } });
 
@@ -47,19 +50,19 @@ export function createGame(ctx, m) { // m: { P, S, F, X, post, A, H, I }
   g.reset = () => {
     ig.reset(); g.sealed3 = false; const s = g.save; apply(s.evo); P.reset(); S.reset(); F.reset(); X.reset(); X.mine.clear(); X.foe.clear(); for (const h in heard) delete heard[h]; for (let i = 0; i < 6; i++) X.beam('t' + i, null); X.beam('lance', null);
     g.pos.copy(WORLD.start); g.old.copy(g.pos); g.quat.setFromRotationMatrix(new THREE.Matrix4().lookAt(g.pos, a1.set(0, 9000, 0), a2.set(0, 1, 0))); axes(); g.vel.copy(g.fwd).multiplyScalar(1900); g.acc.set(0, 0, 0);
-    Object.assign(g, { stage: 0, time: 0, energy: T.energy, contain: 0, starved: false, boosting: false, pain: 0, freeT: 9, slow: 0, shake: 0, bank: 0, yawV: 0, pitchV: 0, sel: null, tethers: 0, tracked: 0, breachT: 0, inside: false, decoded: false, hidden: 0, shieldAt: -9, ringT: 0, holdRoom: T.holdBurst, breached: false, chain: 0, chainT: 0, sapT: 0, aegisOn: false, echoT: 0, pulseT: 0, snapT: 0, scanE: null, lance: 0, lanceT: 20, lanceF: 0, end: null, cam: null });
+    Object.assign(g, { stage: 0, time: 0, energy: T.energy, contain: 0, starved: false, boosting: false, pain: 0, freeT: 9, slow: 0, shake: 0, bank: 0, yawV: 0, pitchV: 0, sel: null, tethers: 0, tracked: 0, breachT: 0, inside: false, decoded: false, hidden: 0, shieldAt: -9, ringT: 0, holdRoom: T.holdBurst, breached: false, turned: false, chain: 0, chainT: 0, sapT: 0, aegisOn: false, echoT: 0, pulseT: 0, snapT: 0, scanE: null, lance: 0, lanceT: 20, lanceF: 0, end: null, cam: null });
     g.stats = { ships: 0, rams: 0, topHit: 0, topV: 0, missed: 0, bestPass: 0, bestChain: 0, pass: 0, passT: 0, objects: 0 }; radT = 0;
     const k = 1 + (s.level - 1) * .15; for (const e of solid) Object.assign(e, { hp: T.hp[e.type] * k, max: T.hp[e.type] * k, det: 0, imp: 0, cd: rnd(1, 4), chg: 0, burst: 0, dead: false, tether: false }); for (const e of S.taps) Object.assign(e, { alive: true, det: 0, hp: 1, max: 1, imp: 0 });
-    for (const c of g.clouds) c.life = 0; blasts.length = 0; strike.reset(); powers.reset(); nerve.reset(); link(); for (const e of S.taps) e.aegis = 0; F.fireRate = 1; F.budget = 70 + 12 * Math.min(4, s.level); P.shield.set(4); net.reset(s); net.deploy(s.level);
+    for (const c of g.clouds) c.life = 0; blasts.length = 0; strike.reset(); powers.reset(); nerve.reset(); survival.reset(); link(); for (const e of S.taps) e.aegis = 0; F.fireRate = 1; F.budget = 70 + 12 * Math.min(4, s.level); P.shield.set(4); net.reset(s); net.deploy(s.level);
     I.release(); H.title(STAGES[0][0], STAGES[0][1], 4.5);
   };
   function setStage(n) { if (n <= g.stage) return; g.stage = n; if (STAGES[n][0]) H.title(STAGES[n][0], STAGES[n][1], 3.6); if (n > 1) g.decoded = g.decoded || n > 2; }
   function flow() {
-    const d = g.pos.length(); if (g.stage === 0) { if (g.time > 4) g.radio('far'); if (g.time > 11) g.radio('turn'); if (d < WORLD.detect || g.stats.ships > 0) { setStage(1); A.play('detected'); g.radio('seen', 0, true); } }
-    if (g.stage === 1 && (d < 90000 || !F.formations.some(f => f.tag === 'vanguard' && f.alive > 3) || g.lost())) { setStage(2); g.radio('picket', 0, true); }
+    const d = g.pos.length(); if (g.stage === 0) { if (g.time > 4) g.radio('far'); if (g.vel.length() > 200 && a1.copy(WORLD.start).negate().angleTo(g.vel) > .5) g.turned = true; if (g.turned && g.time > 6) g.radio('turn'); if (d < WORLD.detect || g.stats.ships > 0) { setStage(1); A.play('detected'); g.radio('seen', 0, true); } }
+    if (g.stage === 1 && (d < 90000 || !F.formations.some(f => f.tag === 'vanguard' && f.alive > 3) || g.lost())) { setStage(2); if (F.formations.some(f => f.tag === 'vanguard' && f.alive > 3)) g.radio('picket', 0, true); }
     if (g.stage === 2 && g.lost() >= 2 && !g.alarmed) { g.alarmed = true; net.alarm(); } if (g.stage < 2) g.alarmed = false;
     if (g.stage === 2 && (!g.shieldUp() || g.inside)) { setStage(3); A.play('detected'); g.radio('last', 0, true); S.wardens.forEach(w => { if (!w.dead) w.alive = w.obj.visible = true; }); if (g.aegis()) { g.aegisOn = true; H.title('Last stand', 'Wardens hold an Aegis over the core taps', 4); g.radio('aegis', 0, true); } }
-    if (g.stage === 3) g.radio('taps', 45);
+    if (g.stage === 3 && !ig.planted) g.radio('taps', 45);
   }
   g.objective = () => {
     if (g.stage === 0) return g.decoded ? ['Close on the planet', ''] : ['Scan the planet, or go in blind', I.touch ? 'Aim at it and tap Scan' : 'F, or right mouse'];
@@ -118,7 +121,7 @@ export function createGame(ctx, m) { // m: { P, S, F, X, post, A, H, I }
     if (g.end) return; const sp = g.vel.length(), run = strike.run; if (run && f?.subverted > 0 || run && run.x.p === 'turn' && run.x.f === f) return;
     if (f?.kind === 'sapper') { const at = p.clone(); F.kill(i, a2.copy(g.vel).multiplyScalar(.1), 'wave'); if (g.sapT <= 0 && !run?.sap) { if (run) run.sap = true; g.sapT = T.sapGap; X.sapper ? X.sapper(at) : X.explosion(at, 2, { color: COL.danger, ring: true }); hold(T.sapHold); drain(T.sapDrain); A.play('explode', { k: 1 }); if (g.time - g.msgSpeed > 6) { g.msgSpeed = g.time; H.say('Sappers. Set them off with a pulse, do not go through them.', 2.4, 'danger'); } g.radio('sapper', 60); } return; } if (sp < T.ramShip) { if (a1.copy(g.vel).sub(v).length() < 700) { a2.copy(p).sub(g.pos).normalize().multiplyScalar(500); F.kill(i, a2, 'bolt'); hold(1.6); return; } }
     a2.copy(g.vel).multiplyScalar(.35).clampLength(0, 3400).add(a3.randomDirection().multiplyScalar(500)); hitP.copy(p); F.kill(i, a2, 'ram'); g.stats.rams++; g.stats.pass++; g.chain += f?.kind === 'bulwark' ? 2 : 1; g.chainT = T.chainTime; g.stats.bestChain = Math.max(g.stats.bestChain, g.chain); if (g.chain > 30) g.radio('streak', 90); if (run) g.vel.multiplyScalar(f?.kind === 'bulwark' ? .998 : .9995); else if (f?.kind === 'bulwark' && !has('skin')) g.vel.multiplyScalar(.99); g.stats.passT = 1.2; g.stats.topHit = Math.max(g.stats.topHit, sp); net.see('impact', run ? .006 : .018); g.radio('hit');
-    if (net.act.impact && !has('skin')) { drain(run ? .35 : 1.4); g.vel.multiplyScalar(run ? .998 : .988); } else feed(run ? T.strikeHarvest : T.harvest);
+    if (f?.act?.impact && !has('skin')) { drain(run ? .35 : 1.4); g.vel.multiplyScalar(run ? .998 : .988); } else feed(run ? T.strikeHarvest : T.harvest);
     if (run) { if (g.stats.pass % 6 === 1) { X.pierce(hitP, run.dir, 1); A.play('ram', { k: .5 }); } if (has('chain') && g.stats.pass % 3 === 0) { let n = 0; F.within(hitP, 520, j => { if (n++ < 5) F.kill(j, a2, 'ram'); }); } return; }
     g.shake = Math.min(.8, g.shake + .16); if (!calm && g.slow <= 0 && g.stats.pass < 3) g.slow = .03; A.play('ram', { k: clamp(sp / 9000, .2, 1) }); H.hit('ram');
     X.pierce(hitP, a3.copy(g.vel).normalize(), 1); if (has('chain')) { let n = 0; F.within(hitP, 520, j => { if (n++ < 5) { F.kill(j, a2, 'wave'); } }); }
@@ -159,7 +162,7 @@ export function createGame(ctx, m) { // m: { P, S, F, X, post, A, H, I }
   function weakHit(e, p) { return e.det === 3 && e.weak && e.weak.some(w => w.distanceTo(p) < T.weakR * (e.type === 'warden' ? .4 : 1)); }
   // Every hit on a structure. info: { amount (t of TNT), type, point }
   function damage(e, info) {
-    const ram = info.type === 'impact', h0 = e.hp / e.max, weak = weakHit(e, info.point); e.hp -= info.amount * (linked(e) ? T.linked : 1) * net.mult(info.type) * (e.det === 3 ? T.analyzedMul : 1) * (weak ? T.weakMul * (has('insight') ? 1.5 : 1) : 1);
+    const ram = info.type === 'impact', h0 = e.hp / e.max, weak = weakHit(e, info.point); e.hp -= info.amount * (linked(e) ? T.linked : 1) * net.mult(e) * (e.det === 3 ? T.analyzedMul : 1) * (weak ? T.weakMul * (has('insight') ? 1.5 : 1) : 1);
     if (e.hp > 0) { const h = e.hp / e.max; e.setDamage(h); if (Math.floor(h0 * 4) > Math.floor(h * 4)) X.explosion(info.point, ram ? 7 : 3, { ring: ram, debris: true }); return false; }
     e.dead = true; g.stats.objects++; e.destroy(a3.copy(g.vel).normalize()); fallen(e, ram); return true;
   }
@@ -168,7 +171,7 @@ export function createGame(ctx, m) { // m: { P, S, F, X, post, A, H, I }
     F.within(p, size * 170, i => { a2.randomDirection().multiplyScalar(900); F.kill(i, a2, 'wave'); });
     if (e.type === 'anchor') { g.save.points += T.gain.anchor; const n = g.anchorsUp(); S.ring.breakAt(ringAngle(p)); P.shield.set(n); A.play('anchorDown', { dist: d }); H.title(n ? `${n} ${n > 1 ? 'anchors' : 'anchor'} left` : 'The shield is down', n && n < 3 ? `The shield now breaks at ${T.breach[n].toLocaleString('en-US')} m/s` : n ? 'The ring is open to space' : 'Hespera has nothing in front of it', 3.2); g.radio(['open', 'anchor3', 'anchor2', 'anchor'][n], 0, true); if (!n) { P.shield.collapse(a3.copy(p).normalize().clone()); A.play('shieldCollapse'); S.taps.forEach(t => { t.det = Math.max(2, t.det); }); } }
     if (e.type === 'relay') { net.lift('chain'); g.save.points += T.gain.relay; F.setCoord(e.index, .1); A.play('relayDown', { dist: d }); const n = g.relaysUp(); H.title('Relay destroyed', n ? 'What it fed is exposed, and its formations have lost each other' : 'Nobody is coordinating them now', 3); g.radio(n ? 'relay' : 'relays', 0, true); }
-    if (e.type === 'citadel') { g.save.points += T.gain.citadel; g.lance = 0; A.play('anchorDown', { k: 1.4, dist: d }); H.title('The Citadel falls', 'No lance. No one left to learn from you.', 3.6); g.radio('citadel', 0, true); }
+    if (e.type === 'citadel') { g.save.points += T.gain.citadel; g.lance = 0; A.play('anchorDown', { k: 1.4, dist: d }); H.title('The Citadel falls', 'No lance, and they learn much more slowly now.', 3.6); g.radio('citadel', 0, true); }
     if (e.type === 'warden') { g.save.points += T.gain.warden; A.play('explode', { k: 1.4, dist: d }); H.say('Warden destroyed. Tether gone.', 2.2, 'good'); g.radio('wdown', 60); }
     if (e.type === 'carrier') { g.save.points += T.gain.carrier; A.play('explode', { k: 1.8, dist: d }); H.say('Carrier destroyed. Fewer reinforcements.', 2.6, 'good'); g.radio('cdown', 0, true); }
     if (['anchor', 'relay', 'citadel'].includes(e.type)) { store(g.save); if (ram && !strike.run && !calm && d < 6000) g.cam = { t: 0, life: 1.9, p: p.clone(), dir: g.vel.clone().normalize(), side: g.right.clone(), size }; }
@@ -178,7 +181,7 @@ export function createGame(ctx, m) { // m: { P, S, F, X, post, A, H, I }
   const ringAngle = p => Math.atan2(p.x, p.z) * 180 / Math.PI;
   function impact(e, at, v) {
     hitP.copy(at); a4.copy(g.vel).normalize(); const heavy = strike.run?.x?.p === 'mass' && strike.run.x.e === e, E = tnt(v) * (heavy ? T.massHit : 1); e.imp = v > T.pierce ? 1.5 : .6;
-    if (v > 400) { g.stats.rams++; g.stats.topHit = Math.max(g.stats.topHit, v); net.see('impact', .22); a3.copy(a4).negate(); net.see('vector', net.approach.lengthSq() > .1 && a3.dot(net.approach) > .6 * net.approach.length() ? .4 : .1); net.approach.lerp(a3, .5); }
+    if (v > 400) { g.stats.rams++; g.stats.topHit = Math.max(g.stats.topHit, v); net.see('impact', .22); a3.copy(a4).negate(); net.see('vector', net.approach.lengthSq() > .1 && a3.dot(net.approach) > .6 * net.approach.length() ? .4 : .1); net.from(a3); }
     const dead = damage(e, { amount: Math.min(E, e.max * Math.min(1, T.cap[e.type] * (heavy ? T.massCap : 1))), type: 'impact', point: hitP }); if (v > 400) { g.slow = calm ? 0 : dead ? .2 : .11; g.shake = 1; X.pierce(hitP, a4, dead ? 8 : 5); A.play('bigRam', { k: clamp(E / 165, .3, 1.3) }); H.hit('ram'); post.flash(.25); }
     if (v > T.pierce) { g.vel.multiplyScalar(heavy ? T.massToll : T.toll[e.type] || .85); if (!dead) H.say(linked(e) ? 'A relay is feeding it. Cut the relay, or keep hitting.' : weakHit(e, hitP) ? 'Weak point hit' : e.det === 3 ? 'Through. Aim for the marked weak point.' : 'Through. It is still standing: scan it for weak points.', 2.2); }
     else if (!dead) { bounce(hitP, 4); if (g.time - g.msgSpeed > 2) { g.msgSpeed = g.time; H.say('Too slow to go through. Strike it.', 2, 'danger'); } }
@@ -228,31 +231,31 @@ export function createGame(ctx, m) { // m: { P, S, F, X, post, A, H, I }
 
   // ---------- What the Compact does ----------
   const canTrack = (from, lim) => { a1.copy(g.pos).sub(from); return a2.crossVectors(g.vel, a1).length() / a1.lengthSq() < lim; };
-  function shot(from, dmgK, spread, lim) { // guns lead you; a gun that cannot turn fast enough lags behind you
+  function shot(from, dmgK, spread, lim, act) { // guns lead you; a gun that cannot turn fast enough lags behind you
     const tgt = g.hidden > 0 ? g.echo : g.pos, vel = g.hidden > 0 ? echoView.vel : g.vel; const ok = g.hidden <= 0 && canTrack(from, lim); if (!ok && g.hidden <= 0) { g.stats.missed++; g.radio('miss', 50); }
-    let t = from.distanceTo(tgt) / T.slug; for (let i = 0; i < 2; i++) { a3.copy(tgt).addScaledVector(vel, t * (ok ? 1 : .55)); if (ok && net.act.strafe) a3.addScaledVector(g.acc, .4 * t * t); t = Math.min(3.2, from.distanceTo(a3) / T.slug); }
+    let t = from.distanceTo(tgt) / T.slug; for (let i = 0; i < 2; i++) { a3.copy(tgt).addScaledVector(vel, t * (ok ? 1 : .55)); if (ok && act?.strafe) a3.addScaledVector(g.acc, .4 * t * t); t = Math.min(3.2, from.distanceTo(a3) / T.slug); }
     a3.sub(from).normalize(); a2.randomDirection().multiplyScalar(spread * (ok ? 1 : 3)); a3.add(a2).normalize(); X.foe.add(from, a3.clone().multiplyScalar(T.slug), 3.4, dmgK);
   }
-  F.onFire = (from, f) => { if (g.end || g.stage === 0 || ig.inside) return; if (f.subverted) return; g.tracked++; shot(from, f.analyzed ? .8 : 1, T.spread, T.track.ship); if (Math.random() < .2) A.play('foe', { dist: from.distanceTo(g.pos) }); };
+  F.onFire = (from, f) => { if (g.end || g.stage === 0 || ig.inside) return; if (f.subverted) return; g.tracked++; shot(from, f.analyzed ? .8 : 1, T.spread, T.track.ship, f.act); if (Math.random() < .2) A.play('foe', { dist: from.distanceTo(g.pos) }); };
   F.onKill = (p, v, f, kind) => { g.stats.ships++; nerve.loss(p, f, kind); if (kind === 'ram' && strike.later(p, v)) return; X.explosion(p, 1, { ring: kind === 'bolt', debris: true }); if (Math.random() < .5) A.play('explode', { k: .3, dist: p.distanceTo(g.pos) }); };
   F.onSubFire = (from, to) => { a3.copy(to).sub(from).normalize().multiplyScalar(T.slug); X.foe.add(from, a3.clone(), 1.6, 0); const b = X.foe.live[X.foe.live.length - 1]; if (b) b.mine = true; };
   F.onLeaderLost = f => { if (f.engaged) H.say('Formation leader down. They are scattering.', 2, 'good'); };
   function guns(dt) {
-    const slowGun = net.act.strafe ? 1.45 : 1; F.fireRate = (1 / slowGun) * (.75 + .1 * Math.min(4, g.save.level) + (g.stage === 3 ? .15 : 0)) * (net.act.impact ? .7 : 1);
-    for (const e of [...strategic, ...S.carriers]) { if (!e.alive) continue; e.imp -= dt; if (g.stage === 0 || g.end) continue; const d = e.pos.distanceTo(g.pos); e.cd -= dt; if (e.burst > 0 && (e.bt -= dt) <= 0) { e.burst--; e.bt = .1; a4.copy(g.pos).sub(e.pos).normalize().multiplyScalar(e.r * .5).add(e.pos); shot(a4.clone(), 1.2, T.spread * .8, T.track.gun); A.play('foe', { dist: d }); }
-      if (e.chg > 0) { e.chg -= dt; g.tracked++; if (e !== S.citadel || g.lance <= 0) e.charge = 1 - e.chg; if (e.chg <= 0) { e.burst = 6; e.bt = 0; e.charge = 0; } } if (e.cd <= 0) { e.cd = T.gunGap * slowGun; if (d < T.gunReach + e.r) e.chg = .9; } }
+    const slow = e => e.act?.strafe ? 1.45 : 1; F.fireRate = (.75 + .1 * Math.min(4, g.save.level) + (g.stage === 3 ? .15 : 0));
+    for (const e of [...strategic, ...S.carriers]) { if (!e.alive) continue; e.imp -= dt; if (g.stage === 0 || g.end) continue; const d = e.pos.distanceTo(g.pos); e.cd -= dt; if (e.burst > 0 && (e.bt -= dt) <= 0) { e.burst--; e.bt = .1; a4.copy(g.pos).sub(e.pos).normalize().multiplyScalar(e.r * .5).add(e.pos); shot(a4.clone(), 1.2, T.spread * .8, T.track.gun, e.act); A.play('foe', { dist: d }); }
+      if (e.chg > 0) { e.chg -= dt; g.tracked++; if (e !== S.citadel || g.lance <= 0) e.charge = 1 - e.chg; if (e.chg <= 0) { e.burst = 6; e.bt = 0; e.charge = 0; } } if (e.cd <= 0) { e.cd = T.gunGap * slow(e); if (d < T.gunReach + e.r) e.chg = .9; } }
     // Wardens: slow, but whoever comes near is held
     g.tethers = 0; S.wardens.forEach((w, i) => {
       if (!w.alive) { if (w.tether) w.tether = false; X.beam('t' + i, null); return; } w.imp -= dt; if (w.stun > 0) w.stun -= dt; const d = w.pos.distanceTo(g.pos);
-      const post_ = g.stage === 3 ? g.nearTap() : w.post && w.post.alive ? w.post : g.goal() || w; a1.copy(d < 16000 && !g.hidden ? g.pos : post_.pos); if (g.stage === 3 && d >= 16000) a1.setLength(WORLD.shieldR + 5000 + i * 700); a1.sub(w.pos); const l = a1.length(), keep = d < 16000 ? 3000 : g.stage === 3 ? 1500 : 4500; a1.multiplyScalar(l > keep ? T.wardenSpeed * (g.stage === 3 && d > 16000 ? 4 : 1) / l : 0).sub(w.vel); if (a1.length() > 90 * dt) a1.setLength(90 * dt); w.vel.add(a1); w.pos.addScaledVector(w.vel, dt); const alt = w.pos.length(); if (alt < WORLD.shieldR + 2500) w.pos.setLength(WORLD.shieldR + 2500);
+      const post_ = g.stage === 3 || !w.post?.alive ? net.target() : w.post; a1.copy(d < 16000 && !g.hidden ? g.pos : post_.pos); if (g.stage === 3 && d >= 16000) a1.setLength(WORLD.shieldR + 5000 + i * 700); a1.sub(w.pos); const l = a1.length(), keep = d < 16000 ? 3000 : g.stage === 3 ? 1500 : 4500; a1.multiplyScalar(l > keep ? T.wardenSpeed * (g.stage === 3 && d > 16000 ? 4 : 1) / l : 0).sub(w.vel); if (a1.length() > 90 * dt) a1.setLength(90 * dt); w.vel.add(a1); w.pos.addScaledVector(w.vel, dt); const alt = w.pos.length(); if (alt < WORLD.shieldR + 2500) w.pos.setLength(WORLD.shieldR + 2500);
       if (d < 40000) { a2.copy(g.pos).sub(w.pos).normalize(); dq.setFromUnitVectors(a3.set(0, 0, 1), a2); w.obj.quaternion.slerp(dq, Math.min(1, dt * .35)); }
       const on = d < (w.tether ? T.tetherBreak : T.tetherReach) && !g.end && g.stage > 0 && !(w.stun > 0) && !g.hidden; if (on && !w.tether) { w.wind = (w.wind || 0) + dt; w.charge = Math.min(1, w.wind); if (w.wind > 1) { w.tether = true; A.play('tether'); H.say('Tethered. Kill the warden, pulse, or outrun it.', 2.6, 'danger'); g.radio('warden', 40); } } else if (!on) { if (w.tether) A.play('tetherBreak'); w.tether = false; w.wind = 0; w.charge = 0; }
       if (w.tether) { g.tethers++; hold(T.tetherHold * dt, true); X.beam('t' + i, { from: w.muzzle || w.pos, to: a4.copy(g.pos).addScaledVector(g.up, -8).clone(), width: 12, color: COL.amber, alpha: .75 }); } else if (w.wind > 0) X.beam('t' + i, { from: w.muzzle || w.pos, to: a4.copy(g.pos).addScaledVector(g.up, -8).clone(), width: 3, color: COL.danger, alpha: .3 * w.wind }); else X.beam('t' + i, null);
     });
-    for (const c of S.carriers) if (c.alive) { const e = g.goal(); if (e) { a1.copy(e.pos).setLength(WORLD.ringR + 12000).sub(c.pos); if (a1.length() > 6000) c.pos.addScaledVector(a1.normalize(), 260 * dt); } }
+    for (const c of S.carriers) if (c.alive) { const v = survival.course(c, a1); if (a1.length() > 6000) c.pos.addScaledVector(a1.normalize(), v * dt); }
     // A closed shell holds the probe too
     let shell = false; for (const f of F.formations) if (f.shell && f.alive > g.unit * .4 && f.state === 'closed' && f.center.distanceTo(g.pos) < f.radius) shell = true; g.shellOn = shell; if (shell) hold(T.shellHold * dt, true);
-    lanceStep(dt, slowGun);
+    lanceStep(dt, slow(S.citadel));
   }
   const top = V(); function lanceStep(dt, slowGun) {
     const C = S.citadel; if (!C.alive || g.end || g.stage < 2) { X.beam('lance', null); g.lance = 0; return; } top.copy(C.muzzle || C.pos); g.lanceT -= dt; const d = top.distanceTo(g.pos), blind = hiddenFrom(top) || g.hidden > 0;
@@ -282,16 +285,16 @@ export function createGame(ctx, m) { // m: { P, S, F, X, post, A, H, I }
     for (let i = 0; i < n && !g.end && !ig.inside; i++) { strike.coast(h); if (strike.run) strike.step(h); else if (strike.focus || strike.wake) { g.old.copy(g.pos); g.pos.addScaledVector(g.vel, h); collide(h, g.vel.length()); } else fly(h); if (g.end || ig.inside) break; rounds(h); }
     strike.after(dt); powers.update(dt);
     if (g.echoT > 0) { g.echoT -= dt; g.echo.addScaledVector(echoView.vel, dt); if (Math.random() < dt * 20) X.burst(g.echo, { n: 2, speed: 120, size: 20, life: .8, color: COL.probe }); } g.hidden = Math.max(0, g.echoT);
-    probeView.boosting = g.boosting; F.update(dt, g.hidden > 0 ? echoView : probeView); if (ig.inside) return; guns(dt); if (!g.end) { ig.tick(dt); sense(dt); net.learn(dt); net.curtains(dt); net.command(dt); nerve.update(dt); flow(); }
+    probeView.boosting = g.boosting; F.update(dt, g.hidden > 0 ? echoView : probeView); if (ig.inside) return; guns(dt); if (!g.end) { ig.tick(dt); sense(dt); net.sync(dt); net.learn(dt); net.curtains(dt); net.command(dt); nerve.update(dt); flow(); }
     { const k = g.aegis() ? g.wardensUp() / S.wardens.length : 0; for (const t of S.taps) t.aegis += (k - t.aegis) * Math.min(1, dt * 1.5); }
     X.chain?.(bonus() / T.chainMax); X.entry?.(clamp((46500 - g.pos.length()) / 4500, 0, 1) * clamp((g.vel.length() - 2500) / 5000, 0, 1));
     g.freeT += dt; if (g.tethers || g.shellOn) g.freeT = 0; if (g.freeT > T.releaseAfter) g.contain = Math.max(0, g.contain - T.release * dt);
     if (g.stage > 1 && g.vel.length() > 6000) g.radio('fast'); g.aliveFrac = F.aliveCount / ctx.q.ships;
     g.smooth = (g.smooth || 0) + ((g.trackedNow ? Math.min(6, g.trackedNow) : 0) - (g.smooth || 0)) * Math.min(1, dt * 4);
   };
-  g.has = has; const powers = createPowers(g, ctx.scene), strike = createStrike(g, { collide, spin, axes, drain, targets, speed: topOver }), nerve = g.nerve = createNerve(g, { hold });
+  g.has = has; const powers = createPowers(g, ctx.scene), strike = createStrike(g, { collide, spin, axes, drain, targets, speed: topOver }), nerve = g.nerve = createNerve(g, { hold }), survival = g.survival = createSurvival(g);
   g.targets = targets; g.sealed = sealed; g.has = has; g.hiddenByPlanet = hiddenByPlanet; g.planetAng = planetAng;
-  g.threat = () => Math.min(5, g.stage + (g.lost() > 3 ? 1 : 0) + (Object.keys(net.act).length ? 1 : 0));
+  g.threat = () => net.alert;
 
   // ---------- Evolution ----------
   // What the tree holds, for the screens and the pilots. cost: points to get there, the way included
