@@ -251,7 +251,7 @@ export function createFleet(ctx) {
       const x = c.x - o.center.x, y = c.y - o.center.y, z = c.z - o.center.z, s = f.radius + o.radius, l2 = x * x + y * y + z * z; if (l2 < s * s && l2 > 1) { const l = Math.sqrt(l2), k = (1 - l / s) * 420 * dt / l; f.vel.x += x * k; f.vel.y += y * k; f.vel.z += z * k; } }
     c.addScaledVector(f.vel, dt); const h = c.length(); if (h < FLOOR + 300) c.multiplyScalar((FLOOR + 300) / Math.max(h, 1)); f.speed = f.vel.length();
     const g = gaze.length(); if (g > 1e-3) { gaze.divideScalar(g); if (gaze.dot(f.fz) < -.98) gaze.addScaledVector(f.fx, .35); f.fz.lerp(gaze, 1 - Math.exp(-slew * dt)); if (f.fz.lengthSq() < 1e-4) f.fz.copy(gaze); f.fz.normalize(); w2.copy(f.fy); square(f, w2); }
-    f.radius += (f.rGoal - f.radius) * (1 - Math.exp(-.9 * dt)); f.mT += dt;
+    f.radius += (f.rGoal * (f.act?.spread && f.order !== 'envelop' ? RULES.answer.spread : 1) - f.radius) * (1 - Math.exp(-.9 * dt)); f.mT += dt;
   }
 
   // Influence: a subverted formation hunts its neighbours
@@ -412,8 +412,8 @@ export function createFleet(ctx) {
     push(p, r, speed, s = 2) { pushAt.copy(p); pushR = r; pushS = speed; pushT = s; return within(p, r, shove); },
     // Everything falls towards p, winding round it. Ships caught cannot steer, and their formation's place goes with them
     pull(p, r, speed, dt) {
-      const k1 = 1 - Math.exp(-2.6 * dt); within(p, r, i => { const k = i * 3, x = p.x - pos[k], y = p.y - pos[k + 1], z = p.z - pos[k + 2], l = Math.sqrt(x * x + y * y + z * z) + 1, s = Math.min(speed, l * 1.6) / l, w = .5 * s; stun[i] = Math.max(stun[i], .3); chg[i] = 0; wait[i] = -1; vel[k] += (x * s + z * w - vel[k]) * k1; vel[k + 1] += (y * s - vel[k + 1]) * k1; vel[k + 2] += (z * s - x * w - vel[k + 2]) * k1; });
-      for (const f of formations) if (f.center.distanceTo(p) < r) { f.center.lerp(p, 1 - Math.exp(-.9 * dt)); f.vel.multiplyScalar(Math.exp(-2 * dt)); }
+      const k1 = 1 - Math.exp(-2.6 * dt); within(p, r, i => { const k = i * 3, x = p.x - pos[k], y = p.y - pos[k + 1], z = p.z - pos[k + 2], l = Math.sqrt(x * x + y * y + z * z) + 1, s = Math.min(speed, l * 1.6) / l * (owner[i]?.act?.spread ? RULES.answer.resist : 1), w = .5 * s; stun[i] = Math.max(stun[i], .3); chg[i] = 0; wait[i] = -1; vel[k] += (x * s + z * w - vel[k]) * k1; vel[k + 1] += (y * s - vel[k + 1]) * k1; vel[k + 2] += (z * s - x * w - vel[k + 2]) * k1; });
+      for (const f of formations) if (f.center.distanceTo(p) < r) { f.center.lerp(p, 1 - Math.exp(-.9 * (f.act?.spread ? RULES.answer.resist : 1) * dt)); f.vel.multiplyScalar(Math.exp(-2 * dt)); }
     },
     subvert(f, s) { if (f) { f.subverted = s; f.prey = null; f.foeT = 0; } }, refill, setCoord(region, v) { coordOf.set(region, clamp(v, 0, 1)); },
     setLook({ plated, coated } = {}) { if (plated !== undefined) look.pT = plated ? 1 : 0; if (coated !== undefined) look.cT = coated ? 1 : 0; }, _pos: pos, _vel: vel, _state: st

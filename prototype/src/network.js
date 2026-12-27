@@ -5,7 +5,7 @@
 // learns (f.notes) until it is linked again. What it does then is in survival.js. Learning and countermeasures need a living relay.
 import * as THREE from 'three';
 import { WORLD } from './config.js';
-import { T, COUNTERS, OBS } from './rules.js';
+import { T, COUNTERS, ANSWER, OBS } from './rules.js';
 const a = new THREE.Vector3(), b = new THREE.Vector3(), ZERO = new THREE.Vector3();
 
 export function createNetwork(g) { // g: the game object, see game.js
@@ -20,9 +20,11 @@ export function createNetwork(g) { // g: the game object, see game.js
     // Can this formation still talk to the others? By its own relay, or by whoever commands close by
     linked: f => !!g.S.relays[f.region]?.alive || N.nodes.some(e => e.alive && e.pos.distanceTo(f.center) < T.net.local),
     knows: (k, f) => !!N.act[k] && (f ? N.linked(f) : true),   // is this countermeasure in use there? Structures have their own lines
+    // Does the counter to this power work on this target? x: { f } or { e }, as on the strike's line. Bracing needs a relay that feeds the station
+    answered(p, x) { const k = ANSWER[p]; return !!N.act[k] && (p === 'mass' ? !!x.e?.linked : !!x.f && N.linked(x.f)); },
     mult: () => N.act.impact ? .6 : 1,
     lift(k) { if (N.act[k]) { drop(k); g.H.say(`${COUNTERS[k].name} is gone`, 2, 'good'); } },
-    rows: () => Object.keys(OBS).map(k => ({ name: OBS[k], v: N.mem[k], counter: N.act[k] ? COUNTERS[k].name : '' }))
+    rows: () => Object.keys(OBS).filter(k => !COUNTERS[k].power || N.mem[k] > .02).map(k => ({ name: OBS[k], v: N.mem[k], counter: N.act[k] ? COUNTERS[k].name : '' }))
   };
   const dress = () => g.F.setLook({ plated: !!N.act.impact });
   const witness = f => f.alive && f.sees && !(f.subverted > 0), sees = (p, r) => { const d = p.distanceTo(g.pos); return d < r && !g.hiddenByPlanet(p, d); };
@@ -53,7 +55,7 @@ export function createNetwork(g) { // g: the game object, see game.js
     for (const f of F.formations) {
       if (!f.alive) continue; const m = f.memo ||= { p: c.p.clone(), v: new THREE.Vector3() }; if (f.sees) { m.p.copy(p); m.v.copy(g.vel); } else if (f.linked) { m.p.copy(c.p); m.v.copy(c.v); } f.eye = f.sees ? null : m;
       f.act = f.linked ? N.act : NONE; if (f.linked) { if (f.was === false && !(f.subverted > 0)) { if (g.relaysUp()) deliver(f); g.survival.joined(f); } } else { N.cut++; if (f.notes) for (const k in f.notes) f.notes[k] *= fade; }
-      f.rate = (f.act.strafe ? 1 / 1.45 : 1) * (f.act.impact ? .7 : 1);
+      f.rate = (f.act.strafe ? 1 / 1.45 : 1) * (f.act.impact ? .7 : 1) * (f.act.codes ? T.answer.slow : 1);
     }
     escalate();
   };
@@ -87,8 +89,8 @@ export function createNetwork(g) { // g: the game object, see game.js
       g.H.adapt(COUNTERS[N.plan].name, COUNTERS[N.plan].tell); g.A.play('adapt'); N.curtT = 0; N.plan = null; dress(); return;
     }
     if ((N.evalT -= dt) > 0) return; N.evalT = g.S.citadel.alive ? 3 : 9;       // the Citadel runs the adaptation programme
-    let top = 0; for (const k in COUNTERS) { const c = COUNTERS[k], u = N.mem[k] * c.value - c.cost / 250; if (N.mem[k] > .5 && !N.act[k] && N.budget >= c.cost && u > top) { top = u; N.plan = k; } }
-    if (N.plan) { N.budget -= COUNTERS[N.plan].cost; N.planT = 7; g.radio(N.plan, 1); } else N.budget = Math.min(140, N.budget + 1.2);
+    let top = 0; for (const k in COUNTERS) { const c = COUNTERS[k], u = N.mem[k] * c.value - c.cost / 250; if (c.power && !(N.raw[k] > T.answer.repeat)) continue; if (N.mem[k] > .5 && !N.act[k] && N.budget >= c.cost && u > top) { top = u; N.plan = k; } }
+    if (N.plan) { N.budget -= COUNTERS[N.plan].cost; N.planT = 7; g.radio(N.plan, 1, true); } else N.budget = Math.min(140, N.budget + 1.2);
   };
 
   // ---------- Debris curtains, in the straight lane to whatever the probe is heading for ----------
@@ -139,7 +141,7 @@ export function createNetwork(g) { // g: the game object, see game.js
       if (f.busy > 0) { if (d > 15000 || f.coord < .35) { f.busy = 0; } else continue; }
       if (f.engaged) { f.engaged = false; if (g.stage === 3) f.last = false; else back(f); }
       if (d > 13000 || fighting >= max || f.coord < .35 || g.hidden) continue;
-      const shell = g.stage > 1 && f.alive > g.unit * .5 && Math.random() < .42 && !near.some(([, o]) => o.busy > 0 && o.shell);
+      const shell = g.stage > 1 && !N.act.nets && f.alive > g.unit * .5 && Math.random() < .42 && !near.some(([, o]) => o.busy > 0 && o.shell);
       f.shell = shell; f.engaged = true; f.busy = shell ? 11 : 8; fighting++; F.order(f, shell ? 'envelop' : 'strike', {}); if (shell) g.radio('shell', 50);
     }
     // Massed flank: idle formations gather on the side you usually come from
