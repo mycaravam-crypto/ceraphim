@@ -9,6 +9,8 @@ Technical Architecture & Prototype Backlog
 **Development model:** Solo indie
 
 > **Vision authority:** [Game Guideline](game-guideline.md). This document describes implementation, not a replacement for the game's creative direction.
+>
+> **Evidence:** the [browser prototype](prototype.md) has tested parts of this design. Where a finding affects a section, it is marked *Prototype*.
 
 ## 1. Architecture principles
 
@@ -134,7 +136,9 @@ Represent linear velocity, angular velocity, local acceleration and energy use e
 
 High-speed movement requires swept collision and controlled substepping. Ordinary discrete frame-based collision is insufficient. Simulation must remain stable independently of render frame rate.
 
-**Tuning:** the old architecture values (1,000 m/s cruise, 10,000 m/s normal limit, 50,000 m/s overdrive) are not approved gameplay targets. The browser prototype has shown that the encounter scale and those values do not currently agree. Keep tuning data-driven and validate speed against encounter dimensions, reaction windows and collision reliability before locking numbers.
+**Tuning:** keep speeds data-driven and validate them against encounter dimensions, reaction windows and collision reliability before locking numbers.
+
+*Prototype:* 2,000 m/s flying and 30,000 m/s in a strike fit a 40 km planet. Overdrive as a held flight mode was replaced by the strike: hold to slow time, draw a line through targets, release. Whether Unreal keeps an overdrive mode is open.
 
 ### 2.2 Energy
 
@@ -142,7 +146,9 @@ Core component: `UProbeEnergyComponent`.
 
 Energy constrains powered acceleration, overdrive, weapons, scans and advanced abilities. It includes capacity, regeneration, consumption, overload behavior and upgrade modifiers.
 
-Energy depletion must change available capabilities. Avoid a system where the player can use every ability continuously with no trade-off. Conversely, do not let routine auto-fire make the signature overdrive/ram fantasy unusable.
+Energy depletion must change available capabilities. Avoid a system where the player can use every ability continuously with no trade-off. Conversely, do not let routine actions make the signature ram fantasy unusable.
+
+*Prototype:* an automatic gun drained the energy that ramming needed. It is gone.
 
 ### 2.3 Sensors
 
@@ -178,6 +184,8 @@ Initial capabilities:
 4. Damageable structures and units.
 5. Strategic target interaction.
 
+*Prototype:* it plays without an energy weapon; the strike does its job. Decide whether Unreal needs one before building it.
+
 Kinetic damage uses relative velocity:
 
 ```text
@@ -201,6 +209,8 @@ The probe is not a conventional dogfighter. It uses high-speed passes, independe
 Planetary deletion is a strategic encounter system, not a large damage value on the planet actor. The encounter owns prerequisites and world state; the deletion method owns its setup, interruption rules, execution and authored consequence.
 
 The first implementation should use one method end to end. Avoid building a generic framework for every speculative weapon before a second method is actually needed.
+
+*Prototype:* [Core Ignition](prototype.md#core-ignition) runs through this whole lifecycle.
 
 Conceptual lifecycle:
 

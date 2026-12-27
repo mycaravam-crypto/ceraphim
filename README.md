@@ -2,58 +2,69 @@
 
 **A planet-ending intelligence in the shape of a metallic droplet.**
 
-You are a tiny, technologically superior autonomous probe. A civilization sees a small object approaching its world and mobilizes everything it has: interceptor swarms, fleets, orbital weapons, shields, networks and desperate countermeasures. It is not a fair fight. You are the incoming extinction event.
+You are one small, near-indestructible probe. A whole civilization mobilizes to stop you: fleets, shields, networks, and finally people who would rather die than let you pass. It is not a fair fight. You are the extinction event.
 
-CERAPHIM is a first-person science-fiction action game about one near-indestructible probe against entire civilizations. Combat combines massed 3D battles and tactical formations with the extreme asymmetry of a single, physically overwhelming object. The destination is planetary destruction.
+The full game targets Unreal Engine 5 on Windows. This repository holds a playable browser prototype and the design documents.
 
-The full game targets **Unreal Engine 5 on Windows**. This repository currently contains a playable browser prototype and the design documentation.
-
-Formerly named Null Vector.
-
-## Start here
-
-- [Game guideline](docs/game-guideline.md): the authoritative vision, fantasy, combat scale, planetary destruction and design pillars.
-- [Technical architecture](docs/architecture.md): Unreal Engine architecture and implementation backlog.
-- [Browser prototype notes](docs/prototype.md): implemented systems, simplifications, playtest findings and open decisions.
-
-## Play the browser prototype
+## Play
 
 ```sh
 python3 -m http.server 8000 --directory prototype
 ```
 
-Open http://localhost:8000. It needs WebGL 2. three.js is included; only the font comes from the network.
+Open http://localhost:8000. It needs WebGL 2 and has no build step. three.js is included; only the font comes from the network.
+
+**You are the weapon.** Hold Strike and time almost stops. Sweep the view across targets to draw a line. Let go, and you have been through them.
 
 | | Touch | Desktop |
 |---|---|---|
-| Fly and strafe | left thumb | WASD |
-| Up, down | Up, Down | Space, C |
-| Aim | right thumb | mouse |
-| Strike | hold Strike, sweep across targets, let go | hold left button, sweep, let go |
+| Strike | hold Strike, sweep, let go | hold left button, sweep, let go |
+| Put a power on the last target | tap it while holding Strike | 1 to 4 while holding |
 | Dash | tap Strike | click |
+| Fly | left thumb, Up, Down | WASD, Space, C |
+| Look | right thumb | mouse |
 | Scan | Scan | F or right button |
 | Gravity pulse | Pulse | R |
-| Vector snap (once evolved) | Snap | X |
+| Vector snap, once evolved | Snap | X |
 | Evolve | Evolve | T |
-| Roll, brake (flight assist off) | | Q, E and X |
 | Chase view | pause menu | V |
 | Pause | pause button | P or Esc |
 
-## Repository layout
+With flight assist off, Q and E roll and X brakes.
 
-| Path | Contents |
+You start with one evolution to choose. Hespera falls in three steps: break the shield, get past the last stand, light the core.
+
+## Documents
+
+| Document | Answers |
 |---|---|
-| `prototype/` | Browser build, plain ES modules, no build step. `src/game.js` holds the encounter, `src/strike.js` the probe's weapon, `src/network.js` the enemy's mind, `src/rules.js` all balance and text |
-| `docs/game-guideline.md` | Authoritative creative and gameplay direction |
-| `docs/architecture.md` | Unreal Engine technical architecture and backlog |
-| `docs/prototype.md` | Prototype coverage, known gaps and playtest findings |
-| `docs/concept.md` | Reasoning behind prototype 0.3, superseded by the guideline where they differ |
-| `tools/playtest.py` | Headless playtest with scripted pilots |
-| `archive/` | Original 0.1 prototype |
+| [Game guideline](docs/game-guideline.md) | What is this game? The vision; it wins every conflict |
+| [Prototype notes](docs/prototype.md) | What works today, what did we learn, what is open? |
+| [Technical architecture](docs/architecture.md) | How will the Unreal version be built? |
 
-## Design rule
+## Code
 
-The probe must feel unstoppable. The civilization must feel enormous, intelligent and desperate. The battle must culminate in a planetary-scale consequence. Features that do not strengthen that experience are out of scope until the core loop proves itself.
+Everything is in `prototype/src/`, as plain ES modules:
+
+| Files | Contents |
+|---|---|
+| `rules.js`, `config.js` | all balance and text; world layout |
+| `game.js`, `main.js`, `input.js` | the encounter; screens, camera and loop; controls |
+| `strike.js`, `powers.js` | the probe's weapon and what it can place on a target |
+| `fleet.js`, `network.js`, `nerve.js` | ships and formations; how the enemy thinks and learns; how it fears |
+| `ignition.js` | Core Ignition, the way this planet ends |
+| `planet.js`, `structures.js`, `probe.js`, `fx.js`, `post.js`, `hud.js`, `audio.js` | what you see and hear |
+
+`archive/` holds the original 0.1 prototype, when the game was called Null Vector.
+
+## Test
+
+```sh
+pip install playwright && playwright install chromium
+python tools/playtest.py                # everything, or name jobs: siege, deep, phone, nerve ...
+```
+
+Scripted pilots play whole encounters in a headless browser. [What each job checks](docs/prototype.md#testing)
 
 ## License
 
