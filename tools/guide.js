@@ -3,6 +3,14 @@ window.guide = () => {
   const G = game, g = G.g, s = g.strike, S = g.S, $ = id => document.getElementById(id), bad = [], ok = (v, text) => { if (!v) bad.push(text); };
   const start = () => { $('restart').click(); G.auto = false; };
   start(); ok(g.cue() === 'scan', 'arrival does not point at Scan');
+  // The opening: it falls by itself, the survey flights come close, look, and do no harm. Nobody has to press anything to get to the battle
+  const run = sec => { for (let i = 0; i < sec * 60; i++) G.step(1 / 60); }, flights = () => g.F.formations.filter(f => f.tag === 'survey');
+  const said = new Set(), radio = g.radio; g.radio = (k, ...a) => { said.add(k); return radio(k, ...a); };
+  let met = 1e9, shown = 0; for (let i = 0; i < 24 * 60; i++) { G.step(1 / 60); if (g.stage) break; met = Math.min(met, ...flights().map(f => f.center.distanceTo(g.pos))); if (!shown && g.survey()) shown = g.time; }
+  ok(g.vel.length() > 1800, `untouched, the probe falls at ${g.vel.length().toFixed(0)} m/s`); ok(met < 500, `the first ring forms ${met.toFixed(0)} m beside its path`); ok(shown > 2 && shown < 12, `the first target is offered after ${shown.toFixed(0)} s`); ok(g.stage === 0 && g.pain === 0 && !g.stats.ships && !g.stats.missed, `the survey flights harm or are harmed: stage ${g.stage}, ${g.pain} containment, ${g.stats.ships} ships`);
+  run(12); ok(g.stage === 1 && !flights().some(f => f.calm), 'without input the battle never begins'); g.radio = radio; for (const k of ['far', 'near', 'mirror', 'odd', 'seen']) ok(said.has(k), `the opening never says "${k}"`);
+  start(); run(9); g.decoded = true; { const f = g.survey(); ok(f && g.cue() === 'strike' && g.objective()[0] === 'They take you for debris', 'the first strike is not asked for'); if (f) { s.hold(); s.chain = flights().map(f => ({ f })); s.go(); run(2.5); ok(g.stage === 1 && g.stats.ships > 25, `the first strike cuts ${g.stats.ships} ships`); } }
+  start(); g.save.level = 2; $('restart').click(); G.auto = false; ok(flights().length === 3 && !flights().some(f => f.calm), 'who has met the probe still takes it for debris'); g.save.level = 1; start();
   g.stage = 1; ok(g.cue() === 'strike', 'interception does not point at Strike');
   g.stage = 2; g.tethers = 1; ok(g.cue() === 'pulse', 'a tether does not point at Pulse'); g.energy = 5; ok(g.cue() !== 'pulse', 'Pulse is suggested without the energy for it'); g.energy = 100; g.tethers = 0;
 

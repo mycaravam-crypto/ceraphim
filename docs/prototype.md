@@ -40,7 +40,9 @@ Deliberately unreal: surviving your own impacts, sharp turns at strike speed, so
 
 The Compact defends Hespera with the Lattice: no unit fights alone.
 
-1. **Arrival.** They log you as debris. Scanning the planet decodes their traffic and shows the core taps.
+1. **Arrival.** They log you as debris, and until you act you fall like it. Three unarmed survey flights come out to look; the first ring forms
+   round your path. Scanning the planet decodes their traffic and shows the core taps. Your first strike shows them what you are. Do nothing
+   and they find out after about 27 seconds. From threat level 2 on they know you, and the flights are armed.
 2. **Interception.** A vanguard moves across your lane.
 3. **The Lattice.** Take it apart in any order:
 
@@ -311,7 +313,7 @@ Losing all three ends the run. Inside the planet the battle outside waits, and c
 | `network` | who can report, who gets orders and countermeasures, what a cut off formation does |
 | `nerve` | who gets frightened, runs, returns and makes a last run |
 | `counters` | power counters: earned, announced, never a full stop, and each opening is real |
-| `guide` | the marked target, the button that lights up, the reason for every stopped line, ways into the tree and back |
+| `guide` | the opening with and without input, the marked target, the button that lights up, the reason for every stopped line, ways into the tree and back |
 | `survival` | shared contact, reports, survival plans, carriers, emergency levels, radio, the price of plating. Fixed dice, same result every time |
 
 On 31 December 2026 all of them passed. The planning pilots won in 2.7 to 4.3 minutes; naive was still flying when its run was stopped. Pilots aim much faster

@@ -325,7 +325,7 @@ export function createFleet(ctx) {
 
   // ---------- Fire control: synchronised volleys while the lattice holds, single nervous shots when it does not ----------
   function fire(f, dt) {
-    if (F.fireRate <= 0 || !f.spec.share || f.subverted > 0 || !f.alive || f.probeDist > F.reach + f.extent * .5 || f.order === 'scatter' && f.coord < .05) return false;
+    if (F.fireRate <= 0 || f.calm || !f.spec.share || f.subverted > 0 || !f.alive || f.probeDist > F.reach + f.extent * .5 || f.order === 'scatter' && f.coord < .05) return false;
     if ((f.cd -= dt * F.fireRate * (f.rate || 1)) > 0) return true; const sync = f.coord > .5, share = F.budget * VOLLEY / F.fireRate / Math.max(inReach, 1) * .9 * f.spec.share;
     if (sync) { const n = Math.min(f.alive, Math.max(3, Math.min(share, 46))), step = f.alive / n, off = Math.random() * step; let any = false;
       for (let j = off; j < f.alive; j += step) { const i = f.m[j | 0], k = i * 3; if (stun[i] > 0 || chg[i] > 0) continue; const x = pos[k] - pp.x, y = pos[k + 1] - pp.y, z = pos[k + 2] - pp.z; if (x * x + y * y + z * z > F.reach * F.reach) continue; wait[i] = slot[i] / f.slots * WAVE; any = true; }

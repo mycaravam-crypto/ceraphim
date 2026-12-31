@@ -44,7 +44,7 @@ export function createGame(ctx, m) { // m: { P, S, F, X, post, A, H, I }
   const heard = {}; let radT = 0;
   const speaks = { 'Lattice Control': () => g.relaysUp() > 0, 'Defense analysis': () => g.relaysUp() > 0, 'Compact Fleet': () => net.nodes.length > 0, 'Warden Second': () => g.wardensUp() > 0, Citadel: () => S.citadel.alive };
   g.radio = (k, every, force) => { // the dead do not talk: somebody else says it, or nobody
-    if (speaks[LINES[k][0]]?.() === false && !LAST_WORDS.includes(k)) { if (!LINES[k += '_']) return; } if (heard[k] && (!every || g.time - heard[k] < every)) return; if (radT > 2 && !force) return; heard[k] = g.time || .01; radT = 5.5; const [who, text] = LINES[k]; H.radio(who, text, 5, !g.decoded && g.stage < 2); A.play('radio'); };
+    if (speaks[LINES[k][0]]?.() === false && !LAST_WORDS.includes(k)) { if (!LINES[k += '_']) return; } if (heard[k] && (!every || g.time - heard[k] < every)) return; if (radT > 2 && !force) return; heard[k] = g.time || .01; radT = 5.5; const [who, text] = LINES[k]; H.radio(who, text, 5, !g.decoded && g.stage < 2 && who !== 'Survey lead'); A.play('radio'); };
 
   const ig = g.ig = createIgnition(ctx, g, { hold: (n, q) => hold(n, q), drain: n => drain(n), feed: n => feed(n), axes: () => axes(), setEnd: e => { g.end = e; } });
 
@@ -53,14 +53,19 @@ export function createGame(ctx, m) { // m: { P, S, F, X, post, A, H, I }
     ig.reset(); g.sealed3 = false; const s = g.save; apply(s.evo); P.reset(); S.reset(); F.reset(); X.reset(); X.mine.clear(); X.foe.clear(); for (const h in heard) delete heard[h]; for (let i = 0; i < 6; i++) X.beam('t' + i, null); X.beam('lance', null);
     g.pos.copy(WORLD.start); g.old.copy(g.pos); g.quat.setFromRotationMatrix(new THREE.Matrix4().lookAt(g.pos, a1.set(0, 9000, 0), a2.set(0, 1, 0))); axes(); g.vel.copy(g.fwd).multiplyScalar(1900); g.acc.set(0, 0, 0);
     Object.assign(g, { stage: 0, time: 0, energy: T.energy, contain: 0, starved: false, boosting: false, pain: 0, freeT: 9, slow: 0, shake: 0, bank: 0, yawV: 0, pitchV: 0, sel: null, tethers: 0, tracked: 0, breachT: 0, inside: false, decoded: false, hidden: 0, shieldAt: -9, ringT: 0, holdRoom: T.holdBurst, breached: false, turned: false, chain: 0, chainT: 0, sapT: 0, aegisOn: false, echoT: 0, echoCd: 0, pulseT: 0, snapT: 0, scanE: null, lance: 0, lanceT: 20, lanceF: 0, end: null, cam: null });
-    g.stats = { ships: 0, rams: 0, topHit: 0, topV: 0, missed: 0, bestPass: 0, bestChain: 0, pass: 0, passT: 0, objects: 0 }; radT = 0;
+    g.fall = true; g.met = 0; g.stats = { ships: 0, rams: 0, topHit: 0, topV: 0, missed: 0, bestPass: 0, bestChain: 0, pass: 0, passT: 0, objects: 0 }; radT = 0;
     const k = 1 + (s.level - 1) * .15; for (const e of solid) Object.assign(e, { hp: T.hp[e.type] * k, max: T.hp[e.type] * k, det: 0, imp: 0, cd: rnd(1, 4), chg: 0, burst: 0, dead: false, tether: false, sub: 0 }); for (const e of S.taps) Object.assign(e, { alive: true, det: 0, hp: 1, max: 1, imp: 0 });
     for (const c of g.clouds) c.life = 0; blasts.length = 0; strike.reset(); powers.reset(); nerve.reset(); survival.reset(); link(); for (const e of S.taps) e.aegis = 0; F.fireRate = 1; F.budget = 70 + 12 * Math.min(4, s.level); P.shield.set(4); net.reset(s); net.deploy(s.level);
     I.release(); H.title(STAGES[0][0], STAGES[0][1], 4.5);
   };
-  function setStage(n) { if (n <= g.stage) return; g.stage = n; if (STAGES[n][0]) H.title(STAGES[n][0], STAGES[n][1], 3.6); if (n > 1) g.decoded = g.decoded || n > 2; }
+  // The survey flight to strike next, once it is time: still ahead, and either near or all there is left to look at
+  g.survey = () => { if (g.stage > 0) return null; let best = null, m = 1e12; for (const f of F.formations) if (f.tag === 'survey' && f.alive > 3 && f.center.lengthSq() < g.pos.lengthSq()) { const d = f.center.distanceTo(g.pos); if (d < m) { m = d; best = f; } } return best && (g.decoded || m < T.survey.hail) ? best : null; };
+  function setStage(n) { if (n <= g.stage) return; g.stage = n; for (const f of F.formations) f.calm = false; if (STAGES[n][0]) H.title(STAGES[n][0], STAGES[n][1], 3.6); if (n > 1) g.decoded = g.decoded || n > 2; }
   function flow() {
-    const d = g.pos.length(); if (g.stage === 0) { if (g.time > 4) g.radio('far'); if (g.vel.length() > 200 && a1.copy(WORLD.start).negate().angleTo(g.vel) > .5) g.turned = true; if (g.turned && g.time > 6) g.radio('turn'); if (d < WORLD.detect || g.stats.ships > 0) { setStage(1); A.play('detected'); g.radio('seen', 0, true); } }
+    const d = g.pos.length(); if (g.stage === 0) { if (g.time > 3) g.radio(g.save.level > 1 ? 'again' : 'far');
+      if (g.save.level < 2) for (const f of F.formations) if (f.tag === 'survey' && f.alive > 3) { const near = f.center.distanceTo(g.pos); if (near < 7000) g.radio('near'); if (near < 2200) g.radio('mirror', 0, true); if (heard.mirror && near < 4000 && g.time - heard.mirror > 5) g.radio('odd', 0, true); }
+       if (g.vel.length() > 200 && a1.copy(WORLD.start).negate().angleTo(g.vel) > .5) g.turned = true; if (g.turned && g.time > 6) g.radio('turn'); if (d < WORLD.detect || g.stats.ships > 0) { const cut = F.formations.some(f => f.tag === 'survey' && f.alive < f.size * .7) || g.stats.ships > 0; setStage(1); g.met = g.time; A.play('detected'); g.radio(cut ? 'lost' : 'seen', 0, true); } }
+    if (g.stage === 1 && g.time - g.met > 5.5) g.radio('seen', 0, true);
     if (g.stage === 1 && (d < 90000 || !F.formations.some(f => f.tag === 'vanguard' && f.alive > 3) || g.lost())) { setStage(2); if (F.formations.some(f => f.tag === 'vanguard' && f.alive > 3)) g.radio('picket', 0, true); }
     if (g.stage === 2 && g.lost() >= 2 && !g.alarmed) { g.alarmed = true; net.alarm(); } if (g.stage < 2) g.alarmed = false;
     if (g.stage === 2 && (!g.shieldUp() || g.inside)) { setStage(3); A.play('detected'); g.radio('last', 0, true); S.wardens.forEach(w => { if (!w.dead) w.alive = w.obj.visible = true; }); if (g.aegis()) { g.aegisOn = true; H.title('Last stand', 'Wardens hold an Aegis over the core taps', 4); g.radio('aegis', 0, true); } }
@@ -73,10 +78,11 @@ export function createGame(ctx, m) { // m: { P, S, F, X, post, A, H, I }
     return led.linked && led.linkFrom?.alive ? led.linkFrom : led;
   };
   // What the player should press now, if one button stands out
-  g.cue = () => g.end || ig.inside || strike.focus || strike.run ? '' : (g.tethers || g.shellOn) && g.pulseT <= 0 && g.energy >= T.pulseCost ? 'pulse' : !g.scanE && (g.stage === 0 && !g.decoded || g.stage === 3 && ig.phase === 'ready' && !g.aegis() && !S.taps.some(t => t.alive && t.det === 3)) ? 'scan' : g.stage === 1 ? 'strike' : '';
+  g.cue = () => g.end || ig.inside || strike.focus || strike.run ? '' : (g.tethers || g.shellOn) && g.pulseT <= 0 && g.energy >= T.pulseCost ? 'pulse' : g.survey() ? 'strike' : !g.scanE && (g.stage === 0 && !g.decoded || g.stage === 3 && ig.phase === 'ready' && !g.aegis() && !S.taps.some(t => t.alive && t.det === 3)) ? 'scan' : g.stage === 1 ? 'strike' : '';
   g.objective = () => {
+    if (g.survey()) return [g.save.level > 1 ? 'Go through the pickets' : 'They take you for debris', I.touch ? 'Hold Strike, sweep, let go' : 'Hold left mouse, sweep, let go'];
     if (g.stage === 0) return g.decoded ? ['Close on the planet', I.touch ? 'Tap Strike to dash' : 'Click to dash, W to fly'] : ['Scan the planet, or go in blind', I.touch ? 'Aim at it and tap Scan' : 'F, or right mouse'];
-    if (g.stage === 1) return ['Go through the vanguard', I.touch ? 'Hold Strike, sweep across them, let go' : 'Hold the left button, sweep across them, let go'];
+    if (g.stage === 1) return ['Go through the vanguard', I.touch ? 'Hold Strike, sweep, let go' : 'Hold left mouse, sweep, let go'];
     if (g.stage === 2) { const n = g.anchorsUp(); const e = g.lead(); if (!e) return ['', '']; return [`Destroy ${e.name.toLowerCase().replace(/ \w$/, x => x.toUpperCase())}`, n < 3 ? `Or breach the shield at ${g.breach().toLocaleString('en-US')} m/s` : e.type === 'relay' ? `It feeds ${led.name.toLowerCase().replace(/ \w$/, x => x.toUpperCase())}` : `${n} anchors hold the shield`]; }
     if (ig.phase !== 'ready') return ig.objective();
     if (g.aegis()) { const n = g.wardensUp() - T.aegisMin + 1; return [`Destroy ${n} more ${n > 1 ? 'wardens' : 'warden'} to break the Aegis`, `Or strike a tap above ${T.aegisBreak.toLocaleString('en-US')} m/s`]; }
@@ -104,13 +110,13 @@ export function createGame(ctx, m) { // m: { P, S, F, X, post, A, H, I }
     }
     if (opt.assist && !roll && Math.abs(g.fwd.y) < .94) { spin(0, 0, -g.right.y * Math.min(1, 2.2 * dt)); axes(); }
     g.boosting = false;
-    a1.set(0, 0, 0).addScaledVector(g.fwd, mz * (mz < 0 ? .6 : 1)).addScaledVector(g.right, mx * .8).addScaledVector(g.up, my * .8); if (a1.lengthSq() > 1) a1.normalize(); const push = a1.length();
+    a1.set(0, 0, 0).addScaledVector(g.fwd, mz * (mz < 0 ? .6 : 1)).addScaledVector(g.right, mx * .8).addScaledVector(g.up, my * .8); if (a1.lengthSq() > 1) a1.normalize(); const push = a1.length(); if (push || g.tethers || g.stage > 1) g.fall = false; // until the player acts it falls like the debris they take it for
     a4.copy(g.vel); const dragK = Math.pow(T.tetherDrag, g.tethers), weak = (g.starved ? .5 : 1) * dragK;
     if (opt.assist) {
       const v0 = g.vel.length(), k = 1 - Math.exp(-T.accel * (push ? 1 : .4) * dt), top = T.cruise * weak * push, cos = push && v0 > 200 ? g.vel.dot(a1) / v0 / push : -1;
       const turn = clamp((cos + .5) / .5, 0, 1); // 1: swing the path round at full speed. 0: thrust against it, which costs speed
       if (turn > 0) { a2.copy(g.vel).divideScalar(v0); a3.copy(a1).divideScalar(push); dq.setFromUnitVectors(a2, a3); a2.applyQuaternion(dq2.identity().slerp(dq, 1 - Math.exp(-T.grip * dragK * dt))).multiplyScalar(v0 + (top - v0) * k); }
-      g.vel.lerp(a1.multiplyScalar(top / (push || 1)), k); if (turn > 0) g.vel.lerp(a2, turn);
+      if (!g.fall) g.vel.lerp(a1.multiplyScalar(top / (push || 1)), k); if (turn > 0) g.vel.lerp(a2, turn);
     }
     else { g.vel.addScaledVector(a1, T.free.acc * weak * dt); const cap = T.free.top * dragK; if (g.vel.length() > cap) g.vel.setLength(Math.max(cap, g.vel.length() * (1 - 1.2 * dt))); if (I.brake && !has('snap')) g.vel.multiplyScalar(Math.exp(-2.5 * dt)); }
     feed(T.regen * dt); if (g.starved && g.energy > T.restart) g.starved = false;
@@ -130,7 +136,7 @@ export function createGame(ctx, m) { // m: { P, S, F, X, post, A, H, I }
   function ramShip(i, p, v, f) {
     if (g.end) return; const sp = g.vel.length(), run = strike.run; if (run && f?.subverted > 0 || run && run.x.p === 'turn' && run.x.f === f) return;
     if (f?.kind === 'sapper') { const at = p.clone(); F.kill(i, a2.copy(g.vel).multiplyScalar(.1), 'wave'); if (g.sapT <= 0 && !run?.sap) { if (run) run.sap = true; g.sapT = T.sapGap; X.sapper ? X.sapper(at) : X.explosion(at, 2, { color: COL.danger, ring: true }); hold(T.sapHold); drain(T.sapDrain); A.play('explode', { k: 1 }); if (g.time - g.msgSpeed > 6) { g.msgSpeed = g.time; H.say('Sappers. Set them off with a pulse, do not go through them.', 2.4, 'danger'); } g.radio('sapper', 60); } return; } if (sp < T.ramShip) { if (a1.copy(g.vel).sub(v).length() < 700) { a2.copy(p).sub(g.pos).normalize().multiplyScalar(500); F.kill(i, a2, 'bolt'); hold(1.6); return; } }
-    a2.copy(g.vel).multiplyScalar(.35).clampLength(0, 3400).add(a3.randomDirection().multiplyScalar(500)); hitP.copy(p); F.kill(i, a2, 'ram'); g.stats.rams++; g.stats.pass++; g.chain += f?.kind === 'bulwark' ? 2 : 1; g.chainT = T.chainTime; g.stats.bestChain = Math.max(g.stats.bestChain, g.chain); if (g.chain > 30) g.radio('streak', 90); if (run) g.vel.multiplyScalar(f?.kind === 'bulwark' ? .998 : .9995); else if (f?.kind === 'bulwark' && !has('skin')) g.vel.multiplyScalar(.99); g.stats.passT = 1.2; g.stats.topHit = Math.max(g.stats.topHit, sp); net.see('impact', run ? .006 : .018); g.radio('hit');
+    a2.copy(g.vel).multiplyScalar(.35).clampLength(0, 3400).add(a3.randomDirection().multiplyScalar(500)); hitP.copy(p); F.kill(i, a2, 'ram'); g.stats.rams++; g.stats.pass++; g.chain += f?.kind === 'bulwark' ? 2 : 1; g.chainT = T.chainTime; g.stats.bestChain = Math.max(g.stats.bestChain, g.chain); if (g.chain > 30) g.radio('streak', 90); if (run) g.vel.multiplyScalar(f?.kind === 'bulwark' ? .998 : .9995); else if (f?.kind === 'bulwark' && !has('skin')) g.vel.multiplyScalar(.99); g.stats.passT = 1.2; g.stats.topHit = Math.max(g.stats.topHit, sp); net.see('impact', run ? .006 : .018); if (g.stage > 0) g.radio('hit');
     if (net.knows('impact', f) && !has('skin')) { drain(run ? .35 : 1.4); g.vel.multiplyScalar(run ? .998 : .988); } else feed(run ? T.strikeHarvest : T.harvest);
     if (run) { if (g.stats.pass % 6 === 1) { X.pierce(hitP, run.dir, 1); A.play('ram', { k: .5 }); } if (has('chain') && g.stats.pass % 3 === 0) { let n = 0; F.within(hitP, 520, j => { if (n++ < 5) F.kill(j, a2, 'ram'); }); } return; }
     g.shake = Math.min(.8, g.shake + .16); if (!calm && g.slow <= 0 && g.stats.pass < 3) g.slow = .03; A.play('ram', { k: clamp(sp / 9000, .2, 1) }); H.hit('ram');
@@ -138,7 +144,7 @@ export function createGame(ctx, m) { // m: { P, S, F, X, post, A, H, I }
   }
   function collide(dt, v) {
     const x = strike.run?.x, slip = x?.p === 'slip', mass = x?.p === 'mass'; // slipping, only the shield and the ground are real
-    if (!slip) F.sweep(g.old, g.pos, strike.run ? T.strikeShock * (mass ? T.massShock : 1) * strike.width(v) : has('freefall') ? 260 : 60, ramShip); if (g.end) return;
+    if (!slip && !(g.fall && !g.stage)) F.sweep(g.old, g.pos, strike.run ? T.strikeShock * (mass ? T.massShock : 1) * strike.width(v) : has('freefall') ? 260 : 60, ramShip); if (g.end) return;
     if (g.boosting && has('wake') && v > 4000) F.within(g.old, 1000, i => { if (Math.random() < dt * 53) { a2.copy(g.vel).multiplyScalar(.3).clampLength(0, 3000).add(a3.randomDirection().multiplyScalar(900)); F.kill(i, a2, 'wave'); } });
     if (!slip) for (const e of solid) { if (!e.alive || e.imp > 0 || x?.p === 'turn' && x.e === e || e.pos.distanceTo(g.pos) > e.r + v * dt + 100) continue; const at = e.touch(g.old, g.pos, strike.run && v > T.pierce ? strike.run.x?.e === e ? T.strikeGrip : T.shock : 14); if (at) impact(e, at, v); if (g.end) return; }
     const rr = Math.hypot(g.pos.x, g.pos.z); if (!slip && Math.abs(rr - WORLD.ringR) < 1800 + v * dt && Math.abs(g.pos.y) < 1800 + v * dt && g.ringT <= 0) { const at = S.ring.touch(g.old, g.pos, 12); if (at) { g.ringT = .5; if (v > T.pierce) { X.pierce(at, a3.copy(g.vel).normalize(), 5); A.play('bigRam', { k: .6 }); g.shake = .7; g.vel.multiplyScalar(.9); net.see('impact', .05); } else bounce(at, 2); } }

@@ -77,6 +77,8 @@ export const T = {
   holdRate: 10, holdBurst: 40,                                  // however much hits you, containment climbs no faster than this per second, after one burst
   release: 8, releaseAfter: 1.3,                                // containment lost per second once nothing holds you
   launchGap: 38,
+  // The opening: flights sent out to look at the debris. ahead: m down the lane where each waits, aside: m off it, from: m farther out where it starts
+  survey: { ships: 30, r: 540, ahead: [26000, 34000, 42000], aside: [0, 2600, -3200], from: 9000, hail: 14000 }, // hail: how near they come before the player is told to strike
   sight: 26000, selfDefense: 8000, standDelay: 20,              // m a unit sees you; m at which a formation without a relay attacks; s until those join the last stand
   gain: { start: 3, anchor: 2, relay: 2, citadel: 4, warden: 1, carrier: 1, clear: 2 } // evolution points, about 30 in a full run; every node of the tree costs one, and there are 185
 };
@@ -113,6 +115,11 @@ export const OBS = { impact: 'Kinetic impacts', chain: 'How you plan', over: 'Lo
 // ---------- Intercepted traffic ----------
 export const LINES = {
   far: ['Hespera Orbital', 'Unscheduled object, two tonnes. Log it as debris.'],
+  near: ['Survey lead', 'Coming up on the debris. Hold formation, let it drift through.'],
+  mirror: ['Survey lead', 'No seams. No engine. I can see my own ship in it.'],
+  odd: ['Survey lead', 'Orbital, debris tumbles. This does not tumble.'],
+  lost: ['Hespera Orbital', 'Survey flight, say again? Survey flight, respond.'],
+  again: ['Hespera Orbital', 'Same signature as before. That is not debris. Wake everyone.'],
   turn: ['Hespera Orbital', 'It changed course. Debris does not change course.'],
   seen: ['Compact Fleet', 'All pickets, close on the object. Identify and stop it.'],
   hit: ['Picket lead', 'It did not fire. It flew through us.'],
