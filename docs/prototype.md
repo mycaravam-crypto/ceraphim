@@ -275,6 +275,7 @@ Losing all three ends the run. Inside the planet the battle outside waits, and c
 7. **Collision needs a shock front, not a ship-sized radius.** At strike speed a small radius hit almost nothing. 420 m takes dozens of ships
    in one pass. Hollow structures need a wider one still, or the probe slips through their middle.
 8. **Formation logic is cheap.** 2,560 steered ships cost under 1 ms of CPU per frame in the test container.
+   Drawing is what costs. Formations more than 30 km from the probe are steered 15 times a second and coast in between.
 9. **Test the rule, not only the win.** Shield walls did nothing for several versions while every pilot kept winning. The price of plating,
    fewer shots, did nothing either: volleys grew as they became rarer.
 10. **Look for what the enemy knows by accident.** It picked what to defend by reading the player's own target selection.
@@ -304,6 +305,9 @@ Losing all three ends the run. Inside the planet the battle outside waits, and c
 
 On 27 December 2026 all of them passed. The planning pilots won in 2.7 to 4.3 minutes; naive was still flying when its run was stopped. Pilots aim much faster
 than a person, and say nothing about whether a person can read any of this.
+
+`python tools/playtest.py bench` measures frame cost in four fixed views; `bench20480` does it with that many ships. Neither is part of a full run.
+Open the game with `?perf` in the address to see frame, CPU and graphics card times while playing, where the browser offers a GPU timer.
 
 In the browser console, `game.s` returns the current state.
 
