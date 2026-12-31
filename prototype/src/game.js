@@ -66,10 +66,18 @@ export function createGame(ctx, m) { // m: { P, S, F, X, post, A, H, I }
     if (g.stage === 2 && (!g.shieldUp() || g.inside)) { setStage(3); A.play('detected'); g.radio('last', 0, true); S.wardens.forEach(w => { if (!w.dead) w.alive = w.obj.visible = true; }); if (g.aegis()) { g.aegisOn = true; H.title('Last stand', 'Wardens hold an Aegis over the core taps', 4); g.radio('aegis', 0, true); } }
     if (g.stage === 3 && !ig.planted) g.radio('taps', 45);
   }
+  // What to go for next, for the HUD: the goal, or the relay that feeds it. Keeps to its choice until another is clearly nearer
+  let led = null;
+  g.lead = () => {
+    const t = g.goal(); if (g.stage !== 2 || !t) return led = t; if (!led?.alive || led.type !== 'anchor' || t.pos.distanceTo(g.pos) < led.pos.distanceTo(g.pos) * .75 || g.sel === t) led = t;
+    return led.linked && led.linkFrom?.alive ? led.linkFrom : led;
+  };
+  // What the player should press now, if one button stands out
+  g.cue = () => g.end || ig.inside || strike.focus || strike.run ? '' : (g.tethers || g.shellOn) && g.pulseT <= 0 && g.energy >= T.pulseCost ? 'pulse' : !g.scanE && (g.stage === 0 && !g.decoded || g.stage === 3 && ig.phase === 'ready' && !g.aegis() && !S.taps.some(t => t.alive && t.det === 3)) ? 'scan' : g.stage === 1 ? 'strike' : '';
   g.objective = () => {
-    if (g.stage === 0) return g.decoded ? ['Close on the planet', ''] : ['Scan the planet, or go in blind', I.touch ? 'Aim at it and tap Scan' : 'F, or right mouse'];
+    if (g.stage === 0) return g.decoded ? ['Close on the planet', I.touch ? 'Tap Strike to dash' : 'Click to dash, W to fly'] : ['Scan the planet, or go in blind', I.touch ? 'Aim at it and tap Scan' : 'F, or right mouse'];
     if (g.stage === 1) return ['Go through the vanguard', I.touch ? 'Hold Strike, sweep across them, let go' : 'Hold the left button, sweep across them, let go'];
-    if (g.stage === 2) { const n = g.anchorsUp(); return n > 2 ? ['Destroy the shield anchors', 'Relays coordinate them. The Citadel aims the lance.'] : ['Destroy the anchors, or breach the shield', `Breach above ${g.breach().toLocaleString('en-US')} m/s`]; }
+    if (g.stage === 2) { const n = g.anchorsUp(); const e = g.lead(); if (!e) return ['', '']; return [`Destroy ${e.name.toLowerCase().replace(/ \w$/, x => x.toUpperCase())}`, n < 3 ? `Or breach the shield at ${g.breach().toLocaleString('en-US')} m/s` : e.type === 'relay' ? `It feeds ${led.name.toLowerCase().replace(/ \w$/, x => x.toUpperCase())}` : `${n} anchors hold the shield`]; }
     if (ig.phase !== 'ready') return ig.objective();
     if (g.aegis()) { const n = g.wardensUp() - T.aegisMin + 1; return [`Destroy ${n} more ${n > 1 ? 'wardens' : 'warden'} to break the Aegis`, `Or strike a tap above ${T.aegisBreak.toLocaleString('en-US')} m/s`]; }
     return ig.objective();

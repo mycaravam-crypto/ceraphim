@@ -1,4 +1,5 @@
 // Draws the evolution tree and lets you move around in it: drag, pinch or scroll, tap a node to see it and the way there.
+import { POWERS } from './rules.js';
 import { NODES, AREAS, ways, closed, node } from './tree.js';
 const NS = 'http://www.w3.org/2000/svg', $ = id => document.getElementById(id), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const svg = (tag, at, into) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); into?.append(e); return e; };
@@ -30,6 +31,9 @@ export function createTree(onTake, onReset) {
     g.addEventListener('focus', () => { if (g.matches(':focus-visible')) pick(n.id); }); g.addEventListener('keydown', e => { if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); e.stopPropagation(); if (picked === n.id) take(); else pick(n.id); } }); marks.set(n.id, g);
   }
 
+  // Nothing picked: the four powers are the shortest way in, one tap each
+  const start = Object.keys(POWERS).map(id => { const b = document.createElement('button'), s = svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': true }, b); svg('path', { d: SIGN[id] }, s); b.append(POWERS[id].name); b.addEventListener('click', () => pick(id)); $('evoStart').append(b); return [id, b]; });
+
   function pick(id) { picked = id; way = id ? route(id) : []; draw(); }
   function take() { if (picked && way.length && way.length <= points) onTake(picked); }
   function draw() {
@@ -38,7 +42,8 @@ export function createTree(onTake, onReset) {
     for (const { a, b, e } of edges) e.setAttribute('class', on(a) && on(b) ? 'own' : (steps.has(a) || on(a)) && (steps.has(b) || on(b)) && (steps.has(a) || steps.has(b)) ? 'way' : '');
     $('evoPts').textContent = points === 1 ? '1 point to spend' : `${points} points to spend`; $('evoBack').disabled = !Object.keys(owned).length;
     const n = picked && at.get(picked), shut = n && closed(owned, n.id), foe = n && n.foe && node(n.foe).name, short = way.length - points, b = $('evoTake'); $('evoCard').dataset.empty = n ? 0 : 1;
-    $('evoKind').textContent = n ? `${n.domain}${n.kind === 'key' ? `, keystone. ${shut ? `${foe} closes it` : on(n.id) ? `Closes ${foe}` : `Would close ${foe}`}` : n.kind === 'power' ? ', a power for your strike' : n.kind === 'minor' ? ', passive' : ''}` : ''; $('evoName').textContent = n ? n.name : 'Choose what you become'; $('evoText').textContent = n ? n.text + (n.kind === 'minor' ? '.' : '') : 'Tap any node to see the way to it. Drag to look around. The spiked keystones at the rim shape a whole build, and each has a price.';
+    let left = 0; for (const [id, b2] of start) { b2.hidden = !!owned[id]; if (!owned[id]) left++; } $('evoStart').hidden = !!n || !left;
+    $('evoKind').textContent = n ? `${n.domain}${n.kind === 'key' ? `, keystone. ${shut ? `${foe} closes it` : on(n.id) ? `Closes ${foe}` : `Would close ${foe}`}` : n.kind === 'power' ? ', a power for your strike' : n.kind === 'minor' ? ', passive' : ''}` : ''; $('evoName').textContent = n ? n.name : left ? start.some(([id]) => owned[id]) ? 'Take another power' : 'Start with a power' : 'Choose what you become'; $('evoText').textContent = n ? n.text + (n.kind === 'minor' ? '.' : '') : left ? 'You place it on a target while time stands still. Or tap any node to see the way there.' : 'Tap any node to see the way there. The spiked keystones at the rim shape a whole build.';
     b.hidden = !n; if (n) { b.disabled = !way.length || short > 0; b.textContent = shut ? 'Closed' : !way.length ? 'Active' : short > 0 ? `${short} more ${short > 1 ? 'points' : 'point'} needed` : way.length > 1 ? `Take path, ${way.length} points` : 'Take, 1 point'; }
   }
 

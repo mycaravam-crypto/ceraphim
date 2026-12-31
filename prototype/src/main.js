@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { createTree } from './treeview.js';
 import { apply } from './tree.js';
 import { WORLD, SUN, QUALITY, COL, calm } from './config.js';
-import { STAGES, LINES, COUNTERS, POWERS, T, tnt, opt, storeOpt } from './rules.js';
+import { LINES, COUNTERS, POWERS, T, tnt, opt, storeOpt } from './rules.js';
 import { createPlanet } from './planet.js';
 import { createStructures } from './structures.js';
 import { createFleet } from './fleet.js';
@@ -48,18 +48,20 @@ async function boot() {
   function show(s) { state = s; H.show(s === 'over' ? 'end' : s); if (s !== 'play') { I.release(); g.strike.cancel(); } }
   function play() { A.unlock(); A.resume(); show('play'); I.lock(); last = performance.now(); }
   function start() { cine = null; post.dim = 0; g.reset(); play(); }
-  function pause() { if (state !== 'play') return; H.memory(g.net.rows()); show('pause'); A.suspend(); }
+  function pause() { if (state !== 'play') return; H.points(g.save.points); H.memory(g.net.rows()); show('pause'); A.suspend(); }
   const tree = createTree(id => { g.evolve(id); openEvo(); }, () => { g.devolve(); openEvo(); }), openEvo = () => tree.show(g.save);
+  // The tree opens from the battle, the pause menu and the results, and closes to where it was opened
+  let from = 'play'; const evolve = () => { from = state; show('evolve'); openEvo(); }, back = () => { if (from === 'play') return play(); H.points(g.save.points); show(from === 'end' ? 'over' : from); if (from === 'end') state = 'end'; };
   function act(a) {
     if (a === 'hidden' || a === 'blur') { if (state === 'play') pause(); if (a === 'hidden') A.suspend(); return; }
-    if (a === 'escape' || a === 'pause') { if (state === 'play') pause(); else if (state === 'pause' && a === 'pause' || state === 'evolve') play(); return; }
-    if (a === 'evolve') { if (state === 'play') { show('evolve'); openEvo(); } else if (state === 'evolve') play(); return; }
+    if (a === 'escape' || a === 'pause') { if (state === 'play') pause(); else if (state === 'evolve') back(); else if (state === 'pause' && a === 'pause') play(); return; }
+    if (a === 'evolve') { if (state === 'evolve') back(); else if (['play', 'pause', 'end'].includes(state)) evolve(); return; }
     if (a === 'skip' || a === 'tap') { if (state === 'evolve' && a === 'skip') return; if (state === 'cine' && cine && cine.t > (cine.won ? cine.t0 + 7 : 2)) finish(); return; }
     if (a === 'chase') { opt.chase = !opt.chase; $('oChase').checked = opt.chase; storeOpt(); return; }
     if (state === 'play') g.act(a);
   }
   $('start').addEventListener('click', start); $('restart').addEventListener('click', start); $('next').addEventListener('click', start);
-  $('resume').addEventListener('click', play); $('pause').addEventListener('click', pause); $('evolve').addEventListener('click', () => act('evolve'));$('evoClose').addEventListener('click', play);
+  $('resume').addEventListener('click', play); $('pause').addEventListener('click', pause); for (const b of ['evolve', 'menuEvo', 'endEvo']) $(b).addEventListener('click', evolve); $('evoClose').addEventListener('click', back);
   let wipeT = 0; const wipeL = $('wipe').textContent; $('wipe').addEventListener('click', () => { if (performance.now() - wipeT > 4000) { wipeT = performance.now(); $('wipe').textContent = 'Press again to erase everything'; setTimeout(() => { $('wipe').textContent = wipeL; }, 4000); return; } g.wipe(); $('wipe').textContent = wipeL; start(); });
   if (document.fullscreenEnabled) { $('full').hidden = false; $('full').addEventListener('click', () => { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen())?.catch?.(() => {}); }); } else $('full').hidden = true;
   renderer.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); H.fail('Graphics were reset. Reload the page.'); });
@@ -93,10 +95,11 @@ async function boot() {
   }
   const mm = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
   function finish() {
-    const won = cine.won, s = g.stats, hit = tnt(s.topHit), used = [...new Set(g.net.used)]; post.dim = won ? .35 : .85; H.cine(null); g.finish(won); cine.held = true;
+    const won = cine.won, s = g.stats, hit = tnt(s.topHit), used = [...new Set(g.net.used)], n = v => Math.round(v).toLocaleString('en-US'); post.dim = won ? .35 : .85; H.cine(null); g.finish(won); cine.held = true;
     H.results({ won, title: won ? 'Hespera is gone' : g.sealed3 ? 'No way in' : 'Contained', text: used.length ? `The Compact answered with ${used.join(', ').toLowerCase()}. ${won ? 'Someone was listening. Your next approach starts against half of what they learned.' : 'It keeps half of what it learned about you.'}` : won ? 'It ended before they understood what you were.' : 'You never let them learn anything. Take more room next time.',
-      rows: [['Time', mm(g.time)], ['Fastest', g.save.best ? mm(g.save.best) : 'None yet'], ['Ignition', won ? g.ig.clear ? 'Got clear' : 'Caught' : g.ig.k > .01 ? `${Math.round(g.ig.k * 100)}% grown` : 'Not planted'], ['Ships destroyed', s.ships.toLocaleString('en-US')], ['Most in one pass', String(Math.max(s.bestPass, s.pass))], ['Longest strike', String(g.strike.best)], ['Longest chain', String(s.bestChain)], ['Structures destroyed', String(s.objects)], ['Hardest impact', `${hit < 10 ? hit.toFixed(1) : Math.round(hit)} t of TNT`], ['Top speed', `${Math.round(s.topV).toLocaleString('en-US')} m/s`], ['Firing solutions broken', s.missed.toLocaleString('en-US')]], next: won ? `Again, threat level ${g.save.level}` : 'Arrive again' });
-    show('end');
+      rows: [['Time', mm(g.time)], ['Ships destroyed', n(s.ships)], ['Structures destroyed', n(s.objects)], ['Top speed', `${n(s.topV)} m/s`]],
+      more: [['Fastest win', g.save.best ? mm(g.save.best) : 'none yet'], ['Ignition', won ? g.ig.clear ? 'got clear' : 'caught' : g.ig.k > .01 ? `${Math.round(g.ig.k * 100)}% grown` : 'not planted'], ['Most ships in one pass', n(Math.max(s.bestPass, s.pass))], ['Longest strike', n(g.strike.best)], ['Longest chain', n(s.bestChain)], ['Hardest impact', `${hit < 10 ? hit.toFixed(1) : n(hit)} t of TNT`], ['Shots that missed', n(s.missed)]], next: won ? `Again, threat level ${g.save.level}` : 'Arrive again' });
+    H.points(g.save.points); show('end');
   }
 
   // ---------- Camera ----------
@@ -124,24 +127,24 @@ async function boot() {
   function project(p) { v3.copy(p).applyMatrix4(camera.matrixWorldInverse); const k = Hh / 2 / Math.tan(camera.fov * Math.PI / 360); scr.k = k; scr.z = -v3.z; const z = Math.max(1, scr.z); scr.x = W / 2 + v3.x / z * k; scr.y = Hh / 2 - v3.y / z * k; scr.on = scr.z > 1 && scr.x > 16 && scr.x < W - 16 && scr.y > 16 && scr.y < Hh - 16; scr.ang = Math.atan2(-v3.y, v3.x); }
   const item = key => { let o = pool.get(key); if (!o) pool.set(key, o = { key }); list.push(o); return o; };
   const fill = (o, p, r) => { project(p); o.x = scr.x; o.y = scr.y; o.on = scr.on; o.ang = scr.ang; o.dist = p.distanceTo(g.pos); o.size = clamp(r * 2 / Math.max(1, scr.z) * scr.k, 14, 260); };
-  const snap = { cooldowns: {}, reticle: {}, targets: list, anchors: [0, 0, 0, 0], relays: [0, 0, 0] }, pro = { x: 0, y: 0 }, planetV = V(), chainS = { n: 0, t: 0, bonus: 0 }, planS = { t: 1, max: 0, pts: [], offer: [], note: '', free: false, powers: { slip: 0, mass: 0, well: 0, turn: 0 } };
+  const snap = { cooldowns: {}, reticle: {}, targets: list, anchors: [0, 0, 0, 0], relays: [0, 0, 0] }, pro = { x: 0, y: 0 }, planetV = V(), chainS = { n: 0, t: 0, bonus: 0 }, planS = { t: 1, max: 0, pts: [], offer: [], note: '', why: '', name: '', cost: 0, free: false, powers: { slip: 0, mass: 0, well: 0, turn: 0 } };
   function hudFrame(dt) {
-    list.length = 0; const goal = g.goal(), s = snap, ig = g.ig, under = ig.inside;
+    list.length = 0; const goal = g.lead(), s = snap, ig = g.ig, under = ig.inside;
     s.ignite = ig.phase === 'hold' ? { v: ig.k, w: ig.shaft, cut: ig.cutting } : ig.phase === 'escape' ? { v: 1, left: Math.max(0, ig.left) } : ig.phase === 'dive' ? { depth: clamp(ig.s / ig.def.depth, 0, 1) } : null;
     for (const e of under ? [] : g.targets()) {
-      const d = e.pos.distanceTo(g.pos), main = e === goal; if (e.type === 'tap' && (g.sealed(e) && !main && g.sel !== e || g.hiddenByPlanet(e.pos, d))) continue; if ((e.type === 'warden') && !main && d > 30000 && e !== g.sel) continue; if (e.type === 'relay' && d > 90000 && e !== g.sel) continue;
+      const d = e.pos.distanceTo(g.pos), main = e === goal; if (e.type === 'tap' && (g.sealed(e) && !main && g.sel !== e || g.hiddenByPlanet(e.pos, d))) continue; if ((e.type === 'warden') && !main && d > 30000 && e !== g.sel) continue; if (e.type === 'relay' && d > 90000 && !main && e !== g.sel) continue;
       const o = item(e.type + e.index); fill(o, e.det === 3 && e.weak?.[0] && e === g.sel ? e.weak.reduce((x, y) => x.distanceTo(g.pos) < y.distanceTo(g.pos) ? x : y) : e.pos, e.r); if (!o.on && !main && e !== g.sel && !(e.type === 'warden' && e.tether)) { list.pop(); continue; }
       o.kind = e.type; o.name = e.name; o.det = e.det; o.focus = e === g.sel || e === g.scanE; o.hp = e.hp / e.max; o.linked = !!e.linked; o.primary = main; o.threat = !!e.tether || e === S.citadel && g.lance > 0; o.info = g.hiddenByPlanet(e.pos, d) ? 'Behind Hespera' : e.det === 3 && e.weak?.length && e.type !== 'tap' ? 'Weak point marked' : e.sub > 0 ? 'Listens to you' : e.tether ? 'Tether attached' : e.type === 'carrier' && e.role !== 'reinforce' ? e.role === 'rescue' ? 'Going to meet cut-off ships' : 'Taking people off' : '';
     }
     let k = 0; const fs = under ? [] : F.formations; for (const f of fs) { if (f.alive < 4) continue; const d = f.center.distanceTo(g.pos), foc = f === g.selForm && !g.sel || f === g.scanE; if (!foc && !f.cut && !f.vow && (d > 22000 || k > 4)) continue; k++; const o = item('f' + f.id); fill(o, f.center, f.radius); if (!o.on && !foc && !f.engaged && !f.cut && !f.vow) { list.pop(); k--; continue; }
       o.kind = 'formation'; o.name = f.cut ? 'Cutting crew' : f.subverted ? 'Subverted' : g.nerve.name(f) || { envelop: 'Closing shell', strike: 'Strike formation' }[f.engaged ? f.shell ? 'envelop' : 'strike' : ''] || (g.net.linked(f) ? 'Formation' : 'Cut off'); o.det = f.analyzed ? 3 : 2; o.ship = f.kind || 'dart'; o.focus = foc; o.hp = f.alive / f.size; o.primary = false; o.threat = !!f.engaged || !!f.cut || !!f.vow; o.info = `${f.alive} ships`; }
     if (g.stage === 0 && !g.decoded || g.scanE === 'planet') { const o = item('planet'); fill(o, planetV, WORLD.planetR); o.kind = 'planet'; o.name = 'Hespera'; o.det = g.decoded ? 3 : 1; o.focus = true; o.hp = 1; o.primary = true; o.threat = false; o.info = g.scanE === 'planet' ? 'Reading traffic' : 'Unread'; }
-    const [ob, hint] = g.objective(); s.speed = g.vel.length(); s.mode = g.strike.focus ? 'Thinking' : g.strike.run ? 'Strike' : g.starved ? 'Starved' : g.boosting ? 'Full speed' : g.strike.glide ? 'Gliding' : s.speed > 60 ? opt.assist ? 'Powered' : 'Inertial' : 'Holding';
-    s.energy = g.energy / T.energy; s.contain = g.contain / 100; s.tethers = g.tethers; s.tracked = Math.round(g.smooth || 0); s.stage = g.stage; document.body.classList.toggle('still', ig.phase === 'seed'); document.body.classList.toggle('under', under); s.stageName = under ? g.ig.def.name : ig.phase === 'hold' ? 'Core Ignition' : ig.phase === 'escape' ? 'Point of no return' : STAGES[g.stage][0]; s.objective = ob; s.hint = hint; s.ships = under ? 0 : F.aliveCount; s.cutOff = g.net.cut; s.killed = g.stats.ships; s.contacts = list.length;
+    const [ob, hint] = g.objective(); s.speed = g.vel.length(); s.mode = g.starved ? 'Recovering' : opt.assist ? '' : 'Inertial'; s.cue = g.cue(); // only what the player cannot see otherwise
+    s.energy = g.energy / T.energy; s.contain = g.contain / 100; s.tethers = g.tethers; s.tracked = Math.round(g.smooth || 0); s.stage = g.stage; document.body.classList.toggle('still', ig.phase === 'seed'); document.body.classList.toggle('under', under); { const up = g.wardensUp(), past = g.stage > 2, gone = past && !g.aegis(), st = s.steps ||= [0, 0, 0]; if (!past) s.wall = 0; else if (up > (s.wall || 0)) s.wall = up; st[0] = past ? 1 : 1 - g.anchorsUp() / 4; st[1] = gone ? 1 : past ? clamp((s.wall - up) / Math.max(1, s.wall - T.aegisMin + 1), 0, .99) : 0; st[2] = !gone ? 0 : ig.phase === 'escape' ? 1 : ig.phase === 'hold' ? ig.k : 0; s.step = !past ? 0 : gone ? 2 : 1; } s.objective = ob; s.hint = hint; s.ships = under ? 0 : F.aliveCount; s.cutOff = g.net.cut; s.killed = g.stats.ships; s.contacts = list.length;
     S.anchors.forEach((e, i) => { s.anchors[i] = e.alive ? 1 : 0; }); S.relays.forEach((e, i) => { s.relays[i] = e.alive ? 1 : 0; }); s.citadel = S.citadel.alive ? 1 : 0; s.shield = g.inside ? 0 : g.anchorsUp() / 4; s.breachSpeed = g.breach();
     s.counters = Object.keys(g.net.act).map(c => COUNTERS[c]); s.threatLevel = g.threat(); s.evoPoints = g.save.points; s.cooldowns.pulse = clamp(g.pulseT / T.pulseGap, 0, 1); s.cooldowns.snap = g.has('snap') ? clamp(g.snapT / T.snapGap, 0, 1) : null; s.cooldowns.scan = g.scanE ? 1 : 0; 
-    s.chain = g.chain > 2 ? chainS : null; chainS.n = g.chain; chainS.t = clamp(g.chainT / T.chainTime, 0, 1); chainS.bonus = g.bonus(); s.aegis = g.aegis() ? g.wardensUp() : null;
-    s.scanP = g.scanE ? clamp(g.scanP, 0, 1) : null; s.reticle.on = !!g.sel || !!g.selForm; s.reticle.locked = !!g.sel && g.selAng < .05; s.boosting = g.boosting; s.prograde = null; { const k = g.strike; s.quiet = !!(k.wake || k.run); s.plan = k.focus ? planS : null; if (k.focus) { planS.t = clamp(k.focusT / k.focusMax, 0, 1); planS.max = k.reach(); planS.pts.length = 0; for (const o of k.path) { project(o.p); planS.pts.push({ x: scr.x, y: scr.y, front: scr.z > 1, state: o.state, power: o.power }); } planS.note = k.note; planS.free = k.free; planS.offer.length = 0; const at = k.last(); for (const id in planS.powers) { planS.powers[id] = !g.has(id) ? 0 : at?.p === id ? 3 : at && !g.powers.refuse(id, at) && k.afford(id) ? 2 : 1; } k.offer((p, state) => { project(p); if (scr.on) planS.offer.push({ x: scr.x, y: scr.y, state }); }); } }
+    s.chain = g.chain > 2 ? chainS : null; chainS.n = g.chain; chainS.t = clamp(g.chainT / T.chainTime, 0, 1); chainS.bonus = g.bonus(); s.aegis = g.aegis() ? g.wardensUp() : 0;
+    s.scanP = g.scanE ? clamp(g.scanP, 0, 1) : null; s.reticle.on = !!g.sel || !!g.selForm; s.reticle.locked = !!g.sel && g.selAng < .05; s.boosting = g.boosting; s.prograde = null; { const k = g.strike; s.quiet = !!(k.wake || k.run); s.plan = k.focus ? planS : null; if (k.focus) { planS.t = clamp(k.focusT / k.focusMax, 0, 1); planS.max = k.reach(); planS.pts.length = 0; for (const o of k.path) { project(o.p); planS.pts.push({ x: scr.x, y: scr.y, front: scr.z > 1, state: o.state, power: o.power }); } { const x = k.last(); planS.note = k.note; planS.why = k.why || ''; planS.name = x ? x.e ? x.e.name : { bulwark: 'Bulwarks', sapper: 'Sappers' }[x.f.kind] || 'Interceptors' : ''; planS.cost = k.cost() / T.energy; } planS.free = k.free; planS.offer.length = 0; const at = k.last(); for (const id in planS.powers) { planS.powers[id] = !g.has(id) ? 0 : at?.p === id ? 3 : at && !g.powers.refuse(id, at) && k.afford(id) ? 2 : 1; } k.offer((p, state) => { project(p); if (scr.on) planS.offer.push({ x: scr.x, y: scr.y, state }); }); } }
     if (s.speed > 80) { project(c1.copy(g.vel).multiplyScalar(5000 / s.speed).add(camera.position)); if (scr.on) { pro.x = scr.x; pro.y = scr.y; s.prograde = pro; } } H.update(dt, s);
   }
 
