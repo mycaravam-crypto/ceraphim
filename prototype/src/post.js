@@ -6,7 +6,7 @@ const VS = 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);
 const pass = (uniforms, fragmentShader, extra) => new THREE.ShaderMaterial(Object.assign({ uniforms, vertexShader: VS, fragmentShader: 'precision highp float;varying vec2 u;' + fragmentShader, depthTest: false, depthWrite: false, toneMapped: false }, extra));
 
 export function createPost(ctx) {
-  const { renderer, scene, camera, q } = ctx, high = (q?.ships || 0) > 2000, gl = renderer.getContext();
+  const { renderer, scene, camera, q, perf } = ctx, high = (q?.ships || 0) > 2000, gl = renderer.getContext();
   const ext = n => { try { return !!gl.getExtension(n); } catch (e) { return false; } };
   const hdr = ext('EXT_color_buffer_float') || ext('EXT_color_buffer_half_float'), type = hdr ? THREE.HalfFloatType : THREE.UnsignedByteType;
   if (hdr) ext('OES_texture_half_float_linear');
@@ -84,6 +84,7 @@ o=mix(1.055*pow(o,vec3(.41666))-.055,o*12.92,vec3(lessThanEqual(o,vec3(.0031308)
     let x = W, y = H; mips.forEach((m, i) => { const f = i || high ? 2 : 4; x = Math.max(2, Math.round(x / f)); y = Math.max(2, Math.round(y / f)); m.setSize(x, y); });
   }
   const api = {
+    maxSamples: samples, get samples() { return main.samples; }, set samples(n) { n = Math.min(n, samples); if (n === main.samples) return; main.samples = n; main.dispose(); },
     warp: 0, dim: 0, sun: 1, grade, hdr, target: main, setSize,
     // look('battle') or look('battle', 1) crosses over to that look; an amount below 1 sets only that weight, so several can be mixed. Changes ease over about a second
     look(name, amount) { if (!(name in LOOKS)) { if (name == null) names.forEach(n => { want[n] = 0; }); return; } if (amount === undefined || amount >= 1) names.forEach(n => { want[n] = n === name ? 1 : 0; }); else want[name] = Math.max(0, Math.min(1, amount)); },
@@ -91,7 +92,7 @@ o=mix(1.055*pow(o,vec3(.41666))-.055,o*12.92,vec3(lessThanEqual(o,vec3(.0031308)
     render(dt = 0) {
       renderer.getDrawingBufferSize(size); if (size.x !== W || size.y !== H) setSize(size.x, size.y, 1); // survives a missed resize
       t = (t + dt) % 100; flashV *= Math.exp(-7 * dt); if (flashV < .002) flashV = 0;
-      renderer.setRenderTarget(main); renderer.render(scene, camera);
+      perf?.begin('scene'); renderer.setRenderTarget(main); renderer.render(scene, camera); perf?.begin('post');
       const auto = renderer.autoClear, bloom = !q || q.bloom !== false; renderer.autoClear = false;
       if (bloom) {
         first.uniforms.m.value = main.texture; first.uniforms.d.value.set(1 / W, 1 / H).multiplyScalar(high ? 1 : 1.6); blit(first, mips[0]);
@@ -102,7 +103,7 @@ o=mix(1.055*pow(o,vec3(.41666))-.055,o*12.92,vec3(lessThanEqual(o,vec3(.0031308)
       if (rk > 0) { eyeM.uniforms.k.value = sunSeen ? 1 - Math.exp(-14 * dt) : 1; sunSeen = true; blit(eyeM, eye); raysM.uniforms.e.value = eye.texture; raysM.uniforms.fade.value = rk; blit(raysM, rays); } else sunSeen = false;
       applyLooks(dt); const U = final.uniforms; U.ry.value = rays.texture; U.rk.value = rk > 0 ? 1 : 0; U.ti.value.copy(grade.tint); U.m.value = main.texture; U.b.value = mips[0].texture; U.w.value = calm ? 0 : Math.min(1, Math.max(0, api.warp)); U.fl.value = flashV; U.di.value = Math.min(1, Math.max(0, api.dim)); U.t.value = t;
       U.ex.value = eff.exposure; U.bl.value = bloom ? eff.bloom * .5 : 0; U.sa.value = eff.saturation; U.co.value = eff.contrast; U.vi.value = eff.vignette; U.gr.value = grade.grain;
-      blit(final, null); renderer.autoClear = auto;
+      blit(final, null); renderer.autoClear = auto; perf?.end();
     },
     dispose() { main.dispose(); main.depthTexture.dispose(); rays.dispose(); eye.dispose(); mips.forEach(m => m.dispose()); }
   };

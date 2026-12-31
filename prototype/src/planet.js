@@ -211,9 +211,10 @@ export function createPlanet(ctx) {
 
   // ---------- Sky ----------
   const skyV = 'varying vec2 u;varying vec3 d;void main(){u=uv;d=position;vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);gl_Position=p.xyww;}';
-  const mkSky = extra => new THREE.Mesh(new THREE.SphereGeometry(1000, 48, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, depthTest: false, depthWrite: false, uniforms: { m: { value: skyT }, s: { value: SUN }, dimS: { value: 1 } }, vertexShader: extra || skyV,
+  const mkSky = extra => new THREE.Mesh(new THREE.SphereGeometry(1000, 48, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { m: { value: skyT }, s: { value: SUN }, dimS: { value: 1 } }, vertexShader: extra || skyV,
     fragmentShader: `uniform sampler2D m;uniform vec3 s;uniform float dimS;varying vec2 u;varying vec3 d;void main(){vec3 c=texture2D(m,u).rgb*dimS;float a=dot(normalize(d),s);float x=max(1.-a,0.);c+=vec3(26.,23.,19.)*smoothstep(.00012,.00007,x)+vec3(1.,.82,.6)*(.55*exp(-x*2600.)+.075*exp(-x*180.)+.012*exp(-x*14.));gl_FragColor=vec4(c,1.);${OUT}}` }));
-  const sky = mkSky(); sky.frustumCulled = false; sky.renderOrder = -20; group.add(sky);
+  // Solid things are drawn first, then the globe, the sky last: neither is shaded where something covers it
+  const sky = mkSky(); sky.frustumCulled = false; sky.renderOrder = 41; group.add(sky);
   {
     const N = hi ? 5200 : 2600, p = new Float32Array(N * 3), a = new Float32Array(N * 4), v = V(), ax = V(.35, .8, -.48).normalize();
     for (let i = 0; i < N; i++) {
@@ -237,7 +238,7 @@ export function createPlanet(ctx) {
   // ---------- Globe and atmosphere ----------
   const globeM = new THREE.ShaderMaterial({ uniforms: U, vertexShader: 'varying vec3 d,p;void main(){d=position;vec4 w=modelMatrix*vec4(position,1.);p=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
     fragmentShader: `precision highp float;varying vec3 d,p;${SURF}void main(){vec3 n=normalize(d),v=cameraPosition-p;float L=length(v);gl_FragColor=vec4(surface(n,n,v/L,L),1.);${OUT}}` });
-  const globe = new THREE.Mesh(new THREE.SphereGeometry(R, hi ? 144 : 96, hi ? 96 : 64), globeM); group.add(globe); globe.renderOrder = -10;
+  const globe = new THREE.Mesh(new THREE.SphereGeometry(R, hi ? 144 : 96, hi ? 96 : 64), globeM); group.add(globe); globe.renderOrder = 40;
 
   const AR = R * 1.075;
   const airM = new THREE.ShaderMaterial({ side: THREE.BackSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { sun: U.sun, bt: U.bt, ed: U.ed },
@@ -431,7 +432,7 @@ export function createPlanet(ctx) {
     ignite(v, dir) { if (P.breakupT >= 0) return; U.bt.value = v > 0 ? v : -1; U.front.value = .12; U.ed.value.copy(dir).normalize(); U.xd.value.copy(U.ed.value); panicTo = v > 0 ? 1 : panicTo; glows[0].material.uniforms.o.value.copy(U.ed.value).multiplyScalar(R * 1.004); lit = v; },
     scar(d, s = .5) { const L = d.length() || 1; U.scars.value[scarI].set(d.x / L, d.y / L, d.z / L, .012 + .075 * s); U.heat.value[scarI] = 1.2; scarI = (scarI + 1) % 8; },
     groundLights(v) { panicTo = clamp(v, 0, 1); },
-    prepare() { if (!chunks) { chunks = new THREE.Mesh(buildChunks(), chunkM); chunks.frustumCulled = false; chunks.visible = false; chunks.renderOrder = -10; group.add(chunks); } }, // ~0.1-0.3 s: call while loading
+    prepare() { if (!chunks) { chunks = new THREE.Mesh(buildChunks(), chunkM); chunks.frustumCulled = false; chunks.visible = false; chunks.renderOrder = 40; group.add(chunks); } }, // ~0.1-0.3 s: call while loading
     breakup(entry, exit, from = 0) { // from: where on the clock it starts, after ignite()
       lit = 0; U.front.value = 1;
       P.prepare(); U.ed.value.copy(entry).normalize(); U.xd.value.copy(exit).normalize(); P.breakupT = U.bt.value = from; if (up) shield.collapse(entry); panicTo = 1;
@@ -439,7 +440,7 @@ export function createPlanet(ctx) {
       tmp.copy(U.xd.value).sub(U.ed.value); if (tmp.lengthSq() < .01) tmp.copy(U.ed.value); tmp.normalize(); U.ax.value.copy(tmp); disc.quaternion.setFromUnitVectors(Z, tmp); plume.quaternion.setFromUnitVectors(Y, U.xd.value); plume.position.copy(U.xd.value).multiplyScalar(R * .985);
     },
     reset() {
-      P.rate = 1; lit = 0; P.breakupT = U.bt.value = -1; panicTo = U.panic.value = 0; launch.visible = false; for (const s of U.scars.value) s.w = 0; U.heat.value.fill(0); SU.hs.value.fill(0); SU.ct.value = -1; SU.oa.value = openT = 0; level = 4; SU.lvl.value = 1; shield.visible = true;
+      ctx.solid = true; P.rate = 1; lit = 0; P.breakupT = U.bt.value = -1; panicTo = U.panic.value = 0; launch.visible = false; for (const s of U.scars.value) s.w = 0; U.heat.value.fill(0); SU.hs.value.fill(0); SU.ct.value = -1; SU.oa.value = openT = 0; level = 4; SU.lvl.value = 1; shield.visible = true;
       globe.visible = air.visible = aurora.visible = true; if (chunks) chunks.visible = false; for (const o of finale) o.visible = false;
     },
     update(dt, t) {
@@ -458,7 +459,7 @@ export function createPlanet(ctx) {
       const c = camera.position, k = -c.dot(SUN); let vis = 1; if (P.breakupT < 14 && k > 0) { const b = Math.sqrt(Math.max(0, c.lengthSq() - k * k)); vis = smooth(R * .992, R * 1.02, b); } glare.material.uniforms.k.value = vis; glare.material.uniforms.eye.value = ctx.sunEye || open1; glare.visible = vis > .01;
       if (P.breakupT < 0) { glows[0].visible = lit > 0; if (lit > 0) { glows[0].material.uniforms.k.value = (.03 + .97 * smooth(2500, 30000, camera.position.distanceTo(glows[0].material.uniforms.o.value))) * (.12 + .09 * lit) * (calm ? .6 : .9 + .1 * Math.sin(t * 5)); glows[0].material.uniforms.s.value = R * (.16 + .07 * lit); } return; }
       const T = P.breakupT = U.bt.value = P.breakupT + dt * P.rate, split = T > 9.4;
-      globe.visible = !split; chunks.visible = split; aurora.visible = T < 2; air.visible = T < 19; core.visible = split && T < 18.6; rubble.visible = T > 10.6; embers.visible = true; halo.visible = T > 9.6;
+      globe.visible = ctx.solid = !split; chunks.visible = split; aurora.visible = T < 2; air.visible = T < 19; core.visible = split && T < 18.6; rubble.visible = T > 10.6; embers.visible = true; halo.visible = T > 9.6;
       disc.visible = T > 15.8 && T < 44; if (disc.visible) disc.scale.setScalar(R * (.6 + 6.2 * (1 - Math.exp(-(T - 15.8) / 11))));
       plume.visible = T > 2 && T < 19; if (plume.visible) { const e = 1 - Math.exp(-(T - 2) / 5); plume.scale.set(R * (.10 + .50 * e), R * (.15 + 2.0 * e), R * (.10 + .50 * e)); }
       const soft = calm ? .45 : 1, g = (m, kk, s) => { m.visible = kk > .004; m.material.uniforms.k.value = kk; m.material.uniforms.s.value = s; };

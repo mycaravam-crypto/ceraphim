@@ -440,13 +440,23 @@ export function createStructures(ctx) {
   const inst = (g, n) => { const im = new THREE.InstancedMesh(g, rm, n); im.frustumCulled = false; g.setAttribute('iBr', new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3)); im.count = 0; root.add(im); return im; };
   const iN = inst(gN, NN), iF = inst(gF, SEG);
   const segs = Array.from({ length: SEG }, (_, i) => { const a = i / SEG * TAU; return { a, home: V(Math.sin(a) * WORLD.ringR, 0, Math.cos(a) * WORLD.ringR), p: V(), q: new THREE.Quaternion(), qh: new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), a), v: V(), w: V(), br: 0, brV: 0, burn: 0, sag: 0, sagT: 0, burnT: 0, gone: false, delay: 0, d: 0 }; });
-  let ringLive = false, collapsing = false, colT = 0; const near = new Set();
+  let ringLive = false, collapsing = false, colT = 0; const near = new Set(), seen = new Uint8Array(SEG), cone = new THREE.Frustum(), cm = new THREE.Matrix4(), ball = new THREE.Sphere();
+  // Can the camera see this segment, or is it outside the view or behind the planet? Broken ones spread out. Returns whether any answer changed
+  function look() {
+    const c = camera.position, R2 = (WORLD.planetR - 400) ** 2; let ch = false; cone.setFromProjectionMatrix(cm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    for (let i = 0; i < SEG; i++) {
+      const s = segs[i], r = ball.radius = 3000 + s.br * 2400; ball.center.copy(s.p); let v = cone.intersectsSphere(ball);
+      if (v && ctx.solid) { v0.copy(s.p).sub(c); const L = v0.length(), t = -c.dot(v0) / L; if (t > 0 && t < L - r) { const m = Math.sqrt(Math.max(0, c.lengthSq() - t * t)) + r; if (m * m < R2) v = false; } }
+      if (seen[i] !== +v) { seen[i] = +v; ch = true; }
+    }
+    return ch;
+  }
   function drawRing(force) {
-    let ch = force; for (const s of segs) s.d = s.p.distanceToSquared(camera.position);
+    let ch = look() || force; for (const s of segs) s.d = s.p.distanceToSquared(camera.position);
     const ord = drawRing.o ||= segs.map((_, i) => i); ord.sort((a, b) => segs[a].d - segs[b].d); const lim = segs[ord[0]].d < (low ? 22000 : 45000) ** 2 ? NN : 0;
     for (let i = 0; i < NN; i++) if (i < lim !== near.has(ord[i])) { ch = true; break; } if (!ch) return;
     near.clear(); for (let i = 0; i < lim; i++) near.add(ord[i]); let a = 0, b = 0; const A = iN.geometry.attributes.iBr, B = iF.geometry.attributes.iBr;
-    segs.forEach((s, i) => { m0.compose(s.p, s.q, s1); if (near.has(i)) { A.setXYZ(a, s.br, s.burn, i); iN.setMatrixAt(a++, m0); } else { B.setXYZ(b, s.br, s.burn, i); iF.setMatrixAt(b++, m0); } });
+    segs.forEach((s, i) => { if (!seen[i]) return; m0.compose(s.p, s.q, s1); if (near.has(i)) { A.setXYZ(a, s.br, s.burn, i); iN.setMatrixAt(a++, m0); } else { B.setXYZ(b, s.br, s.burn, i); iF.setMatrixAt(b++, m0); } });
     iN.count = a; iF.count = b; iN.instanceMatrix.needsUpdate = iF.instanceMatrix.needsUpdate = A.needsUpdate = B.needsUpdate = true;
   }
   const ringD = p => { // two habitat tubes and the central rail; broken segments are holes
