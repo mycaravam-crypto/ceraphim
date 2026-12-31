@@ -5,7 +5,7 @@ window.builds = () => {
   const step = (sec, until = () => false) => { for (let i = 0; i < sec * 60 && !until(); i++) G.step(H); };
   // An empty stage far from the planet, with only these nodes taken
   const stage = (...ids) => { g.save.evo = {}; for (const id of ids) g.save.evo[id] = 1; document.getElementById('restart').click(); G.auto = false; F.reset(); g.stage = 2; g.alarmed = true; g.pos.set(0, 0, 150000); g.vel.set(0, 0, 0); for (const e of S.all) if (e.type === 'warden' || e.type === 'carrier') e.alive = false; g.net.launchT = 1e9; g.lanceT = 1e9; g.contain = 0; };
-  const put = (x, y, z, n = 60, kind = 'dart') => F.spawn({ n, at: new V(x, y, z), shape: 'sphere', order: 'hold', r: 700, kind });
+  const put = (x, y, z, n = 60, kind = 'dart', r = 700) => F.spawn({ n, at: new V(x, y, z), shape: 'sphere', order: 'hold', r, kind });
   const row = n => Array.from({ length: n }, (_, i) => put(i % 2 ? 2500 : -2500, 0, 142000 - i * 5000)), pos = t => t.center || t.pos;
   const draw = (targets, power = {}) => { s.hold(); targets.forEach((t, i) => { G.aim(pos(t)); for (let k = 0; k < 20 && !s.chain.some(x => (x.f || x.e) === t); k++) G.step(H); if (power[i]) s.power(power[i]); }); return s.chain.length; };
   const strike = (targets, power) => { const n = draw(targets, power); s.go(); step(6, () => !s.run); return n; };
@@ -19,7 +19,8 @@ window.builds = () => {
   { const run = (...ids) => { stage('slip', ...ids); S.relays.forEach(r => { r.alive = false; }); const a = S.anchors[1]; near(a, 12000); const f = put(...a.pos.clone().setLength(a.pos.length() + 7000).toArray()), h = a.hp; strike([f, a], { 0: 'slip' }); return h - a.hp; }, a = run(), b = run('ghost'), c = run('phantom'); seen.ghost = b / a; seen.phantom = c / a; ok(a > 0 && b > a * 1.3, 'ghost: no harder after a Slip'); ok(c > a * 1.1, 'phantom: passing does not add force'); }
   { stage('phantom'); const fs = row(3); draw(fs); ok(s.chain.map(x => x.p || '-').join() === 'slip,slip,-', 'phantom: Slip is not on every target but the last'); s.cancel(); ok(T.slipFree === 0, 'phantom: Slip still loosens containment'); }
   { const left = (...ids) => { stage(...ids); g.contain = 50; strike(row(3)); return g.contain; }; seen.exit = left() - left('exit'); ok(seen.exit > 10, 'exit: containment does not fall'); }
-  { stage('freefall'); const f = put(0, 0, 141000); G.aim(f.center); g.I.release(); dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' })); step(3); dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW' })); seen.freefall = g.stats.ships; ok(g.stats.topV > 5000 && g.stats.ships > 5, `freefall: ${g.stats.topV.toFixed(0)} m/s, ${g.stats.ships} ships cut`); }
+  // Close together, and busy: otherwise the network gives it a random order, and a shell opens too wide to hit
+  { stage('freefall'); const f = put(0, 0, 141000, 60, 'dart', 300); f.busy = 1e9; G.aim(f.center); g.I.release(); dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' })); step(3); dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW' })); seen.freefall = g.stats.ships; ok(g.stats.topV > 5000 && g.stats.ships > 30, `freefall: ${g.stats.topV.toFixed(0)} m/s, ${g.stats.ships} ships cut`); }
   { stage('deep', 'bow'); s.run = { cold: false }; const w = s.width(39600); s.run = null; ok(w > 1.5 && w <= 2, 'bow: the path does not widen'); }
   // Material
   { const left = (...ids) => { stage(...ids); const a = S.anchors[1]; a.det = 3; return g.toll(a); }; ok(left('heart') > left() + .1, 'heart: analyzed structures still take speed'); }
