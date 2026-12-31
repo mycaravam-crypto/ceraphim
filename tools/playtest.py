@@ -40,8 +40,7 @@ def session(port, job):
         pg.route("**/fonts.*/**", lambda r: r.abort())
         if job.startswith("bench") and job[5:]:  # a larger fleet than the game has
             swap = lambda file, a, b: pg.route(f"**/src/{file}", lambda rt: rt.fulfill(content_type="text/javascript", body=(ROOT / "src" / file).read_text().replace(a, b)))
-            swap("config.js", "ships: 2560", f"ships: {int(job[5:])}")
-            swap("fleet.js", "MAXF = 72", "MAXF = 4000")
+            swap("config.js", "ships: 2560, pool: 2560, unit: 64, formations: 72", f"ships: 2560, pool: {int(job[5:])}, unit: 64, formations: 4000")
         pg.goto(f"http://127.0.0.1:{port}/")
         pg.wait_for_function("window.game && game.state === 'intro'", timeout=60000)
         pg.evaluate((HERE / "pilots.js").read_text())

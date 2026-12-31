@@ -193,6 +193,6 @@ export function load() {
   return s;
 }
 export const store = s => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} };
-export const opt = { assist: true, chase: false, inv: false, snd: true, sens: 1, low: matchMedia('(pointer:coarse)').matches };
+export const opt = { assist: true, chase: false, inv: false, snd: true, sens: 1, mass: false, low: matchMedia('(pointer:coarse)').matches };
 try { Object.assign(opt, JSON.parse(localStorage.getItem('ceraphim-opt4') || '{}')); } catch (e) {}
 export const storeOpt = () => { try { localStorage.setItem('ceraphim-opt4', JSON.stringify(opt)); } catch (e) {} };

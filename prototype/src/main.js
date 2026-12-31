@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { createTree } from './treeview.js';
 import { apply } from './tree.js';
-import { WORLD, SUN, QUALITY, COL, calm } from './config.js';
+import { WORLD, SUN, QUALITY, MASS, COL, calm } from './config.js';
 import { STAGES, LINES, COUNTERS, POWERS, T, tnt, opt, storeOpt } from './rules.js';
 import { createPlanet } from './planet.js';
 import { createStructures } from './structures.js';
@@ -26,7 +26,7 @@ async function boot() {
   $('view').appendChild(renderer.domElement);
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(66, 1, 6, 900000);
   const sun = new THREE.DirectionalLight(0xfff0dc, 3.2); sun.position.copy(SUN); scene.add(sun, new THREE.HemisphereLight(0x5f8fb4, 0x120c0a, .45));
-  const perf = createPerf(renderer), ctx = { scene, camera, renderer, perf, q: opt.low ? QUALITY.low : QUALITY.high, touch: matchMedia('(pointer:coarse)').matches };
+  const perf = createPerf(renderer), ctx = { scene, camera, renderer, perf, q: { ...(opt.low ? QUALITY.low : QUALITY.high), ...(opt.mass ? MASS : {}) }, touch: matchMedia('(pointer:coarse)').matches };
   const H = createHud(ctx); H.show('boot'); await nextFrame();
   const P = createPlanet(ctx); await nextFrame();
   P.prepare(); await nextFrame();

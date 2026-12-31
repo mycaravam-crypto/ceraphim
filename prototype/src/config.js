@@ -24,10 +24,14 @@ export const COL = {
   ice: 0xdff4ff, probe: 0x9fdcff, amber: 0xffa24d, ember: 0xff5a24, danger: 0xff3418, gold: 0xffd08a,
   hullLight: 0xa9b0b4, hullMid: 0x6b747a, hullDark: 0x2c343a, stripe: 0xc8542a, magma: 0xff7a2a
 };
+// ships: size of the defence. pool: how many can be real at once, wrecks included. unit: ships in a normal formation; the rules are tuned to it.
+// formations: most at one time
 export const QUALITY = {
-  low: { ships: 1900, particles: 1400, bloom: true, planetTex: 1024, dust: 160 },
-  high: { ships: 2560, particles: 3200, bloom: true, planetTex: 2048, dust: 420 }
+  low: { ships: 1900, pool: 1900, unit: 47, formations: 72, particles: 1400, bloom: true, planetTex: 1024, dust: 160 },
+  high: { ships: 2560, pool: 2560, unit: 64, formations: 72, particles: 3200, bloom: true, planetTex: 2048, dust: 420 }
 };
+// Mass fleets (issue #17), off by default: opt.mass. So far only makes room; the far ships that will fill it do not exist yet
+export const MASS = { pool: 3200, formations: 512 };
 export const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
 // Which relay feeds each anchor. Any two living relays feed the Citadel.

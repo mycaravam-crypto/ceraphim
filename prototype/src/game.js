@@ -17,7 +17,7 @@ const NAMES = ['A', 'B', 'C', 'D'];
 export function createGame(ctx, m) { // m: { P, S, F, X, post, A, H, I }
   const { P, S, F, X, post, A, H, I } = m;
   const g = {
-    ...m, q: ctx.q, save: load(), unit: Math.floor(ctx.q.ships / 40),
+    ...m, q: ctx.q, save: load(), unit: ctx.q.unit,
     pos: V(), old: V(), vel: V(), acc: V(), quat: new THREE.Quaternion(), fwd: V(0, 0, -1), right: V(1), up: V(0, 1),
     over: false, stage: 0, time: 0, energy: 1, contain: 0, starved: false, boosting: false, pain: 0, freeT: 0, slow: 0, shake: 0, bank: 0, yawV: 0, pitchV: 0,
     sel: null, selAng: 9, selDist: 0, tethers: 0, tracked: 0, breachT: 0, inside: false, decoded: false, hidden: 0, echo: V(), echoT: 0,
@@ -297,7 +297,7 @@ export function createGame(ctx, m) { // m: { P, S, F, X, post, A, H, I }
     { const k = g.aegis() ? g.wardensUp() / S.wardens.length : 0; for (const t of S.taps) t.aegis += (k - t.aegis) * Math.min(1, dt * 1.5); }
     X.chain?.(bonus() / T.chainMax); X.entry?.(clamp((46500 - g.pos.length()) / 4500, 0, 1) * clamp((g.vel.length() - 2500) / 5000, 0, 1));
     g.freeT += dt; if (g.tethers || g.shellOn) g.freeT = 0; if (g.freeT > T.releaseAfter) g.contain = Math.max(0, g.contain - T.release * dt);
-    if (g.stage > 1 && g.vel.length() > 6000) g.radio('fast'); g.aliveFrac = F.aliveCount / ctx.q.ships;
+    if (g.stage > 1 && g.vel.length() > 6000) g.radio('fast');
     g.smooth = (g.smooth || 0) + ((g.trackedNow ? Math.min(6, g.trackedNow) : 0) - (g.smooth || 0)) * Math.min(1, dt * 4);
   };
   g.has = has; const powers = createPowers(g, ctx.scene), strike = createStrike(g, { collide, spin, axes, drain, targets, speed: topOver }), nerve = g.nerve = createNerve(g, { hold }), survival = g.survival = createSurvival(g);
