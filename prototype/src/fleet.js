@@ -215,7 +215,8 @@ export function createFleet(ctx) {
   // The formation as a single mind: where should its centre be, where should it look
   const goal = V(), gaze = V(), pp = V(), pv = V(), away = V(), seenP = pp, seenV = pv; let pSpeed = 0;
   function command(f, dt) {
-    f.sT += dt; const c = f.center, pp = f.eye ? f.eye.p : seenP, pv = f.eye ? f.eye.v : seenV, pSpeed = pv.length(); f.probeDist = c.distanceTo(seenP); away.copy(c).sub(pp); const d = away.length(); // f.eye: where it believes the probe is, if it cannot see it if (d > 1) away.divideScalar(d); else away.set(0, 1, 0);
+    f.sT += dt; const c = f.center, pp = f.eye ? f.eye.p : seenP, pv = f.eye ? f.eye.v : seenV, pSpeed = pv.length(); f.probeDist = c.distanceTo(seenP); away.copy(c).sub(pp); const d = away.length(); // f.eye: where it believes the probe is, if it cannot see it
+    if (d > 1) away.divideScalar(d); else away.set(0, 1, 0);
     let top = TRANSIT, slew = .9; const watch = d < 24000; gaze.copy(watch ? away : c).multiplyScalar(watch ? -1 : 1);
     if (f.subverted > 0) { f.subverted = Math.max(0, f.subverted - dt); turncoat(f, dt); if (f.prey) { goal.copy(f.prey.center); gaze.copy(goal).sub(c); if (gaze.length() < 2200) goal.copy(c); slew = 1.6; return drive(f, dt, top, slew); } }
     switch (f.order) {

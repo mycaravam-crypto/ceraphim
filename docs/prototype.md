@@ -297,6 +297,7 @@ Losing all three ends the run. Inside the planet the battle outside waits, and c
 | `tree` | every node can be reached, every passive changes a rule, keystones close each other, taking all back restores the rules |
 | `builds` | the new large nodes, each in a small staged fight: does it do what its text says? |
 | `network` | who can report, who gets orders and countermeasures, what a cut off formation does |
+| `attack` | a formation ordered to strike reaches the probe, breaks off and gathers again |
 | `nerve` | who gets frightened, runs, returns and makes a last run |
 | `counters` | power counters: earned, announced, never a full stop, and each opening is real |
 | `survival` | shared contact, reports, survival plans, carriers, emergency levels, radio, the price of plating. Fixed dice, same result every time |
