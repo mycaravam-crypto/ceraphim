@@ -2,7 +2,7 @@
 
     pip install playwright && playwright install chromium
     python tools/playtest.py            # all checks, about a minute
-    python tools/playtest.py siege      # one job: siege breach thumb deep naive fps steer phone sideways tablet nerve tree network survival counters builds
+    python tools/playtest.py siege      # one job: siege breach thumb deep naive fps steer phone sideways tablet nerve tree network survival counters builds attack
 
 Set CHROME to a Chromium binary to use that one. The pilots live in tools/pilots.js.
 """
@@ -44,7 +44,7 @@ def session(port, job):
         pg.evaluate("game.auto = false")
         if job == "fps":
             result = pg.evaluate(FPS)
-        elif job in ("steer", "nerve", "tree", "network", "survival", "counters", "builds"):
+        elif job in ("steer", "nerve", "tree", "network", "survival", "counters", "builds", "attack"):
             pg.evaluate((HERE / f"{job}.js").read_text())
             result = pg.evaluate(f"{job}()")
         elif job in SCREEN:
@@ -63,7 +63,7 @@ def session(port, job):
 
 
 def main():
-    jobs = sys.argv[1:] or ["siege", "breach", "thumb", "deep", "naive", "fps", "steer", "phone", "sideways", "tablet", "nerve", "tree", "network", "survival", "counters", "builds"]
+    jobs = sys.argv[1:] or ["siege", "breach", "thumb", "deep", "naive", "fps", "steer", "phone", "sideways", "tablet", "nerve", "tree", "network", "survival", "counters", "builds", "attack"]
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(ROOT)))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     failed = []
@@ -97,6 +97,11 @@ def main():
                 print(f"steer: swipe {r['swipe60'][0]:.0f} deg, flick {r['swipe60'][1]:.0f}, 120 Hz {r['swipe120'][1]:.0f}, held {r['held'][1]:.0f}; away from a target {r['away']['got']:.1f} of {r['away']['asked']:.1f} deg")
                 check(abs(r["swipe60"][1] - r["swipe120"][1]) < 5, "steer: the screen's event rate changes the look speed")
                 check(r["away"]["sel"] and r["away"]["got"] > .6 * r["away"]["asked"], "steer: aim assist fights the player")
+                continue
+            if job == "attack":
+                print(f"attack: a strike formation starts 12 km away and comes within {r['closest']:.0f} m, {' > '.join(r['states'][:4])}")
+                check(r["closest"] < 750 and r["farthest"] < 20000, "attack: a strike formation must reach the probe")
+                check(r["states"][:4] == ["gather", "run", "break", "gather"], "attack: a strike must gather, run, break and gather again")
                 continue
             if job == "network":
                 print(f"network: {len(r['bad'])} problems")
