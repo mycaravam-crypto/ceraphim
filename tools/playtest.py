@@ -2,7 +2,8 @@
 
     pip install playwright && playwright install chromium
     python tools/playtest.py            # all checks, about a minute
-    python tools/playtest.py siege      # one job: siege breach thumb deep naive fps steer phone sideways tablet nerve tree network survival counters builds guide
+    python tools/playtest.py siege      # one job: siege breach thumb deep naive fps steer phone sideways tablet nerve tree network survival counters builds attack guide
+    python tools/playtest.py bench           # what a frame costs in high quality; bench20480 does it with that many ships. Never part of a full run
 
 Set CHROME to a Chromium binary to use that one. The pilots live in tools/pilots.js.
 """
@@ -33,18 +34,27 @@ def session(port, job):
     with sync_playwright() as p:
         b = p.chromium.launch(executable_path=os.environ.get("CHROME"),
                               args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
-        pg = b.new_page(viewport=dict(zip(("width", "height"), SCREEN.get(job, SCREEN["phone"] if job == "thumb" else (640, 360)))), has_touch=job == "thumb" or job in SCREEN)
+        pg = b.new_page(viewport=dict(zip(("width", "height"), SCREEN.get(job, SCREEN["phone"] if job == "thumb" else (1280, 720) if job.startswith("bench") else (640, 360)))), has_touch=job == "thumb" or job in SCREEN)
         pg.on("pageerror", lambda e: errors.append(str(e)))
-        pg.add_init_script("localStorage.setItem('ceraphim-opt4', JSON.stringify({low:true}))")
+        pg.add_init_script("localStorage.setItem('ceraphim-opt4', JSON.stringify({low:%s}))" % ("false" if job.startswith("bench") else "true"))
         pg.route("**/fonts.*/**", lambda r: r.abort())
+        if job.startswith("bench") and job[5:]:  # a larger fleet than the game has
+            swap = lambda file, a, b: pg.route(f"**/src/{file}", lambda rt: rt.fulfill(content_type="text/javascript", body=(ROOT / "src" / file).read_text().replace(a, b)))
+            swap("config.js", "ships: 2560", f"ships: {int(job[5:])}")
+            swap("fleet.js", "MAXF = 72", "MAXF = 4000")
         pg.goto(f"http://127.0.0.1:{port}/")
         pg.wait_for_function("window.game && game.state === 'intro'", timeout=60000)
         pg.evaluate((HERE / "pilots.js").read_text())
+        if job.startswith("bench"):  # with a large fleet the live picture is too slow to press a button in
+            pg.evaluate("game.auto = false")
         pg.click("#start")
         pg.evaluate("game.auto = false")
         if job == "fps":
             result = pg.evaluate(FPS)
-        elif job in ("steer", "nerve", "tree", "network", "survival", "counters", "builds", "guide"):
+        elif job.startswith("bench"):
+            pg.evaluate((HERE / "bench.js").read_text())
+            result = pg.evaluate("fill => bench(fill)", len(job) > 5)
+        elif job in ("steer", "nerve", "tree", "network", "survival", "counters", "builds", "attack", "guide"):
             pg.evaluate((HERE / f"{job}.js").read_text())
             result = pg.evaluate(f"{job}()")
         elif job in SCREEN:
@@ -63,7 +73,7 @@ def session(port, job):
 
 
 def main():
-    jobs = sys.argv[1:] or ["siege", "breach", "thumb", "deep", "naive", "fps", "steer", "phone", "sideways", "tablet", "nerve", "tree", "network", "survival", "counters", "builds", "guide"]
+    jobs = sys.argv[1:] or ["siege", "breach", "thumb", "deep", "naive", "fps", "steer", "phone", "sideways", "tablet", "nerve", "tree", "network", "survival", "counters", "builds", "attack", "guide"]
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(ROOT)))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     failed = []
@@ -97,6 +107,15 @@ def main():
                 print(f"steer: swipe {r['swipe60'][0]:.0f} deg, flick {r['swipe60'][1]:.0f}, 120 Hz {r['swipe120'][1]:.0f}, held {r['held'][1]:.0f}; away from a target {r['away']['got']:.1f} of {r['away']['asked']:.1f} deg")
                 check(abs(r["swipe60"][1] - r["swipe120"][1]) < 5, "steer: the screen's event rate changes the look speed")
                 check(r["away"]["sel"] and r["away"]["got"] > .6 * r["away"]["asked"], "steer: aim assist fights the player")
+                continue
+            if job.startswith("bench"):
+                for name, v in r.items():
+                    print(f"{job} {name}: " + ", ".join(f"{k} {x}" for k, x in v.items()))
+                continue
+            if job == "attack":
+                print(f"attack: a strike formation starts 12 km away and comes within {r['closest']:.0f} m, {' > '.join(r['states'][:4])}")
+                check(r["closest"] < 750 and r["farthest"] < 20000, "attack: a strike formation must reach the probe")
+                check(r["states"][:4] == ["gather", "run", "break", "gather"], "attack: a strike must gather, run, break and gather again")
                 continue
             if job in ("network", "guide"):
                 print(f"{job}: {len(r['bad'])} problems")

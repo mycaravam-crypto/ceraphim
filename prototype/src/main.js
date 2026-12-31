@@ -9,6 +9,7 @@ import { createStructures } from './structures.js';
 import { createFleet } from './fleet.js';
 import { createFx } from './fx.js';
 import { createProbe } from './probe.js';
+import { createPerf } from './perf.js';
 import { createPost } from './post.js';
 import { createAudio } from './audio.js';
 import { createHud } from './hud.js';
@@ -25,7 +26,7 @@ async function boot() {
   $('view').appendChild(renderer.domElement);
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(66, 1, 6, 900000);
   const sun = new THREE.DirectionalLight(0xfff0dc, 3.2); sun.position.copy(SUN); scene.add(sun, new THREE.HemisphereLight(0x5f8fb4, 0x120c0a, .45));
-  const ctx = { scene, camera, renderer, q: opt.low ? QUALITY.low : QUALITY.high, touch: matchMedia('(pointer:coarse)').matches };
+  const perf = createPerf(renderer), ctx = { scene, camera, renderer, perf, q: opt.low ? QUALITY.low : QUALITY.high, touch: matchMedia('(pointer:coarse)').matches };
   const H = createHud(ctx); H.show('boot'); await nextFrame();
   const P = createPlanet(ctx); await nextFrame();
   P.prepare(); await nextFrame();
@@ -163,18 +164,28 @@ async function boot() {
     if (state === 'pause' || state === 'evolve') return;
     if (state !== 'cine' && !(state === 'end')) view(dt, clock);
     camera.updateProjectionMatrix(); camera.updateMatrixWorld();
-    P.update(d, clock); S.update(d, clock, g.pos); X.update(d, camera.position, g.vel); probe.inside(g.ig.inside && state === 'play' ? g.ig.down : null, g.ig.heat); probe.update(d, { pos: g.pos, quat: g.strike.run || g.strike.wake ? g.strike.nose : lean(dt), vel: g.vel, boosting: g.boosting && state === 'play', t: clock });
+    F.draw(); P.update(d, clock); S.update(d, clock, g.pos); X.update(d, camera.position, g.vel); probe.inside(g.ig.inside && state === 'play' ? g.ig.down : null, g.ig.heat); probe.update(d, { pos: g.pos, quat: g.strike.run || g.strike.wake ? g.strike.nose : lean(dt), vel: g.vel, boosting: g.boosting && state === 'play', t: clock });
     mix.stage = state === 'cine' || state === 'end' ? 4 : g.stage; mix.intensity = clamp((g.smooth || 0) / 6 * .5 + g.contain / 100 * .4 + (g.lance > 0 ? .3 : 0) + g.stage * .06, 0, 1); mix.speed = g.vel.length(); mix.boosting = g.boosting; mix.energy = g.energy / T.energy; mix.contain = g.contain / 100; mix.near = clamp((WORLD.ringR * 1.6 - g.pos.length()) / WORLD.ringR, 0, 1); mix.silence = state === 'play' && g.strike.focus ? .7 : state === 'cine' && cine.won ? (cine.t < 2.2 ? 1 : .6) : state === 'intro' ? .5 : 0; A.update(dt, mix);
     if (post.look) { const k = state === 'cine' || state === 'end' ? 'aftermath' : g.stage === 3 ? 'laststand' : g.stage > 0 && state === 'play' ? 'battle' : 'calm'; post.look(k, 1); }
     if (state !== 'play') { X.chain(0); X.entry(0); } // the encounter no longer updates these
     if (state === 'play') hudFrame(dt);
   }
-  // Lowers resolution when the device cannot hold the frame rate, raises it when it can
-  let last = performance.now(), acc = 0, cnt = 0, good = 0;
-  function tune(ms) { acc += ms; if (++cnt < 45) return; const av = acc / cnt, o = pr; acc = cnt = 0; if (av > 21 && pr > .7) { pr = Math.max(.7, pr * .85); good = -6; } else if (av < 17.5 && pr < maxPR && ++good > 3) { pr = Math.min(maxPR, pr * 1.12); good = 0; } if (o !== pr) layout(); }
-  function frame(now) { if (!api.auto) return; requestAnimationFrame(frame); const ms = now - last; last = now; if (ms > 0 && ms < 200 && state === 'play') tune(ms); if (state === 'pause' || state === 'evolve') return; const dt = clamp(ms / 1000, 0, .05); step(dt); post.render(dt); }
+  // Trades edge smoothing and resolution for frame rate when the graphics card cannot keep up, and takes them back when it can. If the CPU is the limit, fewer pixels do not help
+  let last = performance.now(), acc = 0, cpu = 0, cnt = 0, good = 0;
+  function worse() { if (post.samples > 2) post.samples = 2; else if (pr > 1) pr = Math.max(1, pr * .85); else if (post.samples) post.samples = 0; else if (pr > .7) pr = Math.max(.7, pr * .85); }
+  function better() { const top = Math.min(1, maxPR); if (pr < top) pr = Math.min(top, pr * 1.12); else if (post.samples < Math.min(2, post.maxSamples)) post.samples = 2; else if (pr < maxPR) pr = Math.min(maxPR, pr * 1.12); else post.samples = post.maxSamples; }
+  function tune(ms, busy) {
+    acc += Math.min(ms, 250); cpu += busy; if (++cnt < 45 && (acc < 1500 || cnt < 8)) return; const av = acc / cnt, own = cpu / cnt, o = pr; acc = cpu = cnt = 0;
+    if (av > 21 && own < av * .7) { worse(); good = -6; } else if (av < 17.5 && ++good > 3) { better(); good = 0; } if (o !== pr) layout();
+  }
+  let busy = 0;
+  function frame(now) {
+    if (!api.auto) return; requestAnimationFrame(frame); const ms = now - last; last = now; if (ms > 0 && ms < 1000 && state === 'play') tune(ms, busy); if (state === 'pause' || state === 'evolve') return;
+    const dt = clamp(ms / 1000, 0, .05), t = performance.now(); step(dt); busy = performance.now() - t; post.render(dt);
+    if (perf) { perf.add('frame', ms); perf.add('cpu step', busy); perf.add('cpu draw', performance.now() - t - busy); perf.frame(() => `${W}x${Hh} at ${pr.toFixed(2)}, ${post.samples}x smoothing\n${F.aliveCount} ships, ${F.formations.length} formations`); }
+  }
   // For tools/playtest.py and the console
-  const api = window.game = { auto: true, g, T, POWERS, apply, gateOpen, step, render: (dt = .016) => post.render(dt), get state() { return state; }, get cine() { return cine; }, scene, camera, renderer, opt, layout,
+  const api = window.game = { auto: true, perf, tune, get quality() { return { pr, samples: post.samples }; }, g, T, POWERS, apply, gateOpen, step, render: (dt = .016) => post.render(dt), get state() { return state; }, get cine() { return cine; }, scene, camera, renderer, opt, layout,
     get s() { return { state, stage: g.stage, time: g.time, energy: g.energy, contain: g.contain, anchors: g.anchorsUp(), relays: g.relaysUp(), citadel: S.citadel.alive, ships: F.aliveCount, killed: g.stats.ships, rams: g.stats.rams, best: g.stats.bestPass, topV: g.stats.topV, missed: g.stats.missed, tethers: g.tethers, tracked: g.trackedNow, inside: g.inside, v: g.vel.length(), pos: g.pos.toArray(), act: Object.keys(g.net.act), used: g.net.used, points: g.save.points, end: g.end, level: g.save.level, pain: g.pain, strikes: g.strike.best, focus: g.strike.focus, run: !!g.strike.run, wake: !!g.strike.wake, lance: g.lance, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; },
     aim(p) { g.quat.setFromRotationMatrix(new THREE.Matrix4().lookAt(g.pos, p, UP)); I.dx = I.dy = 0; }, look(x, y) { I.dx -= x; I.dy += y; } };
 

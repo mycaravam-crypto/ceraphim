@@ -7,6 +7,7 @@ import { T as RULES } from './rules.js';
 const TAU = Math.PI * 2, GOLD = 2.399963229728653, MAXF = 72;
 const FLOOR = WORLD.planetR + 700, CLEAR = WORLD.shieldR + 2500;       // members stay above FLOOR, transits go around CLEAR
 const TRANSIT = 1100, CEN_ACC = 260, AGILE = 620, ACC = 950;           // m/s, m/s2: what a formation and a member can do
+const FAR = 30000, SLOW = 1 / 15;                                      // m from the probe, s: where and how often distant formations are steered
 const CHARGE = .8, WAVE = .55, VOLLEY = 3.4;                           // s: the tell, its travel through the ranks, time between volleys
 // Three kinds. top, agile, acc: factors on the values above. r: hit radius, m. tight: spacing. share: part in volleys
 const KIND = {
@@ -195,7 +196,7 @@ export function createFleet(ctx) {
     const spec = KIND[kind] || KIND.dart; if (spec === KIND.dart) kind = 'dart'; if (spec.only && shape !== 'shell') shape = spec.only;
     n = Math.min(n | 0, nFree, HEXN - 2); if (n < 1 || formations.length >= MAXF) return null;
     const f = { id: ++ids, tag, kind, spec, lunging: 0, alive: n, size: n, center: V().copy(from || at), vel: V(), radius: r || 128 * Math.sqrt(n), extent: 0, shape, from: shape, mT: 9, region, order: 'hold', guard, dist: 6000, coord: coordOf.get(region) ?? 1, subverted: 0, state: 'hold', analyzed: false, detected: false,
-      at: V().copy(at), face: V(), hasFace: false, fx: V(1, 0, 0), fy: V(0, 1, 0), fz: V(0, 0, 1), m: new Int32Array(n), slots: n, cd: rnd(1, VOLLEY), sT: 0, reT: 0, dirty: false, leader: -1, headless: 0, probeDist: 1e9, closure: 0, shell: 2700, rGoal: 0, baseR: 0, pR: 0, pH: undefined, pS: undefined, pA: 0, phase: Math.random() * 40, foeT: 0, prey: null, charging: 0, speed: 0 };
+      at: V().copy(at), face: V(), hasFace: false, fx: V(1, 0, 0), fy: V(0, 1, 0), fz: V(0, 0, 1), m: new Int32Array(n), slots: n, cd: rnd(1, VOLLEY), sT: 0, reT: 0, dirty: false, leader: -1, headless: 0, probeDist: 1e9, closure: 0, shell: 2700, rGoal: 0, baseR: 0, pR: 0, pH: undefined, pS: undefined, pA: 0, phase: Math.random() * 40, foeT: 0, prey: null, charging: 0, speed: 0, lag: 0, beat: -1 };
     f.baseR = f.radius; f.rGoal = f.radius *= spec.tight; f.fz.copy(face || (at.lengthSq() ? at : w1.set(0, 0, 1))).normalize(); square(f, w1.set(0, 1, 0));
     for (let j = 0; j < n; j++) {
       const i = free[--nFree], k = i * 3; f.m[j] = i; owner[i] = f; st[i] = 1; seed[i] = Math.random(); slot[i] = j; chg[i] = stun[i] = death[i] = 0; wait[i] = -1; fresh[i] = 1; vel.fill(0, k, k + 3); acc.fill(0, k, k + 3);
@@ -215,7 +216,8 @@ export function createFleet(ctx) {
   // The formation as a single mind: where should its centre be, where should it look
   const goal = V(), gaze = V(), pp = V(), pv = V(), away = V(), seenP = pp, seenV = pv; let pSpeed = 0;
   function command(f, dt) {
-    f.sT += dt; const c = f.center, pp = f.eye ? f.eye.p : seenP, pv = f.eye ? f.eye.v : seenV, pSpeed = pv.length(); f.probeDist = c.distanceTo(seenP); away.copy(c).sub(pp); const d = away.length(); // f.eye: where it believes the probe is, if it cannot see it if (d > 1) away.divideScalar(d); else away.set(0, 1, 0);
+    f.sT += dt; const c = f.center, pp = f.eye ? f.eye.p : seenP, pv = f.eye ? f.eye.v : seenV, pSpeed = pv.length(); f.probeDist = c.distanceTo(seenP); away.copy(c).sub(pp); const d = away.length(); // f.eye: where it believes the probe is, if it cannot see it
+    if (d > 1) away.divideScalar(d); else away.set(0, 1, 0);
     let top = TRANSIT, slew = .9; const watch = d < 24000; gaze.copy(watch ? away : c).multiplyScalar(watch ? -1 : 1);
     if (f.subverted > 0) { f.subverted = Math.max(0, f.subverted - dt); turncoat(f, dt); if (f.prey) { goal.copy(f.prey.center); gaze.copy(goal).sub(c); if (gaze.length() < 2200) goal.copy(c); slew = 1.6; return drive(f, dt, top, slew); } }
     switch (f.order) {
@@ -271,7 +273,7 @@ export function createFleet(ctx) {
   }
 
   // ---------- Steering, one pass over every ship ----------
-  function fly(f, dt) {
+  function fly(f, dt, move = dt) { // move: how far to carry the ships, if they already coasted part of dt
     const m = f.m, n0 = f.alive; let n = 0; for (let j = 0; j < n0; j++) if (owner[m[j]] === f && st[m[j]] === 1) m[n++] = m[j]; // close the list, keep the order
     if (n !== n0) { f.alive = n; f.reT = 2.4; f.dirty = true; } if (!n) return;
     if (owner[f.leader] !== f || st[f.leader] !== 1) { if (f.headless <= 0) { f.headless = 9; f.leader = -1; F.onLeaderLost(f); } if ((f.headless -= dt) <= 0) { f.leader = m[0]; f.dirty = true; f.reT = 0; } }
@@ -305,7 +307,7 @@ export function createFleet(ctx) {
       if (bomb && lun[i] === 0 && f.lunging + diving < LUNGE.max * 2 && diving < LUNGE.max && dx * dx + dy * dy + dz * dz < LUNGE.from * LUNGE.from && Math.random() < dt * .35) { lun[i] = rnd(2.2, 3.4); diving++; if (!f.lunging) F.onLunge(f); }
       if (close && fast) { const d2 = dx * dx + dy * dy + dz * dz; if (d2 < 360000) { // the ranks burst open around it, sideways from its path
         const a = (dx * pv.x + dy * pv.y + dz * pv.z) / (pSpeed * pSpeed), ox = a * pv.x - dx, oy = a * pv.y - dy, oz = a * pv.z - dz, l = Math.sqrt(ox * ox + oy * oy + oz * oz) + 1, h = (1 - Math.sqrt(d2) / 600) * 14000 * dt / l; ux += ox * h; uy += oy * h; uz += oz * h; if (h * l > 40) { chg[i] = 0; wait[i] = -1; } } }
-      x += ux * dt; y += uy * dt; z += uz * dt; const h2 = x * x + y * y + z * z; if (h2 < FLOOR * FLOOR) { const h = FLOOR / Math.sqrt(h2 + 1); x *= h; y *= h; z *= h; }
+      x += ux * move; y += uy * move; z += uz * move; const h2 = x * x + y * y + z * z; if (h2 < FLOOR * FLOOR) { const h = FLOOR / Math.sqrt(h2 + 1); x *= h; y *= h; z *= h; }
       pos[k] = x; pos[k + 1] = y; pos[k + 2] = z; vel[k] = ux; vel[k + 1] = uy; vel[k + 2] = uz; trail(k, dt);
       const ex = x - f.center.x, ey = y - f.center.y, ez = z - f.center.z, e2 = ex * ex + ey * ey + ez * ez; if (e2 > ext) ext = e2;
       // nose: at the probe in a fight, along the flight path otherwise
@@ -316,6 +318,13 @@ export function createFleet(ctx) {
       if (chg[i] > 0) { chg[i] += dt / CHARGE; if (chg[i] >= 1) { chg[i] = 0; if (tokens >= 1 && f.subverted <= 0 && F.fireRate > 0) { tokens--; w1.set(x + dir[k] * 34, y + dir[k + 1] * 34, z + dir[k + 2] * 34); F.onFire(w1, f, f.coord); } } }
     }
     f.extent = Math.sqrt(ext); f.lunging = diving;
+  }
+  // Far from the probe a formation in good order is steered 15 times a second; in between its ships coast. Turns are spread over the frames
+  function steer(f, dt) {
+    const beat = Math.floor(clock / SLOW + f.id * .618); f.lag += dt;
+    if (beat === f.beat && f.probeDist > FAR && !f.dirty && f.leader >= 0 && f.subverted <= 0 && f.charging <= 0 && (f.mT > 4 || f.shape === f.from)) {
+      for (let j = 0, m = f.m; j < f.alive; j++) { const i = m[j], k = i * 3; if (st[i] !== 1 || owner[i] !== f) continue; pos[k] += vel[k] * dt; pos[k + 1] += vel[k + 1] * dt; pos[k + 2] += vel[k + 2] * dt; } return; }
+    const lag = f.lag; f.beat = beat; f.lag = 0; fly(f, lag, dt);
   }
   // Two points that follow the ship with a delay. Hard turns stretch the ribbon
   function trail(k, dt) {
@@ -360,30 +369,30 @@ export function createFleet(ctx) {
   const pushAt = V(); let pushR = 0, pushS = 0, pushT = 0;
   const shove = (i, p) => { const k = i * 3, x = p.x - pushAt.x, y = p.y - pushAt.y, z = p.z - pushAt.z, l = Math.sqrt(x * x + y * y + z * z) + 1, s = pushS * (1 - .7 * l / pushR) / l; vel[k] += x * s; vel[k + 1] += y * s; vel[k + 2] += z * s; stun[i] = Math.max(stun[i], pushT * (1 - .5 * l / pushR)); chg[i] = 0; wait[i] = -1; };
 
-  // ---------- Drawing: per kind two hull meshes by distance; one pass of lights and one of ribbons for every ship. 8 calls at most ----------
+  // ---------- Drawing: per kind two hull meshes by distance; one pass of lights for every ship, two of ribbons (fewer bends far away). 9 calls at most ----------
   const STRIDE = 13, U = { t: { value: 0 }, sun: { value: SUN }, plated: { value: 0 }, coated: { value: 0 }, px: { value: .002 } };
-  function layer(geo, mat, order) {
+  function layer(geo, mat, order, index) {
     const buf = new THREE.InstancedInterleavedBuffer(new Float32Array(N * STRIDE), STRIDE, 1); buf.setUsage(THREE.DynamicDrawUsage); const g = new THREE.InstancedBufferGeometry();
     for (const [n, a, s] of geo) g.setAttribute(n, new THREE.BufferAttribute(a, s)); g.setAttribute('iPos', new THREE.InterleavedBufferAttribute(buf, 3, 0)); g.setAttribute('iDir', new THREE.InterleavedBufferAttribute(buf, 3, 3)); g.setAttribute('iUp', new THREE.InterleavedBufferAttribute(buf, 3, 6)); g.setAttribute('iS', new THREE.InterleavedBufferAttribute(buf, 4, 9));
-    g.instanceCount = 0; const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.renderOrder = order; m.matrixAutoUpdate = false; scene.add(m); return { m, g, buf, a: buf.array, n: 0, range: { start: 0, count: 0 } };
+    if (index) g.setIndex(index); g.instanceCount = 0; const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.renderOrder = order; m.matrixAutoUpdate = false; scene.add(m); return { m, g, buf, a: buf.array, n: 0, range: { start: 0, count: 0 } };
   }
   const hullM = new THREE.ShaderMaterial({ vertexShader: HULL_V, fragmentShader: HULL_F, uniforms: U, side: THREE.DoubleSide });
   const lightM = new THREE.ShaderMaterial({ vertexShader: LIGHT_V, fragmentShader: LIGHT_F, uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
   const ribM = new THREE.ShaderMaterial({ vertexShader: RIB_V, fragmentShader: RIB_F, uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
-  const SEG = N > 2000 ? 10 : 6, strip = []; for (let i = 0; i < SEG; i++) { const a = i / SEG, b = (i + 1) / SEG; strip.push(-1, a, 1, a, 1, b, -1, a, 1, b, -1, b); }
+  const strip = n => { const q = [], ix = []; for (let i = 0; i <= n; i++) { q.push(-1, i / n, 1, i / n); if (i < n) ix.push(2 * i, 2 * i + 1, 2 * i + 3, 2 * i, 2 * i + 3, 2 * i + 2); } return [flat(q), ribM, 5, ix]; };
   const flat = a => [['position', new Float32Array(a.length / 2 * 3), 3], ['q', new Float32Array(a), 2]], size = new THREE.Vector2();
-  const nearL = [dartNear, bulNear, sapNear].map(g => layer(g(), hullM, 0)), midL = [dartMid, bulMid, sapMid].map(g => layer(g(), hullM, 0)), lights = layer(flat([-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1]), lightM, 6), ribs = layer(flat(strip), ribM, 5);
-  const layers = [...nearL, ...midL, lights, ribs], NEAR2 = 3000 ** 2, MID2 = 15000 ** 2, NEAR_MAX = N > 2000 ? 420 : 160;
+  const nearL = [dartNear, bulNear, sapNear].map(g => layer(g(), hullM, 0)), midL = [dartMid, bulMid, sapMid].map(g => layer(g(), hullM, 0)), lights = layer(flat([-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1]), lightM, 6), ribs = layer(...strip(N > 2000 ? 10 : 6)), ribsFar = layer(...strip(3));
+  const layers = [...nearL, ...midL, lights, ribs, ribsFar], NEAR2 = 3000 ** 2, MID2 = 15000 ** 2, NEAR_MAX = N > 2000 ? 420 : 160;
   function put(L, k, ux, uy, uz, c, d, t, w) { const a = L.a; let o = L.n++ * STRIDE; a[o++] = pos[k]; a[o++] = pos[k + 1]; a[o++] = pos[k + 2]; a[o++] = dir[k]; a[o++] = dir[k + 1]; a[o++] = dir[k + 2]; a[o++] = ux; a[o++] = uy; a[o++] = uz; a[o++] = c; a[o++] = d; a[o++] = t; a[o] = w; }
-  function ribbon(k, c, d, t, w) { const a = ribs.a; let o = ribs.n++ * STRIDE; a[o++] = pos[k]; a[o++] = pos[k + 1]; a[o++] = pos[k + 2]; a[o++] = t1[k]; a[o++] = t1[k + 1]; a[o++] = t1[k + 2]; a[o++] = t2[k]; a[o++] = t2[k + 1]; a[o++] = t2[k + 2]; a[o++] = c; a[o++] = d; a[o++] = t; a[o] = w; }
-  function draw() {
+  function ribbon(L, k, c, d, t, w) { const a = L.a; let o = L.n++ * STRIDE; a[o++] = pos[k]; a[o++] = pos[k + 1]; a[o++] = pos[k + 2]; a[o++] = t1[k]; a[o++] = t1[k + 1]; a[o++] = t1[k + 2]; a[o++] = t2[k]; a[o++] = t2[k + 1]; a[o++] = t2[k + 2]; a[o++] = c; a[o++] = d; a[o++] = t; a[o] = w; }
+  function draw() { // once a frame, after the camera has moved: it decides what is seen
     for (const L of layers) L.n = 0; let close = 0; const c = camera.position, e = camera.matrixWorld.elements, bx = e[8], by = e[9], bz = e[10];
     renderer.getDrawingBufferSize(size); U.px.value = 2 * Math.tan(camera.fov * Math.PI / 360) / Math.max(size.y, 1) * Math.max(1, size.y / 900); U.t.value = clock % 1000;
     for (let i = 0; i < N; i++) {
       if (!st[i]) continue; const k = i * 3, f = owner[i], dead = st[i] === 2 ? death[i] : 0, K = f ? f.spec : KIND.dart, sub = K.id * 2 + (f && f.subverted > 0 ? Math.min(1, f.subverted) : 0), w = seed[i] * .999 + (f && f.leader === i ? 2 : 0) + (f?.act?.impact ? 4 : 0); let ch = lun[i] > 0 ? .95 : chg[i];
       if (!dead && f && !K.id) { const s = Math.sin(clock * 2.1 - slot[i] / f.slots * 8 + f.phase); if (s > .8) { const p = (s - .8) * 1.5 * f.coord; if (p > ch) ch = p; } } // one pulse of light travelling through all of them
       const x = pos[k] - c.x, y = pos[k + 1] - c.y, z = pos[k + 2] - c.z, d2 = x * x + y * y + z * z, behind = x * bx + y * by + z * bz; if (behind > 700 || dead && d2 < 25600) continue;
-      put(lights, k, f ? f.fy.x : 0, f ? f.fy.y : 1, f ? f.fy.z : 0, ch, dead, sub, f?.calm ? w + 8 : w); /* + 8: survey lamps, to be seen from afar */ ribbon(k, ch, dead, sub, w); const dl = d2 * K.lod; if (dl > MID2) continue;
+      put(lights, k, f ? f.fy.x : 0, f ? f.fy.y : 1, f ? f.fy.z : 0, ch, dead, sub, f?.calm ? w + 8 : w); /* + 8: survey lamps, to be seen from afar */ ribbon(d2 < MID2 ? ribs : ribsFar, k, ch, dead, sub, w); const dl = d2 * K.lod; if (dl > MID2) continue;
       const a = f ? f.fy : THREE.Object3D.DEFAULT_UP, g = 1 / 520; put(dl < NEAR2 && close < NEAR_MAX && ++close ? nearL[K.id] : midL[K.id], k, a.x + acc[k] * g, a.y + acc[k + 1] * g, a.z + acc[k + 2] * g, ch, dead, sub, w);
     }
     for (const L of layers) { L.g.instanceCount = L.n; L.m.visible = L.n > 0; L.range.count = L.n * STRIDE; const r = L.buf.updateRanges; if (r) { r.length = 0; r[0] = L.range; } L.buf.needsUpdate = true; }
@@ -394,13 +403,12 @@ export function createFleet(ctx) {
     nFree = 0; for (let i = N - 1; i >= 0; i--) { free[nFree++] = i; st[i] = 0; owner[i] = null; } formations.length = 0; coordOf.clear(); F.aliveCount = F.killed = 0; tokens = 0; F.fireRate = 1; look.pT = look.cT = 0; for (const L of layers) L.g.instanceCount = 0;
   }
   function update(dt, probe) {
-    if (!(dt > 0)) { draw(); return; } dt = Math.min(dt, .1); clock += dt; pp.copy(probe.pos); pv.copy(probe.vel || ZERO); pSpeed = pv.length(); tokens = Math.min(F.budget * .3, tokens + F.budget * dt);
+    if (!(dt > 0)) return; dt = Math.min(dt, .1); clock += dt; pp.copy(probe.pos); pv.copy(probe.vel || ZERO); pSpeed = pv.length(); tokens = Math.min(F.budget * .3, tokens + F.budget * dt);
     look.plated += (look.pT - look.plated) * Math.min(1, dt * 1.2); look.coated += (look.cT - look.coated) * Math.min(1, dt * 1.2); U.plated.value = look.plated < .01 ? 0 : look.plated; U.coated.value = look.coated;
     let near = 0;
-    for (let a = formations.length - 1; a >= 0; a--) { const f = formations[a]; if (f.charging > 0) f.charging -= dt; command(f, dt); fly(f, dt); if (!f.alive) { formations.splice(a, 1); F.onFormationLost(f); continue; } if (fire(f, dt)) near++; }
+    for (let a = formations.length - 1; a >= 0; a--) { const f = formations[a]; if (f.charging > 0) f.charging -= dt; command(f, dt); steer(f, dt); if (!f.alive) { formations.splice(a, 1); F.onFormationLost(f); continue; } if (fire(f, dt)) near++; }
     inReach = near; F.charging = 0; for (const f of formations) if (f.charging > 0) F.charging++;
     for (let i = 0; i < N; i++) if (st[i] === 2) { const k = i * 3; death[i] += dt / span[i]; if (death[i] >= 1) { st[i] = 0; owner[i] = null; free[nFree++] = i; continue; } pos[k] += vel[k] * dt; pos[k + 1] += vel[k + 1] * dt; pos[k + 2] += vel[k + 2] * dt; trail(k, dt); }
-    draw();
   }
 
   const nop = () => {};
