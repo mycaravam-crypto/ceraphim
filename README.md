@@ -26,13 +26,13 @@ Open http://localhost:8000. It needs WebGL 2 and has no build step. three.js is 
 | Scan | Scan | F or right button |
 | Gravity pulse | Pulse | R |
 | Vector snap, once evolved | Snap | X |
-| Evolve | Evolve | T |
+| Evolve | Evolve, pause menu or results | T |
 | Chase view | pause menu | V |
 | Pause | pause button | P or Esc |
 
 With flight assist off, Q and E roll and X brakes.
 
-You start with three points for the evolution tree, enough to reach your first power. The tree has 185 nodes and a full run pays for about 30, so you pick a build. Points can be moved at any time, free of charge. Hespera falls in three steps: break the shield, get past the last stand, light the core.
+You start with three points for the evolution tree, enough to reach your first power. The tree has 185 nodes and a full run pays for about 30, so you pick a build. Points can be moved at any time, free of charge. The pause menu lists all controls. Hespera falls in three steps: break the shield, get past the last stand, light the core.
 
 ## Documents
 
@@ -62,7 +62,7 @@ Everything is in `prototype/src/`, as plain ES modules:
 
 ```sh
 pip install playwright && playwright install chromium
-python tools/playtest.py                # everything, or name jobs: siege, deep, phone, nerve ...
+python tools/playtest.py                # everything, or name jobs: siege, deep, phone, guide ...
 ```
 
 Scripted pilots play whole encounters in a headless browser. [What each job checks](docs/prototype.md#testing)

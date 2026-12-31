@@ -9,6 +9,7 @@ tuning and findings.
 - [The probe](#the-probe): strike, powers, evolution, energy and containment
 - [The Compact](#the-compact): ships, network, counters, nerve, survival, emergency
 - [Core Ignition](#core-ignition)
+- [What the player is told](#what-the-player-is-told)
 - [Findings for the full game](#findings-for-the-full-game)
 - [Testing](#testing)
 - [Gaps and open decisions](#gaps-and-open-decisions)
@@ -39,7 +40,9 @@ Deliberately unreal: surviving your own impacts, sharp turns at strike speed, so
 
 The Compact defends Hespera with the Lattice: no unit fights alone.
 
-1. **Arrival.** They log you as debris. Scanning the planet decodes their traffic and shows the core taps.
+1. **Arrival.** They log you as debris, and until you act you fall like it. Three unarmed survey flights come out to look; the first ring forms
+   round your path. Scanning the planet decodes their traffic and shows the core taps. Your first strike shows them what you are. Do nothing
+   and they find out after about 27 seconds. From threat level 2 on they know you, and the flights are armed.
 2. **Interception.** A vanguard moves across your lane.
 3. **The Lattice.** Take it apart in any order:
 
@@ -253,6 +256,17 @@ should show what is worth sharing.
 
 Losing all three ends the run. Inside the planet the battle outside waits, and containment cannot end the run.
 
+## What the player is told
+
+- **One verb first.** The start screen teaches hold, sweep, let go. All other controls are in the pause menu.
+- **Three steps.** Shield, Aegis and Core stand above the objective, each with a line that fills.
+- **One next target.** The objective and the marked contact are always the same thing: the relay while it feeds the anchor, then the anchor.
+- **One button.** Scan, Pulse or Strike lights up when it is what helps now: something to read, a tether or a shell, the first formation.
+- **The line explains itself.** While you plan, the words under the eye say what the line ends on or why it is stopped, and its price. The bright
+  part of the energy arc is what would be left.
+- **A way into the tree.** With nothing picked it offers the four powers. It also opens from the pause menu and from the results, where most
+  points are earned.
+
 ## Findings for the full game
 
 **Fantasy**
@@ -301,9 +315,10 @@ Losing all three ends the run. Inside the planet the battle outside waits, and c
 | `attack` | a formation ordered to strike reaches the probe, breaks off and gathers again |
 | `nerve` | who gets frightened, runs, returns and makes a last run |
 | `counters` | power counters: earned, announced, never a full stop, and each opening is real |
+| `guide` | the opening with and without input, the marked target, the button that lights up, the reason for every stopped line, ways into the tree and back |
 | `survival` | shared contact, reports, survival plans, carriers, emergency levels, radio, the price of plating. Fixed dice, same result every time |
 
-On 27 December 2026 all of them passed. The planning pilots won in 2.7 to 4.3 minutes; naive was still flying when its run was stopped. Pilots aim much faster
+On 31 December 2026 all of them passed. The planning pilots won in 2.7 to 4.3 minutes; naive was still flying when its run was stopped. Pilots aim much faster
 than a person, and say nothing about whether a person can read any of this.
 
 `python tools/playtest.py bench` measures frame cost in four fixed views; `bench20480` does it with that many ships. Neither is part of a full run.

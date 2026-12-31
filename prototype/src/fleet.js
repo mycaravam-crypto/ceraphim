@@ -120,11 +120,11 @@ void main(){vec3 n=normalize(vN),e=normalize(cameraPosition-vW);if(!gl_FrontFaci
 // One glint per ship, never smaller than a pixel or two. Dart: an amber point. Bulwark: a pale gold bar. Sapper: a red heartbeat
 const LIGHT_V = `${BASIS}${KINDS}
 attribute vec2 q;uniform float px,t;varying vec2 u;varying vec3 vC;
-void main(){float kd=kindOf(iS.z),sub=iS.z-2.*kd,seed=fract(iS.w),lead=step(2.,mod(iS.w,4.)),dead=iS.y,ch=iS.x*iS.x,bar=kd>.5&&kd<1.5?1.:0.;vec3 z=normalize(iDir);u=q;
+void main(){float kd=kindOf(iS.z),sub=iS.z-2.*kd,seed=fract(iS.w),lead=step(2.,mod(iS.w,4.)),dead=iS.y,ch=iS.x*iS.x,lamp=step(8.,iS.w),bar=kd>.5&&kd<1.5?1.:0.;vec3 z=normalize(iDir);u=q;
  vec4 g=viewMatrix*vec4(kd>1.5?iPos:iPos+z*(iS.x>.02?31.:-39.*(1.+lead*.7)),1.);float pix=max(1.,-g.z)*px;vec3 col=lampOf(kd,sub);float b=beat(t,seed);
- float w=kd>1.5?15.+20.*b+ch*12.:bar>.5?15.+ch*20.:11.+ch*36.;w+=lead*8.;float mn=pix*(kd>1.5?1.7+1.9*b:1.8+bar*.3)+pix*(lead*1.1+ch*2.4);float s=max(w,mn),hold=clamp(w/mn,0.,1.);
+ float w=kd>1.5?15.+20.*b+ch*12.:bar>.5?15.+ch*20.:11.+ch*36.;w+=lead*8.;float mn=pix*(kd>1.5?1.7+1.9*b:1.8+bar*.3)+pix*(lead*1.1+ch*2.4+lamp*1.7);float s=max(w,mn),hold=clamp(w/mn,0.,1.);
  if(dead>0.){s=max(26.*(1.-dead),pix*1.8);g=viewMatrix*vec4(iPos,1.);vC=vec3(3.,.95,.22)*(1.-dead)*(1.-dead)*(.8+.2*sin(t*30.+seed*50.));bar=0.;}
- else{vC=col*mix(.42,.95,hold)*(1.+lead*.5);if(kd>1.5)vC*=.45+1.3*b;vC+=mix(vec3(3.6,.75,.18),vec3(.5,1.8,3.),sub)*ch*(kd>.5?.5:1.);}
+ else{vC=col*mix(.42,.95,hold)*(1.+lead*.5);if(kd>1.5)vC*=.45+1.3*b;vC+=mix(vec3(3.6,.75,.18),vec3(.5,1.8,3.),sub)*ch*(kd>.5?.5:1.);vC+=vec3(2.6,.95,.2)*lamp*(1.-hold*.8);}
  vec2 o=q*s;if(bar>.5){vec2 x=(viewMatrix*vec4(basis()[0],0.)).xy;float l=length(x);x=l>.05?x/l:vec2(1.,0.);o=x*q.x*s*3.4+vec2(-x.y,x.x)*q.y*s*.75;}
  g.xy+=o;gl_Position=projectionMatrix*g;}`;
 const LIGHT_F = `varying vec2 u;varying vec3 vC;
@@ -334,7 +334,7 @@ export function createFleet(ctx) {
 
   // ---------- Fire control: synchronised volleys while the lattice holds, single nervous shots when it does not ----------
   function fire(f, dt) {
-    if (F.fireRate <= 0 || !f.spec.share || f.subverted > 0 || !f.alive || f.probeDist > F.reach + f.extent * .5 || f.order === 'scatter' && f.coord < .05) return false;
+    if (F.fireRate <= 0 || f.calm || !f.spec.share || f.subverted > 0 || !f.alive || f.probeDist > F.reach + f.extent * .5 || f.order === 'scatter' && f.coord < .05) return false;
     if ((f.cd -= dt * F.fireRate * (f.rate || 1)) > 0) return true; const sync = f.coord > .5, share = F.budget * VOLLEY / F.fireRate / Math.max(inReach, 1) * .9 * f.spec.share;
     if (sync) { const n = Math.min(f.alive, Math.max(3, Math.min(share, 46))), step = f.alive / n, off = Math.random() * step; let any = false;
       for (let j = off; j < f.alive; j += step) { const i = f.m[j | 0], k = i * 3; if (stun[i] > 0 || chg[i] > 0) continue; const x = pos[k] - pp.x, y = pos[k + 1] - pp.y, z = pos[k + 2] - pp.z; if (x * x + y * y + z * z > F.reach * F.reach) continue; wait[i] = slot[i] / f.slots * WAVE; any = true; }
@@ -392,7 +392,7 @@ export function createFleet(ctx) {
       if (!st[i]) continue; const k = i * 3, f = owner[i], dead = st[i] === 2 ? death[i] : 0, K = f ? f.spec : KIND.dart, sub = K.id * 2 + (f && f.subverted > 0 ? Math.min(1, f.subverted) : 0), w = seed[i] * .999 + (f && f.leader === i ? 2 : 0) + (f?.act?.impact ? 4 : 0); let ch = lun[i] > 0 ? .95 : chg[i];
       if (!dead && f && !K.id) { const s = Math.sin(clock * 2.1 - slot[i] / f.slots * 8 + f.phase); if (s > .8) { const p = (s - .8) * 1.5 * f.coord; if (p > ch) ch = p; } } // one pulse of light travelling through all of them
       const x = pos[k] - c.x, y = pos[k + 1] - c.y, z = pos[k + 2] - c.z, d2 = x * x + y * y + z * z, behind = x * bx + y * by + z * bz; if (behind > 700 || dead && d2 < 25600) continue;
-      put(lights, k, f ? f.fy.x : 0, f ? f.fy.y : 1, f ? f.fy.z : 0, ch, dead, sub, w); ribbon(d2 < MID2 ? ribs : ribsFar, k, ch, dead, sub, w); const dl = d2 * K.lod; if (dl > MID2) continue;
+      put(lights, k, f ? f.fy.x : 0, f ? f.fy.y : 1, f ? f.fy.z : 0, ch, dead, sub, f?.calm ? w + 8 : w); /* + 8: survey lamps, to be seen from afar */ ribbon(d2 < MID2 ? ribs : ribsFar, k, ch, dead, sub, w); const dl = d2 * K.lod; if (dl > MID2) continue;
       const a = f ? f.fy : THREE.Object3D.DEFAULT_UP, g = 1 / 520; put(dl < NEAR2 && close < NEAR_MAX && ++close ? nearL[K.id] : midL[K.id], k, a.x + acc[k] * g, a.y + acc[k + 1] * g, a.z + acc[k + 2] * g, ch, dead, sub, w);
     }
     for (const L of layers) { L.g.instanceCount = L.n; L.m.visible = L.n > 0; L.range.count = L.n * STRIDE; const r = L.buf.updateRanges; if (r) { r.length = 0; r[0] = L.range; } L.buf.needsUpdate = true; }

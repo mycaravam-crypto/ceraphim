@@ -35,11 +35,14 @@ export function createStrike(g, k) { // k: { collide, spin, axes, drain, targets
   // A shield wall in the way, asked for or not. Only its middle holds; the rim can be cut like any other ship
   s.wall = (p, q, x) => { if (x?.p === 'slip') return null; c.copy(q).sub(p).normalize(); for (const f of F.formations) if (f.alive > 3 && !(x?.p === 'turn' && x.f === f) && f.order !== 'envelop' && !f.act?.spread && !(f.subverted > 0) && headOn(f, c) && p.distanceToSquared(f.center) > (f.radius * .5) ** 2 && near(p, q, f.center, f.radius * .5)) return f; return null; };
   // '' free, 'cost' it will cost energy, 'stop' the strike ends here. v: speed the probe is expected to have by then
+  // why: the same in words, for the player
+  let why = ''; const no = (state, text) => { why = text; return state; }, num = v => v.toLocaleString('en-US');
   function judge(x, p, q, v) {
-    if (s.wall(p, q, x)) return 'stop';
-    if (g.shieldUp() && !g.inside && !g.breached && crosses(p, q, WORLD.shieldR) && v < g.breach()) return 'stop';
-    if (x.e?.type === 'tap' && (!g.ig.canPrepare(x.e) || g.aegis() ? v < T.aegisBreak : v < T.tap)) return 'stop';
-    if (x.p === 'slip') return ''; return x.f?.kind === 'sapper' && x.p !== 'turn' || g.clouds.some(o => o.life > .5 && near(p, q, o.p, o.r)) ? 'cost' : '';
+    why = ''; if (s.wall(p, q, x)) return no('stop', 'Shield wall. Come at it from behind');
+    if (g.shieldUp() && !g.inside && !g.breached && crosses(p, q, WORLD.shieldR) && v < g.breach()) return no('stop', `The planet's shield breaks at ${num(g.breach())} m/s`);
+    if (x.e?.type === 'tap' && !g.ig.canPrepare(x.e) && v < T.aegisBreak) return no('stop', 'Unread shaft. Scan it first');
+    if (x.e?.type === 'tap' && v < (g.aegis() ? T.aegisBreak : T.tap)) return no('stop', g.aegis() ? `The Aegis holds below ${num(T.aegisBreak)} m/s` : `Too slow. The shaft needs ${num(T.tap)} m/s`);
+    if (x.p === 'slip') return ''; if (x.f?.kind === 'sapper' && x.p !== 'turn') return no('cost', 'Sappers drain energy. Slip, or pulse first'); return g.clouds.some(o => o.life > .5 && near(p, q, o.p, o.r)) ? no('cost', 'Debris on the way drains energy') : '';
   }
 
   // ---------- Hold: thinking happens in real time ----------
@@ -54,7 +57,7 @@ export function createStrike(g, k) { // k: { collide, spin, axes, drain, targets
     const why = g.powers.refuse(id, x) || (g.energy - spent() + price(x.p) < price(id) ? 'Not enough energy' : ''); if (why) { tell(why); A.play('no'); return; } x.p = id; x.auto = false; s.note = ''; A.play('scanDone');
   };
   s.last = () => s.chain[s.chain.length - 1]; s.afford = id => g.energy - spent() >= price(id);
-  s.cancel = () => { s.focus = false; s.chain = []; s.path = []; };
+  s.cost = spent; s.cancel = () => { s.focus = false; s.chain = []; s.path = []; };
   s.think = dt => {
     const e = 1 - Math.exp(-30 * dt), lim = T.turnMax * dt, x = clamp(I.dx * e, -lim, lim), y = clamp(I.dy * e, -lim, lim); I.dx -= x; I.dy -= y; k.spin(y, x, 0); k.axes(); if (Math.abs(g.fwd.y) < .94) { k.spin(0, 0, -g.right.y * Math.min(1, 2.2 * dt)); k.axes(); }
     if ((pickT -= dt) <= 0 && s.chain.length < s.reach()) { const x2 = pick(); if (x2) { lay(x2); pickT = .06; A.play('boltHit'); } }
@@ -78,13 +81,13 @@ export function createStrike(g, k) { // k: { collide, spin, axes, drain, targets
     return best;
   }
   function plan() { // the line as the HUD draws it
-    from.copy(g.pos); let n = 0, i = 0, dead = false, left = 1; s.path.length = 0;
-    for (const x of s.chain) { at(x, to); const v = k.speed(g.chain + n) * left * pace(i++), j = judge(x, from, to, v); s.path.push({ p: to.clone(), state: dead ? 'dead' : j, power: x.p ? POWERS[x.p].name + (g.net.answered(x.p, x) ? `: ${COUNTERS[ANSWER[x.p]].mark}` : '') : '' }); if (j === 'stop') dead = true; if (x.f) n += !touches(x) ? 0 : Math.min(12, x.f.alive * .25); else if (touches(x)) left *= g.toll(x.e, x.p === 'mass'); from.copy(to); }
+    from.copy(g.pos); let n = 0, i = 0, dead = false, left = 1; s.path.length = 0; s.why = '';
+    for (const x of s.chain) { at(x, to); const v = k.speed(g.chain + n) * left * pace(i++), j = judge(x, from, to, v); if (!dead && why && (j === 'stop' || !s.why)) s.why = why; s.path.push({ p: to.clone(), state: dead ? 'dead' : j, power: x.p ? POWERS[x.p].name + (g.net.answered(x.p, x) ? `: ${COUNTERS[ANSWER[x.p]].mark}` : '') : '' }); if (j === 'stop') dead = true; if (x.f) n += !touches(x) ? 0 : Math.min(12, x.f.alive * .25); else if (touches(x)) left *= g.toll(x.e, x.p === 'mass'); from.copy(to); }
   }
 
   // ---------- Let go ----------
   s.go = () => {
-    if (!s.focus) return; const list = s.chain; s.cancel(); if (!list.length) list.push({ dash: g.pos.clone().addScaledVector(g.fwd, T.dash) }); else { g.net.see('chain', .03 * list.length); s.best = Math.max(s.best, list.length); }
+    if (!s.focus) return; const list = s.chain; s.cancel(); g.fall = false; if (!list.length) list.push({ dash: g.pos.clone().addScaledVector(g.fwd, T.dash) }); else { g.net.see('chain', .03 * list.length); s.best = Math.max(s.best, list.length); }
     s.run = { list, i: -1, blocked: null, left: 1, cuts: 0, passed: 0, cold: false }; for (const x of list) x.unit = x.dash ? T.strikeCost : unit(x); if (!list[0].dash) s.tempoT = 0; else if (g.has('wound') && g.energy > T.woundCost + T.strikeCost) { k.drain(T.woundCost); g.powers.open(g.pos.clone()); } g.net.see('over', .05); g.sel = null; s.glide = 0; if (!list[0].dash) s.free = false; A.play('over'); leg();
   };
   function leg() {

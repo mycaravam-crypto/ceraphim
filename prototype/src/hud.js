@@ -45,10 +45,11 @@ export function createHud() {
     // Energy. Drains evenly from both ends towards the bottom.
     g.lineWidth = 1; g.strokeStyle = '#cfeaff40'; g.beginPath(); g.arc(0, 0, R, mid - span, mid + span); g.stroke();
     const a = span * eShown;
+    const keep = s.plan ? span * clamp(eShown - s.plan.cost, 0, 1) : a; // what the line would leave
     if (a > .004) {
       const col = low ? AMBER : ICE;
       g.strokeStyle = col; g.globalAlpha = .2; g.lineWidth = 11; g.beginPath(); g.arc(0, 0, R, mid - a, mid + a); g.stroke();
-      g.globalAlpha = low ? beat : 1; g.lineWidth = s.boosting ? 5 : 3.5; g.beginPath(); g.arc(0, 0, R, mid - a, mid + a); g.stroke(); g.globalAlpha = 1;
+      g.globalAlpha = low ? beat : 1; g.lineWidth = s.boosting ? 5 : 3.5; if (keep > .004) { g.beginPath(); g.arc(0, 0, R, mid - keep, mid + keep); g.stroke(); } g.globalAlpha = 1;
     }
     // The ram chain closes the circle: the upper half burns while the chain lives, and drains towards the top
     const ch = s.chain && s.chain.n > 0 ? s.chain : null; chainA = ch ? 1 : Math.max(0, chainA - dt * 4);
@@ -169,7 +170,10 @@ export function createHud() {
     if (!p) { if (drawn) { line.innerHTML = ''; drawn = false; } return; } drawn = true; let o = '', last = null; const q = 2 * Math.PI * (R + 14), n = v => v.toFixed(1);
     for (const a of p.offer) o += `<path d="M${n(a.x)} ${n(a.y - 6)}l6 6l-6 6l-6 -6z" stroke="${TONE[a.state]}" stroke-width="1.4"/>`;
     for (const a of p.pts) { if (!a.front) { last = null; continue; } const c = TONE[a.state]; if (last) o += `<path d="M${n(last.x)} ${n(last.y)}L${n(a.x)} ${n(a.y)}" stroke="${c}"/>`; o += `<circle cx="${n(a.x)}" cy="${n(a.y)}" r="${a.state === 'stop' ? 13 : 9}" stroke="${c}"/>`; if (a.state === 'stop') o += `<path d="M${n(a.x - 6)} ${n(a.y - 6)}l12 12m0-12l-12 12" stroke="${c}"/>`; if (a.power) o += `<circle cx="${n(a.x)}" cy="${n(a.y)}" r="4" fill="${ICE}" stroke="none"/><text x="${n(a.x + 16)}" y="${n(a.y + 5)}">${a.power}</text>`; last = a; }
-    if (p.note || p.free) o += `<text x="${W / 2}" y="${n(H / 2 + 62)}" text-anchor="middle">${p.note || 'Free strike'}</text>`;
+    // Under the eye: what the line ends on, or why it is not white, and its price
+    const k = p.pts.length, bad = p.why && p.pts.some(a => a.state === 'stop'), say = (y, t, c, big) => { o += `<text class="${big ? 'big' : ''}" x="${W / 2}" y="${n(H / 2 + R + y)}" text-anchor="middle" style="fill:${c}">${t}</text>`; };
+    say(44, p.note || p.why || p.name || 'Sweep across a target', p.note ? ICE : bad ? '#ff9a84' : p.why ? AMBER : ICE, 1);
+    say(64, !k ? 'or let go to dash ahead' : `${k} ${k > 1 ? 'targets' : 'target'}, ${p.free ? 'free' : Math.round(p.cost * 100) + ' energy'}`, '#c3d5de');
     o += `<circle cx="${W / 2}" cy="${H / 2}" r="${R + 14}" stroke="${ICE}" stroke-dasharray="${n(q * p.t)} ${n(q)}" transform="rotate(-90 ${W / 2} ${H / 2})"/>`;
     for (let i = 0; i < p.max; i++) o += `<rect x="${n(W / 2 - p.max * 6 + i * 12 + 2)}" y="${n(H / 2 + 34)}" width="8" height="5" stroke="none" fill="${i < p.pts.length ? ICE : '#cfeaff40'}"/>`; line.innerHTML = o;
   }
@@ -177,14 +181,16 @@ export function createHud() {
   // ---------- Frame ----------
   const cd = { pulse: [$('pulse')], snap: [$('snap')], scan: [$('scan')] };
   for (const e of $('abilities').children) cd[e.dataset.c].push(e, e.querySelector('i'));
+  const cues = { pulse: cd.pulse, scan: cd.scan, strike: [$('strike')] }, steps = [...$('steps').children];
   let counterKey = '', hintT = 0;
   function slowPart(s) {
-    text($('stage'), s.stageName || ''); text($('objective'), s.objective || ''); const hi = $('hint'), hs = s.hint || ''; if (seen.get(hi) !== hs) { text(hi, hs); hintT = clock; flag(hi, 'long', hs.length > 30); } flag(hi, 'old', hs.length > 30 && clock - hintT > 14);
+    steps.forEach((e, i) => { const v = (s.steps?.[i] || 0).toFixed(2); if (e._v !== v) { e._v = v; e.style.setProperty('--v', v); } flag(e, 'done', +v >= 1); flag(e, 'now', i === s.step); if (i === s.step) e.setAttribute('aria-current', 'step'); else e.removeAttribute('aria-current'); });
+    for (const k in cues) for (const e of cues[k].slice(0, 2)) flag(e, 'cue', s.cue === k);
+    text($('objective'), s.objective || ''); const hi = $('hint'), hs = s.hint || ''; if (seen.get(hi) !== hs) { text(hi, hs); hintT = clock; flag(hi, 'long', hs.length > 30); } flag(hi, 'old', hs.length > 30 && clock - hintT > 14);
     text($('count'), s.ships ? num(s.ships) + ' ships' + (s.cutOff ? `, ${s.cutOff} ${s.cutOff > 1 ? 'formations' : 'formation'} cut off` : '') : '');
     text($('spd'), num(s.speed) + ' m/s'); text($('mode'), s.mode || ''); flag($('motion'), 'fast', s.boosting);
     const st = $('status'); text(st, s.tethers ? `${s.tethers} ${s.tethers > 1 ? 'tethers hold' : 'tether holds'} you` : s.boosting && s.shield > 0 && s.breachSpeed && titleT <= 0 && !(s.hint || '').includes(num(s.breachSpeed)) ? `Shield breaks at ${num(s.breachSpeed)} m/s` : s.tracked ? `${num(s.tracked)} tracking you` : ''); flag(st, 'danger', s.tethers);
     const ck = (s.counters || []).map(c => c.name).join('|'); if (ck !== counterKey) { counterKey = ck; $('counters').replaceChildren(...(s.counters || []).map(c => el('span', '', c.name))); }
-    const ae = $('aegis'), av = s.aegis; if (ae.hidden !== (av == null)) ae.hidden = av == null; if (av != null && seen.get(ae) !== av) { seen.set(ae, av); ae.style.setProperty('--n', av); flag(ae, 'down', av <= 2); text(ae.firstElementChild, av > 2 ? `Aegis: ${av} wardens hold it` : 'Aegis down'); }
     const ie = $('ignite'), iv = s.ignite; if (ie.hidden !== !iv) ie.hidden = !iv;
     if (iv) { const [r1, r2] = ie.children, put = (r, l, v, bad) => { const on = v != null; if (r.hidden === on) r.hidden = !on; if (!on) return; text(r.firstElementChild, l); const w = v.toFixed(3); if (r._v !== w) { r._v = w; r.lastElementChild.style.setProperty('--v', w); } flag(r, 'bad', bad); };
       put(r1, iv.depth != null ? 'Depth' : iv.left != null ? `${Math.ceil(iv.left)} s` : `Seed ${Math.floor(iv.v * 100)}%`, iv.depth ?? (iv.left != null ? iv.left / 14 : iv.v), iv.left != null); put(r2, 'Shaft', iv.w ?? null, iv.cut); }
@@ -236,14 +242,19 @@ export function createHud() {
   function title(big, small = '', sec = 3.5) { const e = $('titleCard'); e.firstElementChild.textContent = big; e.lastElementChild.textContent = small; titleT = big ? sec : 0; band(0); }
 
   // ---------- Screens ----------
+  // The start screen teaches the one verb. Everything else is in the pause menu, and asked for when it is needed
+  const VERB = [['Hold', 'Time almost stops', 'M20 6a14 14 0 1 0 .01 0M20 12v8l5 4'], ['Sweep', 'Draw a line through them', 'M7 23l5-5 5 5-5 5zM23 13l5-5 5 5-5 5zM16 20l8-5'], ['Let go', 'You have been through', 'M4 20h17M8 13h8M8 27h8M36 20c-3 5-6 7-9 7a7 7 0 0 1 0-14c3 0 6 2 9 7z']];
   const KEYS = {
-    touch: [['Hold Strike', 'time all but stops, and you think'], ['Sweep', 'every formation you cross joins the line'], ['Let go', 'you have been through them'], ['Powers', 'tap one while time stands still. It goes on the last target you crossed'], ['Thumbs', 'left drifts, right looks'], ['Pulse, Snap', 'throw them off, turn your speed']],
-    desk: [['Hold left button', 'time all but stops. Sweep across them, let go'], ['1 to 4', 'while holding: put a power on the last target you crossed'], ['Mouse', 'looks. Right button scans'], ['W A S D, Space, C', 'drift in any direction'], ['R, X, F', 'pulse, snap to a new heading, scan']]
+    touch: [['Strike', 'hold, sweep, let go. A tap dashes'], ['Powers', 'tap one while holding Strike'], ['Left thumb', 'fly'], ['Right thumb', 'look'], ['Scan', 'read what is ahead'], ['Pulse', 'throw them off'], ['Snap', 'turn your speed, once evolved']],
+    desk: [['Left button', 'hold, sweep, let go. A click dashes'], ['1 to 4', 'powers, while holding'], ['Mouse', 'look'], ['W A S D, Space, C', 'fly'], ['F, right button', 'scan'], ['R', 'pulse: throw them off'], ['X', 'snap: turn your speed, once evolved'], ['T', 'evolve'], ['V', 'outside view'], ['P, Esc', 'pause']]
   };
+  const pairs = rows => rows.map(([k, v]) => { const d = el('div'); d.append(el('dt', '', k), el('dd', '', v)); return d; });
+  $('verb').replaceChildren(...VERB.map(([k, v, d]) => { const li = el('li'); li.innerHTML = `<svg viewBox="0 0 40 40" aria-hidden="true"><path d="${d}"/></svg>`; li.append(el('b', '', k), el('span', '', v)); return li; }));
   function setTouch(on) {
-    touch = !!on; body.classList.toggle('touch', touch); $('touch').hidden = !touch;
-    $('keys').replaceChildren(...KEYS[touch ? 'touch' : 'desk'].map(([k, v]) => { const d = el('div'); d.append(el('dt', '', k), el('dd', '', v)); return d; }));
+    touch = !!on; body.classList.toggle('touch', touch); $('touch').hidden = !touch; $('keys').replaceChildren(...pairs(KEYS[touch ? 'touch' : 'desk']));
+    $('verbHow').textContent = touch ? 'All with your right thumb, on Strike.' : 'All with the left mouse button.';
   }
+  function points(n) { for (const id of ['menuEvo', 'endEvo']) { const b = $(id); b.hidden = id === 'endEvo' && !n; b.textContent = n ? `Evolve, ${n} ${n > 1 ? 'points' : 'point'}` : 'Evolve'; } }
   const FOCUS = { intro: 'start', pause: 'resume', evolve: 'evoClose', end: 'next' };
   function show(name) {
     body.dataset.screen = name; if (name === 'play') measure(); for (const id of ['menu', 'evo', 'end']) if (name !== 'play') $(id).scrollTop = 0;
@@ -255,13 +266,13 @@ export function createHud() {
   }
   function results(r) {
     $('end').dataset.won = r.won ? 1 : 0; $('endH').textContent = r.title; $('endP').textContent = r.text; $('next').textContent = r.next || 'Again';
-    $('endR').replaceChildren(...(r.rows || []).map(([k, v]) => { const d = el('div'); d.append(el('dt', '', k), el('dd', '', v)); return d; }));
+    $('endR').replaceChildren(...pairs(r.rows || [])); $('endM').replaceChildren(...pairs(r.more || []));
   }
   function cine(t) { const p = $('cine').firstElementChild; if (t) p.textContent = t; p.className = t ? 'on' : ''; }
 
   setTouch(matchMedia('(pointer:coarse)').matches); measure();
   return {
-    show, setTouch, update, say, radio, title, memory, results, cine,
+    show, setTouch, update, say, radio, title, memory, results, points, cine,
     ready(label) { const b = $('start'); b.disabled = false; b.textContent = label || 'Begin'; if (!touch) b.focus({ preventScroll: true, focusVisible: false }); },
     fail(t) { const b = $('start'); b.disabled = true; b.dataset.failed = 1; b.textContent = 'Cannot start'; document.querySelector('#intro .lead').textContent = t; show('intro'); },
     hit(kind) { hitA = 1; $('hitmark').style.color = kind === 'kill' || kind === 'ram' ? '#fff' : kind === 'blocked' ? AMBER : ICE; },
