@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Ceraphim fleet test</title>
+<meta name="claude:search" content="A 3D stress test for mass space fleets in the browser game Ceraphim. Fly around a planet guarded by up to 100,000 ships, strike through formations, and measure frame rate for two ways of running the fleet. Dark space, amber ship lights, thin pale controls; three.js and WebGL.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--ice:#e4f5ff;--dim:#a9bfca;--ink:#04070b;--line:#cfeaff44;--amber:#ffb067}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;background:var(--ink);color:var(--ice);font:16px/1.35 Archivo,"Arial Narrow",system-ui,sans-serif;font-stretch:85%;user-select:none;-webkit-user-select:none}
+button{font:inherit;font-stretch:inherit;color:inherit;background:none;border:0;min-height:44px;padding:0 12px;cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.35;cursor:default}:focus-visible{outline:2px solid var(--ice);outline-offset:2px}h1,h2,h3,p{margin:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+#view{position:fixed;inset:0;touch-action:none;cursor:grab}#view:active{cursor:grabbing}#view canvas{display:block;width:100%;height:100%}
+#load{position:fixed;inset:0;display:grid;place-content:center;pointer-events:none}
+header{position:fixed;top:max(16px,env(safe-area-inset-top,0px));left:max(16px,env(safe-area-inset-left,0px));pointer-events:none;text-shadow:0 0 6px #000,0 0 2px #000}
+h1{font-size:18px;font-weight:600}header p{font-size:15px;font-variant-numeric:tabular-nums}header .big{color:var(--ice);font-size:44px;line-height:1.05;font-weight:600}.big small{font-size:18px;font-weight:400}
+#say{position:fixed;left:16px;right:16px;top:34%;text-align:center;font-size:22px;font-weight:600;color:var(--amber);text-shadow:0 0 8px #000,0 0 2px #000;pointer-events:none}
+#aim{position:fixed;left:50%;top:50%;width:26px;height:26px;margin:-13px;border:1.5px solid var(--ice);border-radius:50%;opacity:.55;pointer-events:none}
+</style>
+<div id="view"></div><div id="aim" aria-hidden="true"></div>
+<div id="load" role="status">Building the planet</div>
+<header><h1>Ceraphim fleet test</h1><p class="big"><span id="fps">0</span> <small>fps</small></p><p><span id="alive">0</span> ships<span id="real"></span></p><p>Fleet code <span id="cpu">0</span> ms per frame</p><p id="auto"></p></header>
+<div id="say" role="status"></div>
+<style>
+#deck{position:fixed;left:0;right:0;bottom:0;padding:12px max(16px,env(safe-area-inset-right,0px)) max(14px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));display:grid;gap:10px;max-width:760px;margin:auto}
+.act{display:flex;gap:10px;justify-content:space-between}.act button{border:1.5px solid var(--line);background:#04070bb3;min-height:56px;flex:1}
+#strike{background:var(--amber);border-color:var(--amber);color:#1d0c02;font-weight:700}#fly{touch-action:none}
+.set{display:flex;flex-wrap:wrap;gap:8px}.seg{display:flex;flex:1 1 auto;background:#04070bd9;border:1px solid var(--line)}.seg button{flex:1;padding:0 8px;white-space:nowrap}
+[aria-pressed=true]{background:var(--ice);color:var(--ink);font-weight:600}#trails,#mark,#measure,#heat{padding:0 6px;white-space:nowrap;background:#04070bd9;border:1px solid var(--line);flex:1}#trails[aria-pressed=true],#mark[aria-pressed=true]{background:var(--ice)}
+.testing .act,.testing .seg,.testing #trails,.testing #mark{visibility:hidden}#measure,#heat{white-space:nowrap}
+</style>
+<div id="deck">
+<div class="act"><button id="fly">Hold to fly</button><button id="strike">Strike</button><button id="home">Reset</button></div>
+<div class="set"><div class="seg" id="ships" role="group" aria-label="Number of ships"><button value="2560">2.5k</button><button value="10000">10k</button><button value="25000">25k</button><button value="50000">50k</button><button value="100000">100k</button></div>
+<div class="seg" id="mode" role="group" aria-label="Method"><button value="cpu">Today</button><button value="gpu">New</button></div><button id="trails">Trails</button><button id="mark">Mark real</button><button id="measure">Measure</button><button id="heat">Heat test</button></div>
+</div>
+<style>
+dialog{color:var(--ice);background:#0a1219;border:1px solid var(--line);width:min(560px,calc(100vw - 24px));max-height:calc(100% - 24px);padding:20px;overflow:auto}dialog::backdrop{background:#000a}
+h2{font-size:26px;line-height:1.1}h3{font-size:16px;margin:18px 0 6px}dialog>p{color:var(--dim);margin-top:6px}
+.row{display:grid;grid-template-columns:64px minmax(0,1fr) 62px;gap:2px 10px;align-items:center;padding:5px 0;font-variant-numeric:tabular-nums}.bar{height:14px;background:linear-gradient(var(--k),var(--k)) 0/var(--w) 100% no-repeat #ffffff14}.cpu{--k:#8fa7b3}.gpu{--k:var(--amber)}.f{text-align:right;font-weight:600}.c{grid-column:2/4;color:var(--dim);font-size:14px}
+.end{display:flex;gap:10px;margin-top:18px}.end button{flex:1;border:1px solid var(--line)}#copy{background:var(--ice);color:var(--ink);font-weight:600}
+</style>
+<dialog id="results"><h2>Results on this device</h2><p>Frame rate stops at your screen's refresh rate, so bars at the top mean there was time to spare.</p><div id="rows"></div><div class="end"><button id="copy">Copy results</button><button id="close">Close</button></div></dialog>
+<script type="importmap">{"imports":{"three":"./three.module.min.js"}}</script>
+<script type="module" src="./main.js"></script>
+</body></html>
