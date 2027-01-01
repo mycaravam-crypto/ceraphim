@@ -3,7 +3,7 @@ window.network = () => {
   const G = game, g = G.g, F = g.F, V = g.pos.constructor, H = 1 / 60, bad = [], ok = (v, t) => { if (!v) bad.push(t); }, N = g.net, dice = Math.random;
   const step = s => { for (let i = 0; i < s * 60; i++) { g.contain = 0; g.energy = 100; G.step(H); } };
   // An empty sky: three relays that only carry words, nothing else within sight
-  const stage = (dead = []) => { document.getElementById('restart').click(); G.auto = false; F.reset(); g.stage = 2; g.pos.set(0, 0, 160000); g.vel.set(0, 0, 0); for (const e of g.S.all) if (e.type === 'warden' || e.type === 'carrier') e.alive = false; for (const i of dead) g.S.relays[i].alive = false; N.launchT = 1e9; };
+  const stage = (dead = []) => { document.getElementById('restart').click(); G.auto = false; F.reset(); g.navy.clear(); g.stage = 2; g.pos.set(0, 0, 160000); g.vel.set(0, 0, 0); for (const e of g.S.all) if (e.type === 'warden' || e.type === 'carrier') e.alive = false; for (const i of dead) g.S.relays[i].alive = false; N.launchT = 1e9; };
   const put = (z, region, n = 60) => F.spawn({ n, at: new V(0, 0, z), shape: 'sphere', order: 'hold', r: 700, region });
   const habit = () => { N.mem.impact = 0; step(.1); N.see('impact', .4); return N.mem.impact > .3; };
 

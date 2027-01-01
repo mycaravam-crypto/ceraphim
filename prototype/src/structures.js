@@ -310,6 +310,27 @@ function carrierModel() { // long slab, open lit bays, offset tower
   k.ch = 5; k.strip(10, [-240, 100, 830], [-240, 100, 1130], 9).strip(10, [240, 100, 830], [240, 100, 1130], 9); for (const s of [-1, 1]) { k.ch = s > 0 ? 2 : 3; k.box(12, 10, 1300, s * 462, 122, -10, { col: G, glow: 3 }).strip(16, [s * 300, 121, -660], [s * 300, 121, 640], 8); }
   return { kit: k, name: 'Carrier', size: 2400, r: 1300, weak: [[90, 300, -420, 1], [0, 0, -1170, 4]], order: [[1], [2], [3, 5]], near: true };
 }
+function destroyerModel() { // a long gun hull in two halves round the reactor, so it can break there
+  const k = new Kit(), S = { solid: 1, wire: 1 }, Z = { rx: Math.PI / 2 };
+  k.ch = 0; k.box(120, 104, 330, 0, 0, -185, { ...S, col: COL.hullMid }).clad(120, 104, 330, 0, 0, -185, 170, 7, 42).box(160, 130, 90, 0, 0, -330, { ...S, col: COL.hullDark }).clad(160, 130, 90, 0, 0, -330, 50, 8, 34);
+  for (const x of [-46, 46]) for (const y of [-32, 32]) k.cyl(24, 32, 50, 12, x, y, -396, { rx: -Math.PI / 2, col: COL.hullDark }).cyl(20, 20, 10, 12, x, y, -424, { rx: -Math.PI / 2, col: G, glow: 9, kind: 3 });
+  k.cyl(52, 52, 60, 16, 0, 0, 6, { ...S, ...Z, col: COL.hullDark }).hoop(60, 10, 12, 24, 0, 0, -8, { ...Z, col: E, glow: 8, kind: 1 }).hoop(60, 10, 12, 24, 0, 0, 20, { ...Z, col: E, glow: 8, kind: 1 });
+  k.ch = 1; k.box(108, 86, 260, 0, 0, 165, { ...S, col: COL.hullLight }).clad(108, 86, 260, 0, 0, 165, 130, 7, 38).box(70, 56, 130, 0, -4, 352, { ...S, col: COL.hullMid }).clad(70, 56, 130, 0, -4, 352, 50, 5, 24).box(26, 20, 90, 0, -4, 452, { col: COL.hullDark }).lamp(9, 0, 12, 496).box(112, 12, 200, 0, 0, 165, { col: COL.stripe, tone: 1 });
+  const gun = (y, z, d) => k.cyl(24, 28, 22, 12, 0, y, z, { col: COL.hullDark }).box(40, 18, 50, 0, y * 1.16, z, { col: COL.hullLight }).box(6, 6, 96, -9, y * 1.18, z + d * 60, { mat: 1 }).box(6, 6, 96, 9, y * 1.18, z + d * 60, { mat: 1 });
+  gun(54, 240, 1); gun(-54, 240, 1); gun(54, 130, 1); k.ch = 0; gun(66, -270, -1); gun(-64, -150, -1);
+  k.ch = 2; k.box(64, 84, 96, 0, 92, -80, { ...S, col: COL.hullLight, taper: .7 }).clad(58, 78, 90, 0, 92, -80, 50, 5, 20).box(84, 12, 50, 0, 126, -66, { col: COL.hullMid }).box(70, 6, 4, 0, 120, -40, { col: G, glow: 5 }).masts(5, 0, 132, -84, 26, 30, 90);
+  for (const s of [-1, 1]) { k.ch = s > 0 ? 3 : 4; k.box(120, 8, 150, s * 120, 0, -215, { ...S, rz: s * .22, col: COL.hullMid }).box(110, 3, 6, s * 120, 7, -142, { rz: s * .22, col: G, glow: 4 }).lamp(8, s * 180, 14, -215); }
+  k.ch = 1; k.strip(9, [-30, 46, 60], [-30, 46, 280], 4).strip(9, [30, 46, 60], [30, 46, 280], 4);
+  return { kit: k, name: 'Destroyer', size: 920, r: 480, weak: [[0, 0, 6, 0]], order: [[4], [3], [2]], near: true };
+}
+function corvetteModel() { // a cockpit and a gun between two engines
+  const k = new Kit(), S = { solid: 1, wire: 1 };
+  k.ch = 0; k.box(44, 40, 190, 0, 0, -20, { ...S, col: COL.hullDark }).clad(44, 40, 190, 0, 0, -20, 70, 4, 18).box(8, 8, 120, 0, -24, 110, { mat: 1 }).cyl(18, 18, 20, 12, 0, 0, -20, { rx: Math.PI / 2, col: E, glow: 6, kind: 1 });
+  k.ch = 1; k.box(32, 28, 100, 0, 2, 124, { ...S, col: COL.hullMid }).clad(32, 28, 100, 0, 2, 124, 30, 3, 12).box(20, 4, 14, 0, 18, 148, { col: G, glow: 5 }).box(34, 6, 60, 0, 2, 124, { col: COL.stripe, tone: 1 }).lamp(5, 0, 2, 178);
+  for (const s of [-1, 1]) { k.ch = s > 0 ? 2 : 3; k.box(60, 8, 60, s * 46, 0, -70, { ...S, col: COL.hullDark }).box(34, 38, 150, s * 82, 0, -80, { ...S, col: COL.hullMid }).clad(34, 38, 150, s * 82, 0, -80, 36, 4, 15).cyl(14, 18, 24, 12, s * 82, 0, -166, { rx: -Math.PI / 2, col: COL.hullDark }).cyl(13, 13, 6, 12, s * 82, 0, -181, { rx: -Math.PI / 2, col: G, glow: 9, kind: 3 }); }
+  k.ch = 0; k.masts(3, 0, 20, -50, 12, 18, 44);
+  return { kit: k, name: 'Corvette', size: 370, r: 200, weak: [[0, 0, -20, 0]], order: [[2], [3], [1]], near: true };
+}
 function tapModel() { // +Y = away from the planet
   const k = new Kit(), S = { solid: 1, wire: 1 };
   k.ch = 0; k.cyl(900, 1300, 1000, 28, 0, -330, 0, { ...S, col: COL.hullDark }).cladCyl(910, 1100, 700, 0, -60, 0, 260, 26, 150); k.hoop(700, 380, 60, 48, 0, 190, 0, { col: COL.hullMid, solid: 1 }).hoop(500, 26, 40, 48, 0, 226, 0, { col: E, glow: 7 }).cyl(470, 470, 20, 32, 0, 180, 0, { col: COL.magma, glow: 8, kind: 0 });
@@ -433,6 +454,10 @@ export function createStructures(ctx) {
   };
   const L = 'ABCDEF', anchors = make('anchor', anchorModel, 4, i => 'Shield anchor ' + L[i]), relays = make('relay', relayModel, 3, i => 'Command relay ' + (i + 1)), [citadel] = make('citadel', citadelModel, 1, () => 'The Citadel');
   const wardens = make('warden', wardenModel, 6, i => 'Warden ' + (i + 1)), carriers = make('carrier', carrierModel, 2, i => 'Carrier ' + (i + 1)), taps = make('tap', tapModel, 3, i => 'Core tap ' + (i + 1));
+  const destroyers = make('destroyer', destroyerModel, 8, i => 'Destroyer ' + (i + 1)), corvettes = make('corvette', corvetteModel, 12, i => 'Corvette ' + (i + 1)), ships = [...destroyers, ...corvettes]; // the navy moves them; they are not in `all`, which is what stays and gets guarded
+  for (const e of ships) { e.ship = true; const L = e.size;
+    e.hole = p => { const l = e.pos.clone().sub(p).negate().applyQuaternion(e.obj.quaternion.clone().invert()); fire(e, clamp(l.x, -L * .07, L * .07), clamp(l.y, -L * .07, L * .07), clamp(l.z, -L * .42, L * .42), 0, L * .16, 30, 1.3); };
+    e.flare = s => fire(e, rnd(-.03, .03) * L, rnd(-.03, .03) * L, s * L * .85, s > .02 ? 1 : 0, L * .3, .9, 2.4); }
   const all = [...anchors, ...relays, citadel, ...wardens, ...carriers, ...taps];
 
   // ---------- The ring ----------
@@ -511,17 +536,17 @@ export function createStructures(ctx) {
     carriers.forEach((e, i) => { const a = (i ? 48 : -48) * Math.PI / 180; e.obj.position.set(Math.sin(a) * 65000, -4500, Math.cos(a) * 65000); e.obj.rotation.set(0, a + 1.3, 0); });
   }
   const S = {
-    ring, anchors, relays, citadel, wardens, carriers, taps, all, root,
+    ring, anchors, relays, citadel, wardens, carriers, taps, destroyers, corvettes, ships, all, root,
     update(dt, t) {
       shared.uT.value = t; renderer.getDrawingBufferSize(S._sz ||= new THREE.Vector2()); pxU.value = S._sz.y / (2 * Math.tan(camera.fov * Math.PI / 360)); lU.r.value = renderer.getPixelRatio();
-      for (const e of all) if (e.obj.visible) e._step(dt, t); stepRing(dt);
+      for (const e of all) if (e.obj.visible) e._step(dt, t); for (const e of ships) if (e.obj.visible) e._step(dt, t); stepRing(dt);
       const al = lU.al.value, ease = (i, on) => { al[i] += ((on ? 1 : 0) - al[i]) * Math.min(1, dt * .7); }; ease(0, !collapsing); ease(1, citadel.alive); anchors.forEach((a, i) => ease(2 + i, a.alive));
       for (let i = fires.length - 1; i >= 0; i--) { const f = fires[i]; f.t += dt; if (f.t > f.life) fires.splice(i, 1); }
       for (let i = 0; i < FN; i++) { const f = fires[i]; if (!f || !f.e.obj.visible) { fS[i * 2 + 1] = 0; continue; } f.e._chunk([f.l.x, f.l.y, f.l.z, f.ch], wv).toArray(fP, i * 3); const k = f.t / f.life, fl = calmQ ? 1 : .82 + .18 * Math.sin(t * 13 + f.ph) * Math.sin(t * 7.3 + f.ph * 2); fS[i * 2] = f.size * (.6 + .4 * Math.min(1, f.t * 4)) * fl; fS[i * 2 + 1] = f.k * (1 - k) * Math.min(1, f.t * 8); }
       fG.attributes.position.needsUpdate = fG.attributes.s.needsUpdate = true;
     },
     reset() {
-      place(); fires.length = 0; for (const e of all) e.reset(); collapsing = ringLive = false; lU.al.value.fill(1);
+      place(); fires.length = 0; for (const e of all) e.reset(); for (const e of ships) e.reset(); collapsing = ringLive = false; lU.al.value.fill(1);
       segs.forEach(s => { s.home.set(Math.sin(s.a) * WORLD.ringR, 0, Math.cos(s.a) * WORLD.ringR); s.qh.setFromAxisAngle(ax.set(0, 1, 0), s.a); s.p.copy(s.home); s.q.copy(s.qh); s.v.set(0, 0, 0); s.w.set(0, 0, 0); s.br = s.brV = s.burn = s.burnT = s.sag = s.sagT = s.delay = 0; s.gone = s.gone2 = false; }); drawRing(true);
     }
   };

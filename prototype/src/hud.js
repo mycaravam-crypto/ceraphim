@@ -8,7 +8,7 @@ const ICE = '#e4f5ff', DIM = '#9db4c0', AMBER = '#ffb067', RED = '#ff5a3c';
 const NODE_DEG = { anchors: [-95, -34, 34, 95], relays: [[-66, -1], [0, 1], [66, -1]] };
 // Lattice links as the game applies them: an anchor by the relay that feeds it (0-3), the citadel by all three while two or more live (4-6)
 const LINK = FEED.concat(0, 1, 2);
-const SHIP = { dart: { name: 'Interceptors' }, bulwark: { name: 'Bulwarks', hint: 'Shielded in front. Come from behind.' }, sapper: { name: 'Sappers', hint: 'Volatile. Set it off with a pulse.' } };
+const SHIP = { dart: { name: 'Fighters' }, bulwark: { name: 'Bulwarks', hint: 'Shielded in front. Come from behind.' }, sapper: { name: 'Sappers', hint: 'Volatile. Set it off with a pulse.' } };
 const num = n => Math.round(n).toLocaleString('en-US');
 const dist = m => m < 1000 ? Math.round(m / 10) * 10 + ' m' : m < 10000 ? (m / 1000).toFixed(1) + ' km' : Math.round(m / 1000) + ' km';
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };

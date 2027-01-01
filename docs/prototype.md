@@ -43,7 +43,7 @@ The Compact defends Hespera with the Lattice: no unit fights alone.
 1. **Arrival.** They log you as debris, and until you act you fall like it. Three unarmed survey flights come out to look; the first ring forms
    round your path. Scanning the planet decodes their traffic and shows the core taps. Your first strike shows them what you are. Do nothing
    and they find out after about 27 seconds. From threat level 2 on they know you, and the flights are armed.
-2. **Interception.** A vanguard moves across your lane.
+2. **Interception.** A vanguard moves across your lane, with the picket squadron behind it.
 3. **The Lattice.** Take it apart in any order:
 
    | Target | What it does |
@@ -100,7 +100,7 @@ A tree of 185 nodes grows outward from the probe (`tree.js`, drawn by `treeview.
 costs one point. Tapping a distant node shows the shortest way to it and takes the whole path at once.
 
 **It is larger than you can afford.** You start with three points and a full run pays up to 28: anchors and relays give two, the Citadel four,
-wardens and carriers one, a clean escape two. One world buys about a sixth of the tree: a keystone, the large nodes around it and a start
+wardens, carriers and whole squadrons one, a clean escape two. One world buys about a sixth of the tree: a keystone, the large nodes around it and a start
 somewhere else.
 
 - **140 small nodes are passive** and are the road to the rest. Each group strengthens the large node it leads to.
@@ -153,7 +153,27 @@ nothing holds you.
 | Bulwark | pale gold plate in tight walls | from behind, Slip or Turn |
 | Sapper | pulsing red cage that lunges at you | a pulse sets it off, and its neighbours with it |
 
-### Network
+### Navy
+
+Few large warships and many small fighters (`navy.js`, numbers in `T.navy`). Five squadrons, 8 destroyers and 12 corvettes in all:
+
+| Squadron | Ships | Job |
+|---|---|---|
+| Picket | 2 destroyers, 4 corvettes | the outer line, across the way in. Falls back to the anchors once half of it is gone; one corvette stays behind as rear guard |
+| Home, two of them | 2 destroyers, 2 corvettes | move on interior lines to whichever anchor, later core tap, is under threat |
+| Carrier escort, two of them | 1 destroyer, 2 corvettes | arrive with the carriers. The destroyer stands between carrier and probe, the corvettes cover its sides |
+
+- **Battle line.** They show you their side, so every gun bears. From the side a strike only cripples a destroyer. Along the line, bow to stern,
+  it finds the reactor in every one of them. A scanned destroyer, or one hit with Mass, dies from any side. Corvettes always die.
+- **Salvo.** The destroyers of a squadron charge together and fire together; hit one while they charge and the salvo is off.
+- **Open order.** After destroyers have been raked, squadrons that still hear orders widen and stagger the line. Then they no longer fire jointly.
+- **Reactors** take whoever is alongside. Corvettes stand by crippled ships, which puts two in one blast.
+- **Carriers** keep their distance when you come close, and each has a fighter wing over it from the alarm on.
+- **Cut off** squadrons get no new post, do not open the line and fire one ship at a time.
+- **A hit** holds for a split second inside the hull, and each ship in a strike sounds deeper than the last. They go up only once the probe is
+  through, in the order it hit them, while a camera beside the line watches. Any look input ends that shot. Every hull gives energy and speed.
+
+## Network
 
 A formation is **linked** while the relay of its region lives, or within 14 km of any living relay, carrier or the Citadel (`network.js`).
 Destroying a relay cuts its formations off:
@@ -316,6 +336,7 @@ Losing all three ends the run. Inside the planet the battle outside waits, and c
 | `nerve` | who gets frightened, runs, returns and makes a last run |
 | `counters` | power counters: earned, announced, never a full stop, and each opening is real |
 | `guide` | the opening with and without input, the marked target, the button that lights up, the reason for every stopped line, ways into the tree and back |
+| `navy` | crippled from the side, raked along the line, order of the explosions, open order, joint and broken salvoes, withdrawal, carrier escort |
 | `survival` | shared contact, reports, survival plans, carriers, emergency levels, radio, the price of plating. Fixed dice, same result every time |
 
 On 31 December 2026 all of them passed. The planning pilots won in 2.7 to 4.3 minutes; naive was still flying when its run was stopped. Pilots aim much faster

@@ -13,9 +13,9 @@ export const T = {
   pierce: 2500, ramShip: 1100, shock: 270,                                 // above these the probe goes straight through
   harvest: .55,                                                 // energy taken from every ship rammed
   // Structure in tonnes of TNT. 2 t of probe carry 1 t at cruise and 215 t at 30,000 m/s.
-  hp: { anchor: 467, relay: 267, citadel: 978, warden: 167, carrier: 311 },
-  toll: { anchor: .75, relay: .85, citadel: .7, warden: .95, carrier: .8 },  // speed left after going through one
-  cap: { anchor: .4, relay: .55, citadel: .22, warden: 1, carrier: .6 },   // most one impact can take from an intact target
+  hp: { anchor: 467, relay: 267, citadel: 978, warden: 167, carrier: 311, destroyer: 150, corvette: 50 },
+  toll: { anchor: .75, relay: .85, citadel: .7, warden: .95, carrier: .8, destroyer: .96, corvette: .985 },  // speed left after going through one
+  cap: { anchor: .4, relay: .55, citadel: .22, warden: 1, carrier: .6, destroyer: 1, corvette: 1 },   // most one impact can take from an intact target
   weakR: 800, weakMul: 2, analyzedMul: 1.35,
   // The strike. focus: s of thought, crawl: how fast the battle moves meanwhile, interdict: share of thought left under that counter
   focus: 5, crawl: .035, interdict: .45, strikeMax: 6, strikeCost: 7,          // targets per strike, energy per target
@@ -45,6 +45,12 @@ export const T = {
     recoil: 3200, recoilTime: 5, recoilFrom: 22000, flee: 45000, run: 26, quiet: 25, // m and s; quiet: seconds between messages
     alone: .45,                                                  // nerve after running, with nobody in command nearby
     vowMax: 2, vow: .22, vowLast: .5, vowReach: 480, vowHold: 14 },          // chance to turn back instead of running, and in the last stand; m; containment
+  // The navy, see navy.js. Distances in m, times in s
+  navy: { picketAt: 103000, standOff: 9000, gap: 1350, openGap: 1.9, stagger: 1100,       // where the picket waits; how far before its post a line stands; between ships
+    speed: { destroyer: 420, corvette: 760 }, accel: { destroyer: 90, corvette: 190 }, turn: { destroyer: .28, corvette: .6 },
+    reach: 15000, charge: 2.6, rounds: 4, salvoGap: 9, corvetteReach: 8000, corvetteGap: 5, coverTime: 14, standoff: 30000, flight: 480, // flight: speed of a carrier keeping its distance
+    rake: .75, blast: 1250, fuse: .4, gap2: .24, run: .34,                                // how close to bow-to-stern counts; reach of a reactor; silence, then one after another, light along the hull
+    feed: { destroyer: 14, corvette: 8 }, relief: { destroyer: 8, corvette: 4 }, chain: 6, fear: .12 },
   // Who hears whom, and what the ones cut off do. m unless noted
   net: { relaySight: 70000, citadelSight: 95000,   // how far a relay and the Citadel see the probe; everyone else: sight, below
     local: 14000, flagship: .8,                                  // how near a relay, carrier or Citadel links a formation; coordination under a carrier or the Citadel
@@ -80,7 +86,7 @@ export const T = {
   // The opening: flights sent out to look at the debris. ahead: m down the lane where each waits, aside: m off it, from: m farther out where it starts
   survey: { ships: 30, r: 540, ahead: [26000, 34000, 42000], aside: [0, 2600, -3200], from: 9000, hail: 14000 }, // hail: how near they come before the player is told to strike
   sight: 26000, selfDefense: 8000, standDelay: 20,              // m a unit sees you; m at which a formation without a relay attacks; s until those join the last stand
-  gain: { start: 3, anchor: 2, relay: 2, citadel: 4, warden: 1, carrier: 1, clear: 2 } // evolution points, about 30 in a full run; every node of the tree costs one, and there are 185
+  gain: { start: 3, anchor: 2, relay: 2, citadel: 4, warden: 1, carrier: 1, squadron: 1, clear: 2 } // evolution points, about 30 in a full run; every node of the tree costs one, and there are 185
 };
 // Powers: placed on a target of the strike while time stands still. cost: energy on top of the target's own
 export const POWERS = {
@@ -135,6 +141,12 @@ export const LINES = {
   warden: ['Warden Second', 'Tether has it. Hold it. Hold it still.'],
   wdown: ['Warden Second', 'It went through the reactor. Through all of it.'],
   carrier: ['Compact Fleet', 'Carriers away. Every pilot we have.'],
+  salvo: ['Destroyer lead', 'All ships, on my mark. Fire together or not at all.'],
+  fallback: ['Destroyer lead', 'We cannot hold here. Next line. Somebody cover us.'],
+  interval: ['Compact Fleet', 'It goes down the line. Open the interval. Never stand in a row again.'],
+  crippled: ['Destroyer lead', 'Engines gone. We are drifting. Stay clear of us.'],
+  dd: ['Compact Fleet', 'It went in at the bow and came out at the stern.'],
+  hull: ['Corvette crew', 'There is a hole in us. I can see stars through it.'],
   cdown: ['Compact Fleet', 'There were four thousand people on that carrier.'],
   lance: ['Citadel', 'Lance charging. Keep it in the light.'],
   shell: ['Lattice Control', 'Close the shell. Close it now.'],

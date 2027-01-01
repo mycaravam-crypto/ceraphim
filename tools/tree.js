@@ -12,6 +12,6 @@ window.tree = () => {
   g.devolve(); ok(rules() === clean, 'taking everything back does not restore the rules');
   g.save.points = 999; for (const o of nodes) if (!g.save.evo[o.id]) g.evolve(o.id); ok(g.save.points === 999 - (n - 5), 'the whole tree must cost one point a node, five keystones left out');
   ok(Object.values(G.T).every(v => typeof v !== 'number' || v >= 0 && isFinite(v)) && Object.values(G.POWERS).every(p => p.cost > 0), 'a rule fell below zero with the whole tree taken');
-  const w = G.T.gain, world = w.anchor * 4 + w.relay * 3 + w.citadel + w.warden * 6 + w.carrier * 2 + w.clear; ok(world < n / 5, `one world pays ${world} of ${n} nodes`); g.devolve(); g.save.points = G.T.gain.start;
+  const w = G.T.gain, world = w.anchor * 4 + w.relay * 3 + w.citadel + w.warden * 6 + w.carrier * 2 + w.squadron * 5 + w.clear; ok(world < n / 5, `one world pays ${world} of ${n} nodes`); g.devolve(); g.save.points = G.T.gain.start;
   return { bad, nodes: n, minor, far, world };
 };

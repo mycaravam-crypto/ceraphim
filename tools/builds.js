@@ -4,7 +4,7 @@ window.builds = () => {
   const G = game, g = G.g, F = g.F, S = g.S, s = g.strike, T = G.T, V = g.pos.constructor, H = 1 / 60, bad = [], seen = {}, ok = (v, t) => { if (!v) bad.push(t); };
   const step = (sec, until = () => false) => { for (let i = 0; i < sec * 60 && !until(); i++) G.step(H); };
   // An empty stage far from the planet, with only these nodes taken
-  const stage = (...ids) => { g.save.evo = {}; for (const id of ids) g.save.evo[id] = 1; document.getElementById('restart').click(); G.auto = false; F.reset(); g.stage = 2; g.alarmed = true; g.pos.set(0, 0, 150000); g.vel.set(0, 0, 0); for (const e of S.all) if (e.type === 'warden' || e.type === 'carrier') e.alive = false; g.net.launchT = 1e9; g.lanceT = 1e9; g.contain = 0; };
+  const stage = (...ids) => { g.save.evo = {}; for (const id of ids) g.save.evo[id] = 1; document.getElementById('restart').click(); G.auto = false; F.reset(); g.navy.clear(); g.stage = 2; g.alarmed = true; g.pos.set(0, 0, 150000); g.vel.set(0, 0, 0); for (const e of S.all) if (e.type === 'warden' || e.type === 'carrier') e.alive = false; g.net.launchT = 1e9; g.lanceT = 1e9; g.contain = 0; };
   const put = (x, y, z, n = 60, kind = 'dart', r = 700) => F.spawn({ n, at: new V(x, y, z), shape: 'sphere', order: 'hold', r, kind });
   const row = n => Array.from({ length: n }, (_, i) => put(i % 2 ? 2500 : -2500, 0, 142000 - i * 5000)), pos = t => t.center || t.pos;
   const draw = (targets, power = {}) => { s.hold(); targets.forEach((t, i) => { G.aim(pos(t)); for (let k = 0; k < 20 && !s.chain.some(x => (x.f || x.e) === t); k++) G.step(H); if (power[i]) s.power(power[i]); }); return s.chain.length; };

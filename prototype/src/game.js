@@ -5,6 +5,7 @@ import { T, GIVES, tnt, STAGES, LINES, LAST_WORDS, load, store, fresh, opt } fro
 import { NODES, node, path, ways, closed, apply } from './tree.js';
 import { createNetwork } from './network.js';
 import { createNerve } from './nerve.js';
+import { createNavy } from './navy.js';
 import { createSurvival } from './survival.js';
 import { createIgnition } from './ignition.js';
 import { createStrike } from './strike.js';
@@ -25,7 +26,7 @@ export function createGame(ctx, m) { // m: { P, S, F, X, post, A, H, I }
     stats: null, end: null, cam: null, msgSpeed: 0
   };
   const net = g.net = createNetwork(g), probeView = { pos: g.pos, vel: g.vel, acc: g.acc, fwd: g.fwd, boosting: false }, echoView = { pos: g.echo, vel: V(), acc: V(), fwd: V(0, 0, 1), boosting: false };
-  const has = id => !!g.save.evo[id] || !!GIVES[id] && !!g.save.evo[GIVES[id]], strategic = [...S.anchors, ...S.relays, S.citadel], solid = [...strategic, ...S.wardens, ...S.carriers];
+  const has = id => !!g.save.evo[id] || !!GIVES[id] && !!g.save.evo[GIVES[id]], strategic = [...S.anchors, ...S.relays, S.citadel], solid = [...strategic, ...S.wardens, ...S.carriers, ...S.ships];
   S.anchors.forEach((e, i) => { e.name = 'Shield anchor ' + NAMES[i]; }); S.relays.forEach((e, i) => { e.name = 'Command relay ' + (i + 1); }); S.taps.forEach((e, i) => { e.name = 'Core tap ' + (i + 1); });
   g.anchorsUp = () => S.anchors.reduce((n, e) => n + (e.alive ? 1 : 0), 0); g.relaysUp = () => S.relays.reduce((n, e) => n + (e.alive ? 1 : 0), 0);
   g.lost = () => strategic.length - strategic.reduce((n, e) => n + (e.alive ? 1 : 0), 0);
@@ -53,9 +54,9 @@ export function createGame(ctx, m) { // m: { P, S, F, X, post, A, H, I }
     ig.reset(); g.sealed3 = false; const s = g.save; apply(s.evo); P.reset(); S.reset(); F.reset(); X.reset(); X.mine.clear(); X.foe.clear(); for (const h in heard) delete heard[h]; for (let i = 0; i < 6; i++) X.beam('t' + i, null); X.beam('lance', null);
     g.pos.copy(WORLD.start); g.old.copy(g.pos); g.quat.setFromRotationMatrix(new THREE.Matrix4().lookAt(g.pos, a1.set(0, 9000, 0), a2.set(0, 1, 0))); axes(); g.vel.copy(g.fwd).multiplyScalar(1900); g.acc.set(0, 0, 0);
     Object.assign(g, { stage: 0, time: 0, energy: T.energy, contain: 0, starved: false, boosting: false, pain: 0, freeT: 9, slow: 0, shake: 0, bank: 0, yawV: 0, pitchV: 0, sel: null, tethers: 0, tracked: 0, breachT: 0, inside: false, decoded: false, hidden: 0, shieldAt: -9, ringT: 0, holdRoom: T.holdBurst, breached: false, turned: false, chain: 0, chainT: 0, sapT: 0, aegisOn: false, echoT: 0, echoCd: 0, pulseT: 0, snapT: 0, scanE: null, lance: 0, lanceT: 20, lanceF: 0, end: null, cam: null });
-    g.fall = true; g.met = 0; g.stats = { ships: 0, rams: 0, topHit: 0, topV: 0, missed: 0, bestPass: 0, bestChain: 0, pass: 0, passT: 0, objects: 0 }; radT = 0;
+    g.fall = true; g.met = 0; g.stats = { ships: 0, warships: 0, rams: 0, topHit: 0, topV: 0, missed: 0, bestPass: 0, bestChain: 0, pass: 0, passT: 0, objects: 0 }; radT = 0;
     const k = 1 + (s.level - 1) * .15; for (const e of solid) Object.assign(e, { hp: T.hp[e.type] * k, max: T.hp[e.type] * k, det: 0, imp: 0, cd: rnd(1, 4), chg: 0, burst: 0, dead: false, tether: false, sub: 0 }); for (const e of S.taps) Object.assign(e, { alive: true, det: 0, hp: 1, max: 1, imp: 0 });
-    for (const c of g.clouds) c.life = 0; blasts.length = 0; strike.reset(); powers.reset(); nerve.reset(); survival.reset(); link(); for (const e of S.taps) e.aegis = 0; F.fireRate = 1; F.budget = 70 + 12 * Math.min(4, s.level); P.shield.set(4); net.reset(s); net.deploy(s.level);
+    for (const c of g.clouds) c.life = 0; blasts.length = 0; strike.reset(); powers.reset(); nerve.reset(); survival.reset(); link(); for (const e of S.taps) e.aegis = 0; F.fireRate = 1; F.budget = 70 + 12 * Math.min(4, s.level); P.shield.set(4); net.reset(s); net.deploy(s.level); navy.reset();
     I.release(); H.title(STAGES[0][0], STAGES[0][1], 4.5);
   };
   // The survey flight to strike next, once it is time: still ahead, and either near or all there is left to look at
@@ -146,7 +147,7 @@ export function createGame(ctx, m) { // m: { P, S, F, X, post, A, H, I }
     const x = strike.run?.x, slip = x?.p === 'slip', mass = x?.p === 'mass'; // slipping, only the shield and the ground are real
     if (!slip && !(g.fall && !g.stage)) F.sweep(g.old, g.pos, strike.run ? T.strikeShock * (mass ? T.massShock : 1) * strike.width(v) : has('freefall') ? 260 : 60, ramShip); if (g.end) return;
     if (g.boosting && has('wake') && v > 4000) F.within(g.old, 1000, i => { if (Math.random() < dt * 53) { a2.copy(g.vel).multiplyScalar(.3).clampLength(0, 3000).add(a3.randomDirection().multiplyScalar(900)); F.kill(i, a2, 'wave'); } });
-    if (!slip) for (const e of solid) { if (!e.alive || e.imp > 0 || x?.p === 'turn' && x.e === e || e.pos.distanceTo(g.pos) > e.r + v * dt + 100) continue; const at = e.touch(g.old, g.pos, strike.run && v > T.pierce ? strike.run.x?.e === e ? T.strikeGrip : T.shock : 14); if (at) impact(e, at, v); if (g.end) return; }
+    if (!slip) for (const e of solid) { if (!e.alive || e.doomed || e.imp > 0 || x?.p === 'turn' && x.e === e || e.pos.distanceTo(g.pos) > e.r + v * dt + 100) continue; const at = e.touch(g.old, g.pos, strike.run && v > T.pierce ? strike.run.x?.e === e ? T.strikeGrip : T.shock : 14); if (at) impact(e, at, v); if (g.end) return; }
     const rr = Math.hypot(g.pos.x, g.pos.z); if (!slip && Math.abs(rr - WORLD.ringR) < 1800 + v * dt && Math.abs(g.pos.y) < 1800 + v * dt && g.ringT <= 0) { const at = S.ring.touch(g.old, g.pos, 12); if (at) { g.ringT = .5; if (v > T.pierce) { X.pierce(at, a3.copy(g.vel).normalize(), 5); A.play('bigRam', { k: .6 }); g.shake = .7; g.vel.multiplyScalar(.9); net.see('impact', .05); } else bounce(at, 2); } }
     if (!slip) for (const c of g.clouds) if (c.life > .5 && c.age > 1.4 && c.p.distanceTo(g.pos) < c.r) { const k = Math.min((v / 5000) ** 2, v * .00036); hold(T.debrisHold * k * dt * 4, true); drain(16 * k * dt); H.hurt(.15 * k); g.shake = Math.max(g.shake, .25 * Math.min(1, k)); if (Math.random() < dt * 40) X.burst(g.pos, { n: 3, speed: 500, size: 14, life: .3, color: COL.gold }); if (g.time - g.msgSpeed > 2) { g.msgSpeed = g.time; H.say('Debris. Slow down or pulse.', 1.4, 'danger'); } }
     // The shield
@@ -181,7 +182,7 @@ export function createGame(ctx, m) { // m: { P, S, F, X, post, A, H, I }
   function damage(e, info) { // info.alone: relays do not help it
     const ram = info.type === 'impact', h0 = e.hp / e.max, weak = weakHit(e, info.point); e.hp -= info.amount * (linked(e) && !info.alone ? T.linked : 1) * net.mult() * (e.det === 3 ? T.analyzedMul : 1) * (weak ? T.weakMul * (has('insight') ? 1.5 : 1) : 1);
     if (e.hp > 0) { const h = e.hp / e.max; e.setDamage(h); if (Math.floor(h0 * 4) > Math.floor(h * 4)) X.explosion(info.point, ram ? 7 : 3, { ring: ram, debris: true }); return false; }
-    e.dead = true; g.stats.objects++; e.destroy(a3.copy(g.vel).normalize()); fallen(e, ram); return true;
+    if (e.ship) { navy.sink(e, a3.copy(g.vel).normalize()); return true; } e.dead = true; g.stats.objects++; e.destroy(a3.copy(g.vel).normalize()); fallen(e, ram); return true;
   }
   function fallen(e, ram) {
     const p = e.pos, d = p.distanceTo(g.pos), size = { anchor: 14, relay: 11, citadel: 30, warden: 6, carrier: 10 }[e.type]; X.explosion(p, size, { ring: true, debris: true }); X.shock(p, size * 900, 1.8, COL.gold); post.flash(ram ? .5 : .2); g.shake = 1; g.energy = T.energy; g.starved = false; g.contain = Math.max(0, g.contain - 25);
@@ -198,7 +199,7 @@ export function createGame(ctx, m) { // m: { P, S, F, X, post, A, H, I }
   const ringAngle = p => Math.atan2(p.x, p.z) * 180 / Math.PI;
   function impact(e, at, v) {
     hitP.copy(at); a4.copy(g.vel).normalize(); const heavy = strike.run?.x?.p === 'mass' && strike.run.x.e === e, more = strike.force(e), E = tnt(v) * (heavy ? T.massHit : 1) * more.hit; e.imp = v > T.pierce ? 1.5 : .6;
-    if (v > 400) { g.stats.rams++; g.stats.topHit = Math.max(g.stats.topHit, v); net.see('impact', .22); a3.copy(a4).negate(); net.see('vector', net.approach.lengthSq() > .1 && a3.dot(net.approach) > .6 * net.approach.length() ? .4 : .1); net.from(a3); }
+    if (v > 400) { g.stats.rams++; g.stats.topHit = Math.max(g.stats.topHit, v); net.see('impact', .22); a3.copy(a4).negate(); net.see('vector', net.approach.lengthSq() > .1 && a3.dot(net.approach) > .6 * net.approach.length() ? .4 : .1); net.from(a3); } if (e.ship && v > T.pierce) return navy.struck(e, hitP, v, heavy || more.hit > 1.4);
     const relay = heavy && !more.alone && net.answered('mass', { e }) ? e.linkFrom : null, load = Math.min(E, e.max * Math.min(1, T.cap[e.type] * (heavy ? T.massCap : 1) * more.cap)), dead = damage(e, { amount: load * (relay ? 1 - T.answer.brace : 1), alone: more.alone, type: 'impact', point: hitP });
     if (relay?.alive) { const q = relay.pos.clone().setLength(relay.pos.length() + relay.r); X.shock(q, 2600, 1.2, COL.gold); X.explosion(q, 5, { debris: true }); damage(relay, { amount: Math.min(load * T.answer.brace, relay.max * T.cap.relay), type: 'brace', point: q }); } if (v > 400) { g.slow = calm ? 0 : dead ? .2 : .11; g.shake = 1; X.pierce(hitP, a4, dead ? 8 : 5); A.play('bigRam', { k: clamp(E / 165, .3, 1.3) }); H.hit('ram'); post.flash(.25); }
     if (v > T.pierce) { g.vel.multiplyScalar(g.toll(e, heavy)); if (has('devour')) feed(T.devour); if (has('spall')) powers.shred(e.pos, T.spallR + e.r, T.spallMax); if (!dead) H.say(relay ? relay.alive ? `Braced. ${relay.name} took half of it` : `Braced. It cost them ${relay.name.toLowerCase()}` : linked(e) ? 'A relay is feeding it. Cut the relay, or keep hitting.' : weakHit(e, hitP) ? 'Weak point hit' : e.det === 3 ? 'Through. Aim for the marked weak point.' : 'Through. It is still standing: scan it for weak points.', 2.2); }
@@ -207,9 +208,9 @@ export function createGame(ctx, m) { // m: { P, S, F, X, post, A, H, I }
 
   // ---------- Sensors ----------
   const formT = new Map(); let scanAsk = null;
-  const mat = { anchor: 'hollow column, exposed conduit', relay: 'thin lattice', citadel: 'layered composite, open reactor throat', warden: 'tether coils under light armour', carrier: 'full hangars', tap: 'open shaft to the mantle' };
+  const mat = { anchor: 'hollow column, exposed conduit', relay: 'thin lattice', citadel: 'layered composite, open reactor throat', warden: 'tether coils under light armour', carrier: 'full hangars', destroyer: 'gun hull, reactor amidships', corvette: 'light hull, all engine', tap: 'open shaft to the mantle' };
   function targets() { // entities worth pointing at, in one shape for selection, scanning and the HUD
-    const out = []; for (const e of strategic) if (e.alive) out.push(e); for (const e of S.wardens) if (e.alive) out.push(e); for (const e of S.carriers) if (e.alive) out.push(e); if (tapsOpen()) for (const e of S.taps) if (e.alive) out.push(e); return out;
+    const out = []; for (const e of strategic) if (e.alive) out.push(e); for (const e of S.wardens) if (e.alive) out.push(e); for (const e of S.carriers) if (e.alive) out.push(e); for (const e of S.ships) if (e.alive && !e.doomed && e.pos.distanceTo(g.pos) < T.strikeReach) out.push(e); if (tapsOpen()) for (const e of S.taps) if (e.alive) out.push(e); return out;
   }
   const planetAng = () => { a1.copy(g.pos).negate(); const d = a1.length(); return Math.max(0, a1.angleTo(g.fwd) - Math.asin(Math.min(1, WORLD.planetR / d))); };
   function sense(dt) {
@@ -219,7 +220,7 @@ export function createGame(ctx, m) { // m: { P, S, F, X, post, A, H, I }
     if ((g.scanP += dt / 1.1) < 1) return; g.scanE = null; A.play('scanDone');
     if (e === 'planet') { g.decoded = true; S.taps.forEach(t => { t.det = 2; }); H.say('Traffic decoded. Four anchors hold the shield. Three core taps reach the mantle.', 4.5, 'good'); radT = 0; return; }
     if (e.center) { e.analyzed = true; if (has('orders') && !(e.subverted > 0)) { powers.turn(e, T.turnTime * T.orders); g.radio('turned', 20, true); H.say('They listen to you now', 2.4, 'good'); return; } H.say('Formation analyzed. Its shots are easier to read.', 2.4); return; }
-    e.det = 3; e.setAnalyzed(true); if (has('shared')) for (const o of S.all) if (o.type === e.type && o.alive && o.det < 3) { o.det = 3; o.setAnalyzed(true); } H.say(e.type === 'tap' ? ig.describe(e) : `${e.name}: ${mat[e.type]}. Weak points marked.`, e.type === 'tap' ? 4.5 : 3, 'good');
+    e.det = 3; e.setAnalyzed(true); if (has('shared')) for (const o of [...S.all, ...S.ships]) if (o.type === e.type && o.alive && o.det < 3) { o.det = 3; o.setAnalyzed(true); } H.say(e.type === 'tap' ? ig.describe(e) : `${e.name}: ${mat[e.type]}. Weak points marked.`, e.type === 'tap' ? 4.5 : 3, 'good');
   }
   function scan() {
     if (ig.inside) return;
@@ -274,7 +275,7 @@ export function createGame(ctx, m) { // m: { P, S, F, X, post, A, H, I }
       const on = d < (w.tether ? T.tetherBreak : T.tetherReach) && !g.end && g.stage > 0 && !(w.stun > 0 || w.sub > 0) && !g.hidden; if (on && !w.tether) { w.wind = (w.wind || 0) + dt; w.charge = Math.min(1, w.wind); if (w.wind > 1) { w.tether = true; A.play('tether'); H.say('Tethered. Kill the warden, pulse, or outrun it.', 2.6, 'danger'); g.radio('warden', 40); } } else if (!on) { if (w.tether) A.play('tetherBreak'); w.tether = false; w.wind = 0; w.charge = 0; }
       if (w.tether) { g.tethers++; hold(T.tetherHold * dt, true); X.beam('t' + i, { from: w.muzzle || w.pos, to: a4.copy(g.pos).addScaledVector(g.up, -8).clone(), width: 12, color: COL.amber, alpha: .75 }); } else if (w.wind > 0) X.beam('t' + i, { from: w.muzzle || w.pos, to: a4.copy(g.pos).addScaledVector(g.up, -8).clone(), width: 3, color: COL.danger, alpha: .3 * w.wind }); else X.beam('t' + i, null);
     });
-    for (const c of S.carriers) if (c.alive) { const v = survival.course(c, a1); if (a1.length() > 6000) c.pos.addScaledVector(a1.normalize(), v * dt); }
+    for (const c of S.carriers) if (c.alive) { const v = navy.standoff(c, a1) ? T.navy.flight : survival.course(c, a1); if (a1.length() > 6000) c.pos.addScaledVector(a1.normalize(), v * dt); }
     // A closed shell holds the probe too
     let shell = false; for (const f of F.formations) if (f.shell && f.alive > g.unit * .4 && f.state === 'closed' && f.center.distanceTo(g.pos) < f.radius) shell = true; g.shellOn = shell; if (shell) hold(T.shellHold * dt, true);
     lanceStep(dt, slowGun);
@@ -307,14 +308,14 @@ export function createGame(ctx, m) { // m: { P, S, F, X, post, A, H, I }
     for (let i = 0; i < n && !g.end && !ig.inside; i++) { strike.coast(h); if (strike.run) strike.step(h); else if (strike.focus || strike.wake) { g.old.copy(g.pos); g.pos.addScaledVector(g.vel, h); collide(h, g.vel.length()); } else fly(h); if (g.end || ig.inside) break; rounds(h); }
     strike.after(dt); powers.update(dt);
     if (g.echoT > 0) { g.echoT -= dt; g.echo.addScaledVector(echoView.vel, dt); if (Math.random() < dt * 20) X.burst(g.echo, { n: 2, speed: 120, size: 20, life: .8, color: COL.probe }); } g.hidden = Math.max(0, g.echoT);
-    probeView.boosting = g.boosting; F.update(dt, g.hidden > 0 ? echoView : probeView); if (ig.inside) return; guns(dt); if (!g.end) { ig.tick(dt); sense(dt); net.sync(dt); net.learn(dt); net.curtains(dt); net.command(dt); nerve.update(dt); flow(); }
+    probeView.boosting = g.boosting; F.update(dt, g.hidden > 0 ? echoView : probeView); if (ig.inside) return; guns(dt); navy.update(dt); if (!g.end) { ig.tick(dt); sense(dt); net.sync(dt); net.learn(dt); net.curtains(dt); net.command(dt); nerve.update(dt); flow(); }
     { const k = g.aegis() ? g.wardensUp() / S.wardens.length : 0; for (const t of S.taps) t.aegis += (k - t.aegis) * Math.min(1, dt * 1.5); }
     X.chain?.(bonus() / T.chainMax); X.entry?.(clamp((46500 - g.pos.length()) / 4500, 0, 1) * clamp((g.vel.length() - 2500) / 5000, 0, 1));
     g.freeT += dt; if (g.tethers || g.shellOn) g.freeT = 0; if (g.freeT > T.releaseAfter) g.contain = Math.max(0, g.contain - T.release * dt);
     if (g.stage > 1 && g.vel.length() > 6000) g.radio('fast'); g.aliveFrac = F.aliveCount / ctx.q.ships;
     g.smooth = (g.smooth || 0) + ((g.trackedNow ? Math.min(6, g.trackedNow) : 0) - (g.smooth || 0)) * Math.min(1, dt * 4);
   };
-  g.has = has; const powers = createPowers(g, ctx.scene), strike = createStrike(g, { collide, spin, axes, drain, targets, speed: topOver }), nerve = g.nerve = createNerve(g, { hold }), survival = g.survival = createSurvival(g);
+  g.has = has; const powers = createPowers(g, ctx.scene), strike = createStrike(g, { collide, spin, axes, drain, targets, speed: topOver }), nerve = g.nerve = createNerve(g, { hold }), survival = g.survival = createSurvival(g), navy = g.navy = createNavy(g, { shot, feed });
   g.targets = targets; g.sealed = sealed; g.has = has; g.hiddenByPlanet = hiddenByPlanet; g.planetAng = planetAng;
   g.threat = () => net.alert;
 

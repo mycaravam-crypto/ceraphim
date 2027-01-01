@@ -2,7 +2,7 @@
 window.nerve = () => {
   const G = game, g = G.g, F = g.F, V = g.pos.constructor, H = 1 / 60, dice = Math.random, r = {}, C = G.T.nerve;
   const step = (s, until = () => false) => { let i = 0; for (; i < s * 60 && !until(); i++) { g.contain = Math.min(g.contain, 40); G.step(H); } return i / 60; };
-  const stage = () => { Math.random = dice; document.getElementById('restart').click(); G.auto = false; F.reset(); g.stage = 2; g.pos.set(0, 0, 90000); g.vel.set(0, 0, 0); for (const e of g.S.all) if (e.type === 'warden' || e.type === 'carrier') e.alive = false; g.net.launchT = 1e9; };
+  const stage = () => { Math.random = dice; document.getElementById('restart').click(); G.auto = false; F.reset(); g.navy.clear(); g.stage = 2; g.pos.set(0, 0, 90000); g.vel.set(0, 0, 0); for (const e of g.S.all) if (e.type === 'warden' || e.type === 'carrier') e.alive = false; g.net.launchT = 1e9; };
   const put = (x, y, z, n = 60) => F.spawn({ n, at: new V(x, y, z), shape: 'sphere', order: 'hold', r: 700 });
   const cut = (f, n) => { for (let i = 0; i < n; i++) F.kill(f.m[i], null, 'ram'); };
   stage(); const hit = put(0, 0, 84000), near = put(5000, 0, 84000), far = put(0, 60000, 60000); step(.1); near.grit = far.grit = 1; const n0 = near.nerve, f0 = far.nerve; cut(hit, 45); step(.05); r.near = n0 - near.nerve; r.far = f0 - far.nerve;

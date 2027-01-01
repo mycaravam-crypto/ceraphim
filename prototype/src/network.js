@@ -49,7 +49,7 @@ export function createNetwork(g) { // g: the game object, see game.js
   const NONE = {};
   N.sync = dt => {
     const S = g.S, F = g.F, C = T.net, c = N.contact, p = g.hidden > 0 ? g.echo : g.pos; count(); c.age += dt; N.cut = 0;
-    let seen = S.relays.some(e => e.alive && sees(e.pos, C.relaySight)) || S.citadel.alive && sees(S.citadel.pos, C.citadelSight), close = S.all.some(e => e.alive && e.type !== 'tap' && (e.type !== 'anchor' || e.linked) && sees(e.pos, T.sight));
+    let seen = S.relays.some(e => e.alive && sees(e.pos, C.relaySight)) || S.citadel.alive && sees(S.citadel.pos, C.citadelSight), close = S.all.some(e => e.alive && e.type !== 'tap' && (e.type !== 'anchor' || e.linked) && sees(e.pos, T.sight)) || S.ships.some(e => e.alive && !e.doomed && N.linked(e.squad) && sees(e.pos, T.sight));
     for (const f of F.formations) { if (!f.alive) continue; f.was = f.linked; f.linked = reach(f); f.sees = sees(f.center, T.sight); if (f.linked && witness(f)) close = true; }
     N.informed = g.stage > 0 && close && g.relaysUp() > 0; if (N.nodes.length && (seen || close)) { c.p.copy(p); c.v.copy(g.vel); c.age = 0; }
     const fade = Math.exp(-dt / 95);
@@ -108,20 +108,20 @@ export function createNetwork(g) { // g: the game object, see game.js
   const add = (n, at, shape, tag, order, guard, r, home, kind = 'dart') => { const f = g.F.spawn({ n, at, kind, shape, tag, order, guard, r, region: nearRelay(at) }); if (f) { f.home = home || guard; f.base = order; f.busy = 0; } return f; };
   N.deploy = level => {
     const n = g.unit, S = g.S, dir = WORLD.start.clone().normalize(), side = new THREE.Vector3().crossVectors(dir, new THREE.Vector3(0, 1, 0)).normalize(), up = new THREE.Vector3().crossVectors(side, dir);
-    // Vanguard: five formations across the arrival lane
-    [[-250, 100, 121000, 'wall'], [300, -150, 117500, 'disc'], [0, 250, 114000, 'ring'], [-200, -200, 110000, 'wall', 'bulwark'], [150, 100, 106000, 'sphere']].forEach(([x, y, d, s, k]) => {
+    // Vanguard: four formations; the picket squadron stands behind them (navy.js).  across the arrival lane
+    [[-250, 100, 121000, 'wall'], [300, -150, 117500, 'disc'], [0, 250, 114000, 'ring'], [-200, -200, 110000, 'wall', 'bulwark']].forEach(([x, y, d, s, k]) => {
       const f = add(Math.floor(n * 1.5), dir.clone().multiplyScalar(d).addScaledVector(side, x).addScaledVector(up, y), s, 'vanguard', 'hold', null, 860, null, k); if (f) { f.home = f.center.clone(); g.F.order(f, 'hold', { at: f.center.clone(), face: dir }); f.lane = d; } });
     // Survey flights, coming out to see what is falling towards them. The first ring forms round its path. Who has met the probe before sends them armed
     const C = T.survey, lane = new THREE.Vector3(0, 9000, 0).sub(WORLD.start).normalize(), across = new THREE.Vector3().crossVectors(lane, new THREE.Vector3(0, 1, 0)).normalize();
     C.ahead.forEach((d, i) => { const at = WORLD.start.clone().addScaledVector(lane, d).addScaledVector(across, C.aside[i]).add(new THREE.Vector3(0, i * 500, 0)), f = add(C.ships, at.clone().addScaledVector(lane, C.from), 'ring', 'survey', 'hold', null, C.r); if (f) { f.home = at; f.calm = level < 2; g.F.order(f, 'hold', { at, face: lane.clone().negate() }); } });
     const around = (e, k, shapes, dist, kinds) => { for (let i = 0; i < k; i++) { const ang = i / k * 6.283 + .6; const out = e.pos.clone().normalize(), u = new THREE.Vector3(0, 1, 0).cross(out).lengthSq() > .01 ? new THREE.Vector3(0, 1, 0).cross(out).normalize() : new THREE.Vector3(1, 0, 0), v = out.clone().cross(u); add(n, e.pos.clone().addScaledVector(u, Math.cos(ang) * dist).addScaledVector(v, Math.sin(ang) * dist).addScaledVector(out, dist * .5), shapes[i % shapes.length], e.type, 'screen', e.pos, 760, e.pos, kinds[i % kinds.length]); } };
-    S.anchors.forEach(e => around(e, 3, ['wall', 'ring', 'sphere'], 5200, ['bulwark', 'dart', 'sapper'])); S.relays.forEach(e => around(e, 2, ['disc', 'swarm'], 4600, ['dart', 'sapper'])); around(S.citadel, 4, ['ring', 'wall', 'sphere', 'cone'], 10500, ['dart', 'bulwark', 'sapper', 'dart']);
+    S.anchors.forEach((e, i) => around(e, 2, ['wall', i % 2 ? 'ring' : 'sphere'], 5200, ['bulwark', i % 2 ? 'dart' : 'sapper'])); S.relays.forEach(e => around(e, 2, ['disc', 'swarm'], 4600, ['dart', 'sapper'])); around(S.citadel, 3, ['ring', 'wall', 'sphere'], 10500, ['dart', 'bulwark', 'sapper']);
     for (let i = 0; i < 4; i++) { const an = (i / 4 * 360 + 12) * Math.PI / 180, r = WORLD.ringR + 2600; const f = add(n, new THREE.Vector3(Math.sin(an) * r, 1600, Math.cos(an) * r), i % 2 ? 'helix' : 'disc', 'patrol', 'patrol', null, 900); if (f) { g.F.order(f, 'patrol', { radius: r, height: i % 2 ? -1800 : 1800, speed: 700 * (i % 2 ? 1 : -1) }); f.patrol = { radius: r, height: i % 2 ? -1800 : 1800, speed: 700 * (i % 2 ? 1 : -1) }; } }
     // Two wardens watch the outer relays at first; the rest arrive with the alarm
     S.wardens.forEach((w, i) => { w.alive = w.obj.visible = i < 2 + Math.min(2, level - 1); const e = [S.relays[0], S.relays[2], S.anchors[1], S.anchors[2], S.citadel, S.citadel][i]; w.post = e; w.pos.copy(e.pos).addScaledVector(a.copy(e.pos).normalize(), 3600).add(b.set(0, i % 2 ? 900 : -900, 0)); w.vel.set(0, 0, 0); w.obj.lookAt(WORLD.start); });
     S.carriers.forEach((c, i) => { c.alive = c.obj.visible = false; c.pos.set(i ? 26000 : -26000, 9000, 66000); c.vel.set(0, 0, 0); c.obj.lookAt(WORLD.start); });
   };
-  N.alarm = () => { g.S.wardens.forEach((w, i) => { if (!w.alive && !w.dead && i < 4) w.alive = w.obj.visible = true; }); g.S.carriers.forEach(c => { if (!c.dead) c.alive = c.obj.visible = true; }); g.radio('carrier'); };
+  N.alarm = () => { g.S.wardens.forEach((w, i) => { if (!w.alive && !w.dead && i < 4) w.alive = w.obj.visible = true; }); g.S.carriers.forEach(c => { if (!c.dead) c.alive = c.obj.visible = true; }); g.navy.alarm(); g.S.carriers.forEach(c => { if (c.alive) add(g.unit, c.pos.clone().multiplyScalar(1.05), 'disc', 'reserve', 'screen', c.pos, 800, c.pos); }); g.radio('carrier'); };  // each with a wing on patrol over it
 
   // ---------- Orders: a few formations fight you at once, the rest hold ground. Nobody chases. ----------
   N.command = dt => {
