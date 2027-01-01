@@ -96,10 +96,10 @@ export function createStrike(g, k) { // k: { collide, spin, axes, drain, targets
     if (x.dash) s.dashT = T.dashGap; else if (g.energy < x.unit) return stop(); { const p = price(x.p), need = x.unit + p; if (g.energy > need) k.drain(need); else if (p) x.p = null; } r.x = x; r.from = g.pos.clone(); r.to = x.dash ? x.dash.clone() : at(x, V());
     if (x.e?.type === 'tap') r.to.multiplyScalar(.97); r.dir = r.to.clone().sub(r.from).normalize();
     if (r.i === r.list.length - 1 && !x.dash && x.e?.type !== 'tap') r.to.addScaledVector(r.dir, (x.f ? x.f.radius : x.e.r) * 1.2 + 300); // come out on the far side; the glide carries on from there
-    r.u = 0; r.len = Math.max(1, r.to.distanceTo(r.from)); r.cut = r.sap = r.fired = false; s.nose.setFromUnitVectors(a.set(0, 0, -1), r.dir);
+    r.u = r.seen = 0; r.len = Math.max(1, r.to.distanceTo(r.from)); r.cut = r.sap = r.fired = false; s.nose.setFromUnitVectors(a.set(0, 0, -1), r.dir);
   }
   s.step = h => {
-    const r = s.run; if (!r) return; const v = k.speed(g.chain) * r.left * pace(r.i), n = r.list[r.i + 1]; r.u = Math.min(1, r.u + v * h / r.len); g.old.copy(g.pos); g.pos.lerpVectors(r.from, r.to, r.u); g.vel.copy(r.dir).multiplyScalar(v); g.boosting = true; g.stats.topV = Math.max(g.stats.topV, v);
+    const r = s.run; if (!r) return; r.seen = r.u; const v = k.speed(g.chain) * r.left * pace(r.i), n = r.list[r.i + 1]; r.u = Math.min(1, r.u + v * h / r.len); g.old.copy(g.pos); g.pos.lerpVectors(r.from, r.to, r.u); g.vel.copy(r.dir).multiplyScalar(v); g.boosting = true; g.stats.topV = Math.max(g.stats.topV, v);
     if (n && !n.dash && r.u > .55) a.copy(at(n, b)).sub(r.to).normalize(); else a.copy(r.dir); turn.setFromUnitVectors(g.fwd, a); part.identity().slerp(turn, 1 - Math.exp(-12 * h)); g.quat.premultiply(part).normalize(); k.axes();
     r.blocked = s.wall(g.old, g.pos, r.x); c.copy(g.pos); if (!r.blocked) k.collide(g.pos.distanceTo(g.old) / v, v); if (g.end || !s.run) return;
     if (r.blocked) { const f = r.blocked; k.drain(T.wallCost); F.push(f.center, f.radius + 700, 420, 2.5); g.pos.copy(f.center).addScaledVector(f.fz, f.radius * .5 + 900); g.vel.copy(r.dir).multiplyScalar(-1500); X.shock(g.pos, 1500, .8, COL.gold); A.play('shieldHit'); g.shake = .8; H.say('A wall of shields. Come at it from behind.', 2.6, 'danger'); return stop(); }
@@ -109,6 +109,8 @@ export function createStrike(g, k) { // k: { collide, spin, axes, drain, targets
     const f = touches(r.x) ? r.x.f : null; if (f && !r.cut && r.u > .5 && near(g.old, g.pos, f.center, 600)) { r.cut = true; if (f.leader >= 0 && F._state[f.leader] === 1) F.kill(f.leader, a.copy(r.dir).multiplyScalar(500), 'ram'); }
     if (r.u >= 1) leg();
   };
+  // A hull in the way: carry on from its plate, so that what follows happens inside it. Never back past where the picture last was
+  s.meet = p => { const r = s.run; if (r) r.u = clamp((a.copy(p).sub(r.from).dot(r.dir) - 20) / r.len, r.seen ?? 0, 1); };
   // Kills made on the way burn only once the probe is past: first silence, then all of it
   s.later = (p, v) => { if (!s.run) return false; if (doom.length < 70) doom.push({ p: p.clone(), v: v.clone(), t: 99, age: 0 }); return true; };
   // Out on the far side. The probe keeps its momentum and sheds it over about a second, harder if something solid is ahead
@@ -121,7 +123,7 @@ export function createStrike(g, k) { // k: { collide, spin, axes, drain, targets
     const r = s.run; if (!r.list[0].dash) { if (g.has('exit')) g.contain = Math.max(0, g.contain - T.exitFree * r.i); if (g.has('tempo')) s.tempoT = T.tempo; }
     s.run = null; if (!r.list[0].dash && g.has('exhale')) g.wave(T.pulseR * T.exhale);
     g.boosting = false; s.glide = Math.max(T.glide, g.vel.length() / (room() * .8)); g.acc.set(0, 0, 0); A.play('overEnd'); const n = doom.filter(d => d.t > 90), gap = Math.min(.09, 1.5 / Math.max(1, n.length)); n.forEach((d, i) => { d.t = .3 + i * gap; });
-    const shot = g.navy.shot(), ships = shot ? g.navy.wake(c) : 0; if (n.length < 6 && !ships || g.cam) return; if (!ships) { c.set(0, 0, 0); n.forEach(d => c.add(d.p)); c.divideScalar(n.length); } if (c.distanceTo(g.pos) < 400) return; I.dx = I.dy = 0; g.quat.setFromRotationMatrix(look.lookAt(g.pos, c, UP)); k.axes(); if (!calm) s.wake = { t: 0, shot, life: ships ? T.navy.fuse + Math.min(6, ships) * T.navy.gap2 + .6 : 1 + n.length * gap };
+    const shot = g.navy.shot(), ships = shot ? g.navy.wake(c) : 0; if (n.length < 6 && !ships || g.cam) return; if (!ships) { c.set(0, 0, 0); n.forEach(d => c.add(d.p)); c.divideScalar(n.length); } if (c.distanceTo(g.pos) < 400) return; I.dx = I.dy = 0; g.quat.setFromRotationMatrix(look.lookAt(g.pos, c, UP)); k.axes(); if (!calm) s.wake = { t: 0, shot, life: shot?.mark ? 1 : ships ? T.navy.fuse + Math.min(6, ships) * T.navy.gap2 + .6 + (shot.deck ? T.navy.deckFuse + 1 : 0) : 1 + n.length * gap };
   }
   s.after = dt => {
     s.dashT -= dt; s.tempoT -= dt;

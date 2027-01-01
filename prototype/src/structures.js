@@ -141,8 +141,12 @@ const RINGV = `attribute vec3 iBr;
 vec4 rq(float id){vec3 a=normalize(fract(sin(vec3(id*12.98+iBr.z*7.1,id*78.2+iBr.z*3.7,id*37.7+iBr.z*9.2))*43758.5)-.5);float t=iBr.x*(.5+fract(id*.618+iBr.z*.31)*1.6);return vec4(a*sin(t*.5),cos(t*.5));}
 vec3 rc(float id){return vec3((mod(id,4.)-1.5)*${(SL / 4).toFixed(1)},0.,id<4.?-800.:800.);}
 vec3 qrot(vec4 q,vec3 v){return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v);}\n`;
-function hullMat(T, shared, u, ring, hq) {
-  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: .55, roughness: .58, vertexColors: true });
+// Where the probe went through: a ragged tunnel cut out of everything near the line a-b, in the ship's own space. uHA: a, radius (0: none). uHB: b, heat
+const WN = 4, HOLES = `uniform vec4 uHA[${WN}],uHB[${WN}];float hd,hot;
+void holes(){hd=9.;hot=0.;float n=texture2D(tP,(vO.xy+vO.zz*vec2(.7,-.4))/190.).a*.6+texture2D(tP,(vO.zy+vO.xx*.3)/70.).a*.4;
+ for(int i=0;i<${WN};i++){if(uHA[i].w<=0.)continue;vec3 pa=vO-uHA[i].xyz,ba=uHB[i].xyz-uHA[i].xyz;float d=length(pa-ba*clamp(dot(pa,ba)/max(1.,dot(ba,ba)),0.,1.))/uHA[i].w+(n-.5)*.9;if(d<hd){hd=d;hot=uHB[i].w;}}}\n`;
+function hullMat(T, shared, u, ring, hq, holes) {
+  const m = new THREE.MeshStandardMaterial({ side: holes ? THREE.DoubleSide : THREE.FrontSide, color: 0xffffff, metalness: .55, roughness: .58, vertexColors: true });
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, shared, u, { tW: { value: T.win }, tP: { value: T.plate } });
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 aux;varying vec4 vA;varying vec2 vU,vS;varying vec3 vO,vN;\n${ring ? RINGV : CHUNK}`)
@@ -151,14 +155,14 @@ function hullMat(T, shared, u, ring, hq) {
         : 'vec3 transformed=qrot(uQ[ci],position-uP[ci].xyz)+uP[ci].xyz+uO[ci].xyz;vA=aux;vU=uv;vS=vec2(uP[ci].w,uO[ci].w);');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
 uniform sampler2D tW,tP;uniform float uT,uCharge,uCalm,uLink;varying vec4 vA;varying vec2 vU,vS;varying vec3 vO,vN;vec4 pl;float gl,rib,cer,brz,rad;
-float hexEdge(vec2 p){const vec2 s=vec2(1.,1.7320508);vec4 h=floor(vec4(p,p-vec2(.5,1.))/s.xyxy)+.5;vec4 q=vec4(p-h.xy*s,p-(h.zw+.5)*s);vec2 a=dot(q.xy,q.xy)<dot(q.zw,q.zw)?q.xy:q.zw;a=abs(a);return .5-max(dot(a,s*.5),a.x);}`)
-      .replace('#include <color_fragment>', `gl=step(.001,vA.y);float dv=length(vViewPosition);pl=texture2D(tP,vU/310.);vec4 p2=texture2D(tP,vU/2300.+.37);
+${holes ? HOLES : ''}float hexEdge(vec2 p){const vec2 s=vec2(1.,1.7320508);vec4 h=floor(vec4(p,p-vec2(.5,1.))/s.xyxy)+.5;vec4 q=vec4(p-h.xy*s,p-(h.zw+.5)*s);vec2 a=dot(q.xy,q.xy)<dot(q.zw,q.zw)?q.xy:q.zw;a=abs(a);return .5-max(dot(a,s*.5),a.x);}`)
+      .replace('#include <color_fragment>', `${holes ? 'holes();if(hd<1.)discard;' : ''}gl=step(.001,vA.y);float dv=length(vViewPosition);pl=texture2D(tP,vU/310.);vec4 p2=texture2D(tP,vU/2300.+.37);
  cer=step(.5,vA.w)*step(vA.w,1.5);brz=step(1.5,vA.w)*step(vA.w,2.5);rad=step(2.5,vA.w);
  float plate=step(.80,texture2D(tP,vU/1240.+.11).b)*(1.-step(.5,vA.w)); // single plates of another alloy
  rib=.5+.5*sin(vU.y*.42);rib=mix(1.,rib,smoothstep(9000.,2500.,dv));
  vec3 b0=vColor*(.4+pl.r)*(.35+p2.r*1.1);b0=mix(b0,vec3(dot(vColor,vec3(.4)))*vec3(1.55,1.5,1.4)*(.8+pl.r*.4),cer);b0=mix(b0,vColor*vec3(1.25,.80,.48)*(.6+pl.r*.7),max(brz,plate*.7));b0=mix(b0,vColor*vec3(.35,.38,.42)*(.25+rib),rad);
  float grime=smoothstep(.62,.3,texture2D(tP,vec2(vU.x/190.,vU.y/1500.)).a);b0*=1.-grime*.35;
- diffuseColor.rgb=b0*(1.-pl.g*.5*(1.-rad))*(1.-gl);diffuseColor.rgb*=1.-.75*smoothstep(.0,.8,vS.x);`)
+ diffuseColor.rgb=b0*(1.-pl.g*.5*(1.-rad))*(1.-gl);diffuseColor.rgb*=1.-.75*smoothstep(.0,.8,vS.x);${holes ? 'diffuseColor.rgb*=.1+.9*smoothstep(1.1,4.2,hd);if(!gl_FrontFacing)diffuseColor.rgb*=.18;' : ''}`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(mix(mix(roughness*(.45+pl.b*.95),.42,cer),.36,brz),.2,1.);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=mix(mix(metalness,.05,cer),.9,brz);')
       .replace('#include <normal_fragment_maps>', hq ? `{ // recessed seams and radiator ribs, faded out before they alias
@@ -174,9 +178,12 @@ float hexEdge(vec2 p){const vec2 s=vec2(1.,1.7320508);vec4 h=floor(vec4(p,p-vec2
   float ln=smoothstep(.026+aa,.0,ed)*(1.-smoothstep(.25,.9,aa));float wv=pow(.5+.5*sin(length(vO)*.0035-uT*1.7),6.);float fr=pow(1.-abs(dot(normal,normalize(vViewPosition))),2.5);
   totalEmissiveRadiance+=vec3(1.,.70,.32)*uLink*(1.-gl)*vS.y*(ln*(.045+.6*wv+fr*.35)+fr*.07+wv*.02);}
  float b=texture2D(tP,vU/260.+vec2(0.,uT*.003)).a*.45+texture2D(tP,vU/1100.).a*.55;float x=min(vS.x,1.);float e=smoothstep(.74-x*.26,.90-x*.22,b)*step(.01,x);
- float seam=pl.g*smoothstep(.35,.62,b+x*.12);totalEmissiveRadiance+=(mix(vec3(.55,.055,.006),vec3(2.9,.85,.16),e*e*x)*e+vec3(1.5,.24,.03)*seam*.8)*x*(1.-gl);}`);
+ float seam=pl.g*smoothstep(.35,.62,b+x*.12);totalEmissiveRadiance+=(mix(vec3(.55,.055,.006),vec3(2.9,.85,.16),e*e*x)*e+vec3(1.5,.24,.03)*seam*.8)*x*(1.-gl);}${holes ? `
+ { // torn edges glow and cool, soot and dead lights around them; seen from inside, the hull is a dark room lit by the wound
+ float near=smoothstep(1.3,3.6,hd);totalEmissiveRadiance*=.06+.94*near;if(!gl_FrontFacing)totalEmissiveRadiance*=.25;
+ float rim=smoothstep(1.75,1.,hd);totalEmissiveRadiance+=mix(vec3(1.1,.16,.02),vec3(5.,2.1,.6),rim*hot)*rim*rim*(.3+1.9*hot)*(1.+2.*smoothstep(2000.,8000.,dv))+vec3(1.,.2,.035)*pow(smoothstep(4.2,1.,hd),2.)*(gl_FrontFacing?.07+.22*hot:.3+.8*hot);}` : ''}`);
   };
-  m.customProgramCacheKey = () => (ring ? 'cer-ring' : 'cer-hull') + (hq ? 1 : 0); return m;
+  m.customProgramCacheKey = () => (ring ? 'cer-ring' : 'cer-hull') + (holes ? 'h' : '') + (hq ? 1 : 0); return m;
 }
 const END = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n';
 // Energy column: open cylinder, unit length along +Y from the origin
@@ -301,12 +308,12 @@ function wardenModel() { // tuning fork: two prongs hold the tether emitter
 }
 function carrierModel() { // long slab, open lit bays, offset tower
   const k = new Kit(), S = { solid: 1, wire: 1 };
-  k.ch = 0; k.box(330, 250, 1700, 0, 0, 0, { ...S, col: COL.hullMid }).clad(330, 250, 1700, 0, 0, 0, 420, 12, 90);
+  for (const s of [0, 1]) { k.ch = s ? 6 : 0; k.box(330, 250, 850, 0, 0, s ? 425 : -425, { ...S, col: COL.hullMid }).clad(330, 250, 850, 0, 0, s ? 425 : -425, 210, 12, 90); } // two halves, so its back can break
   k.ch = 5; k.box(560, 150, 360, 0, 20, 980, { ...S, col: COL.hullLight }).clad(560, 150, 360, 0, 20, 980, 130, 12, 70).box(420, 60, 20, 0, 20, 1165, { col: G, glow: 3 }).lamp(20, 270, 100, 1150).lamp(20, -270, 100, 1150);
   k.ch = 4; k.box(480, 330, 300, 0, 0, -960, { ...S, col: COL.hullDark }).clad(480, 330, 300, 0, 0, -960, 130, 14, 80); for (const x of [-150, 0, 150]) for (const y of [-80, 80]) k.cyl(56, 64, 70, 12, x, y, -1130, { rx: -Math.PI / 2, col: COL.hullDark }).cyl(48, 48, 12, 12, x, y, -1168, { rx: -Math.PI / 2, col: G, glow: 9, kind: 3 });
   k.ch = 1; k.box(110, 260, 300, 90, 250, -420, { ...S, col: COL.hullLight, taper: .7 }).clad(100, 240, 280, 90, 250, -420, 110, 8, 44).box(170, 40, 200, 90, 395, -400, { col: COL.hullMid }).cyl(3, 7, 260, 5, 90, 540, -420, {}).lamp(16, 90, 672, -420);
   for (const s of [-1, 1]) { k.ch = s > 0 ? 2 : 3; k.box(260, 26, 1360, s * 330, 105, -10, { ...S, col: COL.hullLight }).clad(260, 26, 1360, s * 330, 105, -10, 110, 10, 60).box(260, 26, 1360, s * 330, -105, -10, { ...S, col: COL.hullLight }).clad(260, 26, 1360, s * 330, -105, -10, 80, 10, 60); for (let i = 0; i < 9; i++) { const z = -690 + i * 170; k.box(262, 190, 22, s * 330, 0, z, { solid: 1, col: COL.hullDark }); if (i < 8) k.box(8, 130, 120, s * 206, 0, z + 85, { col: G, glow: 5 }).box(200, 5, 8, s * 340, -88, z + 40, { col: G, glow: 3 }).box(200, 5, 8, s * 340, -88, z + 130, { col: G, glow: 3 }).box(rnd(30, 60), 24, 60, s * rnd(290, 400), -74, z + 85, { col: COL.stripe }); } k.box(10, 30, 1340, s * 462, 105, -10, { col: COL.stripe, tone: 1 }); }
-  k.ch = 0; k.strip(22, [-60, 132, -800], [-60, 132, 760], 9).strip(22, [20, 132, -800], [20, 132, 760], 9).masts(8, -110, 125, 600, 60, 40, 170); k.at(0, -125, 200, Math.PI, 0, 0, () => k.masts(12, 0, 0, 0, 130, 50, 260)); for (let i = 0; i < 7; i++) k.box(90, 14, 150, -110, 130, -640 + i * 190, { mat: 3 });
+  for (const x of [-60, 20]) { k.ch = 0; k.strip(11, [x, 132, -800], [x, 132, -40], 9); k.ch = 6; k.strip(11, [x, 132, 30], [x, 132, 760], 9); } k.masts(8, -110, 125, 600, 60, 40, 170); k.at(0, -125, 200, Math.PI, 0, 0, () => k.masts(12, 0, 0, 0, 130, 50, 260)); for (let i = 0; i < 7; i++) { k.ch = i < 3 ? 0 : 6; k.box(90, 14, 150, -110, 130, -640 + i * 190, { mat: 3 }); }
   k.ch = 5; k.strip(10, [-240, 100, 830], [-240, 100, 1130], 9).strip(10, [240, 100, 830], [240, 100, 1130], 9); for (const s of [-1, 1]) { k.ch = s > 0 ? 2 : 3; k.box(12, 10, 1300, s * 462, 122, -10, { col: G, glow: 3 }).strip(16, [s * 300, 121, -660], [s * 300, 121, 640], 8); }
   return { kit: k, name: 'Carrier', size: 2400, r: 1300, weak: [[90, 300, -420, 1], [0, 0, -1170, 4]], order: [[1], [2], [3, 5]], near: true };
 }
@@ -373,20 +380,20 @@ export function createStructures(ctx) {
   const root = new THREE.Group(); scene.add(root);
 
   // ---------- Fires: one additive point cloud for all burning wounds ----------
-  const FN = 96, fires = [], fP = new Float32Array(FN * 3), fS = new Float32Array(FN * 2), fG = new THREE.BufferGeometry();
+  const FN = 128, fires = [], fP = new Float32Array(FN * 3), fS = new Float32Array(FN * 2), fG = new THREE.BufferGeometry();
   fG.setAttribute('position', new THREE.BufferAttribute(fP, 3)); fG.setAttribute('s', new THREE.BufferAttribute(fS, 2));
   const pxU = { value: 800 };
   const fM = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { h: pxU },
     vertexShader: 'attribute vec2 s;varying float k;uniform float h;void main(){vec4 p=modelViewMatrix*vec4(position,1.);k=s.y;gl_Position=projectionMatrix*p;gl_PointSize=clamp(s.x*h/max(1.,-p.z),0.,420.);if(s.y<=0.)gl_Position=vec4(2.,2.,2.,1.);}',
     fragmentShader: `varying float k;void main(){float d=length(gl_PointCoord-.5)*2.;float a=max(0.,1.-d);gl_FragColor=vec4((vec3(1.4,.34,.06)*a*a+vec3(3.,1.7,.7)*pow(a,7.))*k,1.);${END}}` });
   const fPts = new THREE.Points(fG, fM); fPts.frustumCulled = false; root.add(fPts);
-  function fire(e, x, y, z, ch, size, life, k = 1) { if (fires.length >= FN) fires.shift(); fires.push({ e, l: V(x, y, z), ch, size, life, t: 0, k, ph: R() * 9 }); }
+  function fire(e, x, y, z, ch, size, life, k = 1, keep = false) { if (fires.length >= FN) fires.splice(Math.max(0, fires.findIndex(f => !f.keep)), 1); fires.push({ keep, e, l: V(x, y, z), ch, size, life, t: 0, k, ph: R() * 9 }); }
 
   // ---------- Entities ----------
   const qa = new THREE.Quaternion(), ax = V(), wv = V();
   function entity(type, model, geo, far, wires, index, name) {
-    const uQ = { value: Array.from({ length: CH }, () => new THREE.Vector4(0, 0, 0, 1)) }, uP = { value: Array.from({ length: CH }, () => new THREE.Vector4()) }, uO = { value: Array.from({ length: CH }, () => new THREE.Vector4(0, 0, 0, 1)) }, uCharge = { value: 0 }, uLink = { value: 0 };
-    const obj = new THREE.Group(), mat = hullMat(T, shared, { uQ, uP, uO, uCharge, uLink }, false, hq), mesh = new THREE.Mesh(geo, mat); obj.add(mesh); root.add(obj); mesh.frustumCulled = true;
+    const uQ = { value: Array.from({ length: CH }, () => new THREE.Vector4(0, 0, 0, 1)) }, uP = { value: Array.from({ length: CH }, () => new THREE.Vector4()) }, uO = { value: Array.from({ length: CH }, () => new THREE.Vector4(0, 0, 0, 1)) }, uCharge = { value: 0 }, uLink = { value: 0 }, naval = type === 'carrier' || type === 'destroyer' || type === 'corvette', v4 = () => ({ value: Array.from({ length: WN }, () => new THREE.Vector4()) }), uHA = v4(), uHB = v4();
+    const obj = new THREE.Group(), mat = hullMat(T, shared, { uQ, uP, uO, uCharge, uLink, uHA, uHB }, false, hq, naval), mesh = new THREE.Mesh(geo, mat); obj.add(mesh); mat.userData.wounds = () => uHA.value.map(o => o.w); root.add(obj); mesh.frustumCulled = true;
     const wm = wireMat(); Object.assign(wm.uniforms, { uQ, uP, uO }); const wire = new THREE.LineSegments(wires, wm); wire.visible = false; wire.renderOrder = 6; wire.frustumCulled = false; obj.add(wire);
     let beam = null; if (model.beam) { const b = model.beam; beam = new THREE.Mesh(beamGeo, beamMat(shared, T.plate, b.col, b.k, b.len)); beam.scale.set(b.w, b.len, b.w); beam.position.copy(b.from); beam.rotation.x = b.rx; beam.renderOrder = 4; obj.add(beam); }
     const n = Math.max(...model.kit.solids.map(s => s.ch), ...model.kit.a.filter((_, i) => i % 4 === 0).reduce((s, c) => s.add(c), new Set())) + 1;
@@ -407,13 +414,24 @@ export function createStructures(ctx) {
       },
       setDamage(x) { if (!e.alive) return; const o = h; h = x; [.75, .5, .25].forEach((lim, i) => { if (o > lim && x <= lim) model.order[i]?.forEach((c, j) => tear(c, j * .35, .05)); }); },
       destroy(dir) {
-        if (!e.alive) return; e.alive = false; dieT = .001; h = 0; if (beam) beam.userData.off = true;
+        if (!e.alive) return; e.alive = false; dieT = .001; for (const f of fires) if (f.e === e && f.keep) { f.keep = false; f.t = 1; f.life = rnd(8, 18); } h = 0; if (beam) beam.userData.off = true;
         for (let c = 0; c < n; c++) tear(c, .1 + c / n * 1.1, .055, dir); fire(e, 0, 0, 0, 0, model.size * 1.5, 2.6, 2.2); for (let i = 0; i < 7; i++) { const c = Math.floor(R() * n), p = piv[c]; fire(e, p.x * rnd(.6, 1.1), p.y * rnd(.6, 1.1), p.z * rnd(.6, 1.1), c, model.size * rnd(.12, .3), rnd(6, 16)); }
       },
       setAnalyzed(b) { analyzed = !!b; },
-      reset() { h = 1; dieT = 0; wireA = 0; analyzed = false; e.alive = true; e.charge = 0; e.linked = e.aegis = uLink.value = 0; if (dome) dome.material.uniforms.v.value = 0; e.vel.set(0, 0, 0); obj.visible = true; for (let i = fires.length - 1; i >= 0; i--) if (fires[i].e === e) fires.splice(i, 1); ch.forEach(c => { c.off = false; c.t = c.delay = c.burn = 0; c.power = 1; c.v.set(0, 0, 0); c.q.identity(); }); uO.value.forEach(o => o.set(0, 0, 0, 1)); uQ.value.forEach(o => o.set(0, 0, 0, 1)); uP.value.forEach((o, i) => { const p = piv[i]; o.set(p.x, p.y, p.z, 0); }); if (beam) { beam.userData.off = false; beam.material.uniforms.a.value = 1; } step(0, 0); },
+      reset() { e.wounds.length = 0; e.lame = false; uHA.value.forEach(o => o.set(0, 0, 0, 0)); h = 1; dieT = 0; wireA = 0; analyzed = false; e.alive = true; e.charge = 0; e.linked = e.aegis = uLink.value = 0; if (dome) dome.material.uniforms.v.value = 0; e.vel.set(0, 0, 0); obj.visible = true; for (let i = fires.length - 1; i >= 0; i--) if (fires[i].e === e) fires.splice(i, 1); ch.forEach(c => { c.off = false; c.t = c.delay = c.burn = 0; c.power = 1; c.v.set(0, 0, 0); c.q.identity(); }); uO.value.forEach(o => o.set(0, 0, 0, 1)); uQ.value.forEach(o => o.set(0, 0, 0, 1)); uP.value.forEach((o, i) => { const p = piv[i]; o.set(p.x, p.y, p.z, 0); }); if (beam) { beam.userData.off = false; beam.material.uniforms.a.value = 1; } step(0, 0); },
       /** visual strength of the link, eased */ get linkGlow() { return uLink.value; },
-      get wrecked() { return dieT > 0; }
+      get wrecked() { return dieT > 0; }, naval, wounds: [], lame: false,
+      // The probe went through at p (world), flying along d. Cuts the hole from the plate it entered by to the plate it left by, and returns both, in the world
+      pierce(p, d) {
+        const L = model.size, qi = obj.quaternion.clone().invert(), D = d.clone().applyQuaternion(qi), m = p.clone().sub(obj.position).applyQuaternion(qi); m.addScaledVector(D, -m.dot(D)); // closest to the middle
+        m.set(clamp(m.x, -L * .05, L * .05), clamp(m.y, -L * .03, L * .03), clamp(m.z, -L * .3, L * .3)); const size = L * (type === 'carrier' ? .034 : .042), along = Math.abs(D.z) > .8;
+        if (!along) for (let i = 0; i < 6 && e.wounds.some(w => Math.abs((w.a.z + w.b.z) / 2 - m.z) < L * .11); i++) m.z = rnd(-.32, .32) * L; // never the same place twice
+        let a = null, b = null; const w0 = V(); for (let s = -L * .7; s <= L * .7; s += 6) { w0.copy(m).addScaledVector(D, s); let in_ = false; for (const q of model.kit.solids) if (sdf(q, w0) < 3) { in_ = true; break; } if (in_) { a ||= w0.clone(); b = w0.clone(); } }
+        a ||= m.clone().addScaledVector(D, -size); b ||= m.clone().addScaledVector(D, size); const i = e.wounds.length % WN, w = { a: a.clone(), b: b.clone(), t: 0, i, size }; a.addScaledVector(D, -size); b.addScaledVector(D, size); e.wounds.push(w); uHA.value[i].set(a.x, a.y, a.z, size); uHB.value[i].set(b.x, b.y, b.z, 1);
+        fire(e, w.a.x, w.a.y, w.a.z, 0, L * .1, 1e9, .8, true); fire(e, w.b.x, w.b.y, w.b.z, 0, L * .17, 1e9, 1.1, true); return { a: e.world(w.a), b: e.world(w.b) };
+      },
+      world: l => l.clone().applyQuaternion(obj.quaternion).add(obj.position),
+      flare: s => fire(e, rnd(-.03, .03) * model.size, rnd(-.03, .03) * model.size, s * model.size * .85, 0, model.size * .3, .9, 2.4)
     };
     // chunk pivots: mean vertex position, or a given spin centre
     const piv = Array.from({ length: CH }, () => V()), cn = new Array(CH).fill(0); { const { p, a } = model.kit; for (let i = 0; i < p.length; i += 3) { const c = a[i / 3 * 4]; piv[c].x += p[i]; piv[c].y += p[i + 1]; piv[c].z += p[i + 2]; cn[c]++; } piv.forEach((v, i) => cn[i] && v.divideScalar(cn[i])); }
@@ -432,9 +450,10 @@ export function createStructures(ctx) {
           o.t += dt; const f = Math.exp(-.045 * dt); o.v.multiplyScalar(f); O.x += o.v.x * dt; O.y += o.v.y * dt; O.z += o.v.z * dt;
           const a = o.w.length() * dt; if (a > 0) { qa.setFromAxisAngle(ax.copy(o.w).normalize(), a); o.q.premultiply(qa); Q.set(o.q.x, o.q.y, o.q.z, o.q.w); }
           o.burn = Math.min(1, o.t * 3) * (.2 + .8 * Math.exp(-o.t / 6)); o.power = Math.max(0, 1 - o.t * 1.6);
-        } else if (!o.off) { o.burn = h < .98 ? (1 - h) * .5 : 0; o.power = h > .8 ? 1 : .35 + h * .8; const s = spin.get(c); if (s) { qa.setFromAxisAngle(ax.set(0, 1, 0), s.y * t); o.q.copy(qa); Q.set(qa.x, qa.y, qa.z, qa.w); } }
+        } else if (!o.off) { o.burn = h < .98 ? (1 - h) * .5 : 0; o.power = e.lame ? calmQ ? .1 : Math.sin(t * 23 + c * 5) * Math.sin(t * 3.1 + c * 2 + index) > .72 ? .55 : .05 : h > .8 ? 1 : .35 + h * .8; const s = spin.get(c); if (s) { qa.setFromAxisAngle(ax.set(0, 1, 0), s.y * t); o.q.copy(qa); Q.set(qa.x, qa.y, qa.z, qa.w); } }
         P.w = o.burn; O.w = o.power;
       }
+      for (const w of e.wounds) { w.t += dt; if (w.t < 60) uHB.value[w.i].w = .2 + .8 * Math.exp(-w.t / 7); }
       wireA += ((analyzed && e.alive ? 1 : 0) - wireA) * Math.min(1, dt * 3); wire.visible = wireA > .02; wm.uniforms.a.value = wireA;
       if (beam) { const a = beam.material.uniforms.a; if (beam.userData.off) a.value = Math.max(0, a.value - dt * 1.4); beam.visible = a.value > .01; }
       const d2 = obj.position.distanceToSquared(camera.position), f = mesh.geometry === far; if (f ? d2 < (farAt * .92) ** 2 : d2 > farAt * farAt) mesh.geometry = f ? geo : far;
@@ -455,9 +474,7 @@ export function createStructures(ctx) {
   const L = 'ABCDEF', anchors = make('anchor', anchorModel, 4, i => 'Shield anchor ' + L[i]), relays = make('relay', relayModel, 3, i => 'Command relay ' + (i + 1)), [citadel] = make('citadel', citadelModel, 1, () => 'The Citadel');
   const wardens = make('warden', wardenModel, 6, i => 'Warden ' + (i + 1)), carriers = make('carrier', carrierModel, 2, i => 'Carrier ' + (i + 1)), taps = make('tap', tapModel, 3, i => 'Core tap ' + (i + 1));
   const destroyers = make('destroyer', destroyerModel, 8, i => 'Destroyer ' + (i + 1)), corvettes = make('corvette', corvetteModel, 12, i => 'Corvette ' + (i + 1)), ships = [...destroyers, ...corvettes]; // the navy moves them; they are not in `all`, which is what stays and gets guarded
-  for (const e of ships) { e.ship = true; const L = e.size;
-    e.hole = p => { const l = e.pos.clone().sub(p).negate().applyQuaternion(e.obj.quaternion.clone().invert()); fire(e, clamp(l.x, -L * .07, L * .07), clamp(l.y, -L * .07, L * .07), clamp(l.z, -L * .42, L * .42), 0, L * .16, 30, 1.3); };
-    e.flare = s => fire(e, rnd(-.03, .03) * L, rnd(-.03, .03) * L, s * L * .85, s > .02 ? 1 : 0, L * .3, .9, 2.4); }
+  for (const e of ships) { e.ship = true; }
   const all = [...anchors, ...relays, citadel, ...wardens, ...carriers, ...taps];
 
   // ---------- The ring ----------
@@ -542,7 +559,7 @@ export function createStructures(ctx) {
       for (const e of all) if (e.obj.visible) e._step(dt, t); for (const e of ships) if (e.obj.visible) e._step(dt, t); stepRing(dt);
       const al = lU.al.value, ease = (i, on) => { al[i] += ((on ? 1 : 0) - al[i]) * Math.min(1, dt * .7); }; ease(0, !collapsing); ease(1, citadel.alive); anchors.forEach((a, i) => ease(2 + i, a.alive));
       for (let i = fires.length - 1; i >= 0; i--) { const f = fires[i]; f.t += dt; if (f.t > f.life) fires.splice(i, 1); }
-      for (let i = 0; i < FN; i++) { const f = fires[i]; if (!f || !f.e.obj.visible) { fS[i * 2 + 1] = 0; continue; } f.e._chunk([f.l.x, f.l.y, f.l.z, f.ch], wv).toArray(fP, i * 3); const k = f.t / f.life, fl = calmQ ? 1 : .82 + .18 * Math.sin(t * 13 + f.ph) * Math.sin(t * 7.3 + f.ph * 2); fS[i * 2] = f.size * (.6 + .4 * Math.min(1, f.t * 4)) * fl; fS[i * 2 + 1] = f.k * (1 - k) * Math.min(1, f.t * 8); }
+      for (let i = 0; i < FN; i++) { const f = fires[i]; if (!f || !f.e.obj.visible) { fS[i * 2 + 1] = 0; continue; } f.e._chunk([f.l.x, f.l.y, f.l.z, f.ch], wv).toArray(fP, i * 3); const k = f.t / f.life, fl = calmQ ? 1 : .82 + .18 * Math.sin(t * 13 + f.ph) * Math.sin(t * 7.3 + f.ph * 2); fS[i * 2] = f.size * (.6 + .4 * Math.min(1, f.t * 4)) * fl; fS[i * 2 + 1] = f.k * (f.keep ? .62 + .38 * Math.exp(-f.t / 6) : 1 - k) * Math.min(1, f.t * 8); }
       fG.attributes.position.needsUpdate = fG.attributes.s.needsUpdate = true;
     },
     reset() {

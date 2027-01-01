@@ -43,7 +43,7 @@ export function createSurvival(g) {
     if (f.plan === 'refit') { if (!f.flag.alive || f.flag.role === 'evacuate' || f.alive >= f.size * .7 || g.stage !== 2) { f.plan = ''; f.flag = null; g.net.back(f); } return; }
     if (f.plan) { f.plan = ''; f.flag = null; return g.net.back(f); }
     if (g.stage !== 2 || f.busy > 0 || f.alive > f.size * C.battered) return;
-    const c = nearest(S.carriers.filter(c => c.alive && c.role !== 'evacuate' && count('refit', c) < 2), f.center, C.reach); if (c) { release(f); f.plan = 'refit'; f.flag = c; F.order(f, 'screen', { guard: c.pos, dist: 4000 }); }
+    const c = nearest(S.carriers.filter(c => c.alive && !c.lame && c.role !== 'evacuate' && count('refit', c) < 2), f.center, C.reach); if (c) { release(f); f.plan = 'refit'; f.flag = c; F.order(f, 'screen', { guard: c.pos, dist: 4000 }); }
   }
 
   // Lost for good: the seed is in the core, or the shield is down and nobody is left to give orders

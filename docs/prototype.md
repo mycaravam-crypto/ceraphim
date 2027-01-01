@@ -170,7 +170,11 @@ Few large warships and many small fighters (`navy.js`, numbers in `T.navy`). Fiv
 - **Reactors** take whoever is alongside. Corvettes stand by crippled ships, which puts two in one blast.
 - **Carriers** keep their distance when you come close, and each has a fighter wing over it from the alarm on.
 - **Cut off** squadrons get no new post, do not open the line and fire one ship at a time.
-- **A hit** holds for a split second inside the hull, and each ship in a strike sounds deeper than the last. They go up only once the probe is
+- **Carriers** take three strikes from the side, two if scanned or hit with Mass, one along the length. Once two thirds are gone the flight
+  deck is dead: no launches, no refits, no sailing. A lost carrier breaks up from one end to the other.
+- **Damage stays** for the whole battle. The hull shader cuts a ragged tunnel from the plate the probe entered by to the plate it left by, up to
+  four per ship. Its edges glow and cool, fire and gas come out, lights around it are dead. Crippled ships go dark, lean over and lose parts.
+- **A hit** starts at the plate and lasts the same moment for every hull, however thick, and each ship in a strike sounds deeper than the last. They go up only once the probe is
   through, in the order it hit them, while a camera beside the line watches. Any look input ends that shot. Every hull gives energy and speed.
 
 ## Network
@@ -336,7 +340,7 @@ Losing all three ends the run. Inside the planet the battle outside waits, and c
 | `nerve` | who gets frightened, runs, returns and makes a last run |
 | `counters` | power counters: earned, announced, never a full stop, and each opening is real |
 | `guide` | the opening with and without input, the marked target, the button that lights up, the reason for every stopped line, ways into the tree and back |
-| `navy` | crippled from the side, raked along the line, order of the explosions, open order, joint and broken salvoes, withdrawal, carrier escort |
+| `navy` | crippled from the side, raked along the line, order of the explosions, open order, joint and broken salvoes, withdrawal, carrier escort, lasting damage, stages of a carrier |
 | `survival` | shared contact, reports, survival plans, carriers, emergency levels, radio, the price of plating. Fixed dice, same result every time |
 
 On 31 December 2026 all of them passed. The planning pilots won in 2.7 to 4.3 minutes; naive was still flying when its run was stopped. Pilots aim much faster

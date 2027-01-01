@@ -38,6 +38,17 @@ window.navy = () => {
 
   // The reactor takes whoever is alongside
   start(); g.pos.copy(off); step(1); { const s = P(), d = s.ships.find(e => e.type === 'destroyer'), k = s.ships[0]; k.pos.copy(d.pos); k.pos.y += 700; N.sink(d); step(2); ok(!N.up(k), 'a ship beside a reactor survived it'); }
+  // Damage that does not kill stays: holes where the probe went in and out, another for every hit, and nothing heals
+  start(); g.pos.copy(off); step(1); { const d = P().ships.find(e => e.type === 'destroyer'); strike(beside(d, 9000), d); const w = d.wounds[0], n = d.wounds.length; ok(n === 1, `one strike left ${n} wounds`);
+    ok(w && Math.sign(w.a.x) !== Math.sign(w.b.x) && w.a.distanceTo(w.b) > 60, 'the hole does not go in on one side and out on the other'); step(75); ok(d.alive && d.wounds.length === 1 && d.mesh.material.userData.wounds()[0] > 0 && d.lame, 'the damage did not last'); }
+
+  // Carriers: three strikes from the side, each to be seen, or one along the length. Crippled, it launches nothing
+  const deck = () => { start(); g.stage = 2; g.alarmed = true; g.pos.set(0, 30000, 150000); g.net.alarm(); g.net.launchT = 1e9; step(2); for (const s of N.squads) for (const e of s.ships) e.pos.y += 30000; return S.carriers[0]; }, rest = () => { g.strike.wake = null; };
+  { const c = deck(); let hp = c.hp; strike(beside(c, 9000), c); rest(); ok(c.alive && !c.doomed && !c.lame && c.wounds.length === 1 && c.hp < hp, 'the first strike must wound a carrier, no more'); hp = c.hp; step(2); strike(beside(c, 9000), c); rest(); ok(c.lame && !c.doomed && c.wounds.length === 2 && c.hp < hp, 'the second strike must cripple it'); ok(c.wounds.length === 2 && Math.abs(c.wounds[0].b.z - c.wounds[1].b.z) > 60, 'two hits left one hole');
+    const at = c.pos.clone(), n = F.formations.length; S.carriers[1].alive = false; g.net.launchT = 0; step(3); ok(F.formations.length === n, 'a crippled carrier launched'); ok(c.pos.distanceTo(at) < 400, 'a crippled carrier still sails'); const pts = g.save.points; strike(beside(c, 9000), c); ok(c.doomed && c.alive, 'the third strike must sink it, after the probe is through'); step(4); ok(c.dead && !c.alive && g.save.points === pts + T.gain.carrier, 'its end did not count'); }
+  { const c = deck(), b = bow(c); strike(c.pos.clone().addScaledVector(b, 9000), c); ok(c.doomed, 'a strike along its length must break a carrier'); step(4); ok(!c.alive, 'it did not break up'); }
+  { const c = deck(); c.det = 3; strike(beside(c, 9000), c); rest(); ok(c.lame && !c.doomed, 'a scanned carrier must be crippled by one strike'); step(2); strike(beside(c, 9000), c); ok(c.doomed, 'and sunk by the second'); }
+  start(); ok([...S.ships, ...S.carriers].every(e => !e.wounds.length && !e.lame && e.mesh.material.userData.wounds().every(r => r === 0)), 'a new run still shows old damage');
   start(); ok(!N.open && S.ships.every(e => !e.doomed && !e.lame) && g.stats.warships === 0, 'a new run does not start clean'); N.clear();
   return { bad };
 };
