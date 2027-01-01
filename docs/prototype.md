@@ -350,6 +350,9 @@ It works and is tested, but no civilization uses it yet.
 - **One button.** Scan, Pulse or Strike lights up when it is what helps now: something to read, a tether or a shell, the first formation.
 - **The line explains itself.** While you plan, the words under the eye say what the line ends on or why it is stopped, and its price. The bright
   part of the energy arc is what would be left.
+- **In the Axiom, the next strike is drawn.** Its rule is new, so words were not enough. The targets carry numbers to sweep over in order, a dot shows
+  the sweep, arrows lead to what is out of view, and one sentence says what to do now. Its planes are called walls on screen.
+  A test pilot that only follows the numbers must win.
 - **A way into the tree.** With nothing picked it offers the four powers. It also opens from the pause menu and from the results, where most
   points are earned.
 

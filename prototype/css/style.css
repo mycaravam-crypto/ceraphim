@@ -243,3 +243,11 @@ noscript{position:fixed;inset:auto 20px 20px}
 
 /* The Axiom has no network and no steps to a core */
 body.axiom #net,body.axiom #steps,body.axiom #evolve,body.axiom #scan,body.axiom [data-c=scan]{display:none}
+
+/* One plain sentence on what to do now, and the numbers it speaks of */
+#how{position:absolute;top:26px;left:50%;transform:translateX(-50%);width:max-content;max-width:min(520px,44vw);padding:9px 18px;border-radius:22px;background:#07121bd9;border:1px solid #8fd0ff66;font-size:18px;font-weight:600;line-height:1.25;text-align:center;text-wrap:balance}
+#how.danger{background:#3a0f08e0;border-color:#ff9a84;color:#ffd9cf}
+#path circle.num{fill:#07121bd9}#path text.num{font-size:17px;font-weight:700;fill:#fff}
+@media (orientation:portrait){#how{top:78px;max-width:calc(100vw - 32px);font-size:17px}}
+@media (max-height:480px){#how{top:12px;font-size:15px;padding:6px 14px}}
+body.axiom #path{z-index:1}

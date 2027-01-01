@@ -124,7 +124,7 @@ def main():
                     check(False, f"{job}: {b}")
                 continue
             if job == "axiom":
-                print(f"axiom: read, it falls in {r['wise']['t']:.0f} s and {r['wise']['lines']} strikes; rushed, the probe is {r['blunt']['end'] or 'still free'} after {r['blunt']['t']:.0f} s; the plan was wrong for {r['lies']} of {r['lines']} lines, {len(r['bad'])} problems")
+                print(f"axiom: read, it falls in {r['wise']['t']:.0f} s and {r['wise']['lines']} strikes; rushed, the probe is {r['blunt']['end'] or 'still free'} after {r['blunt']['t']:.0f} s; led by the numbers {max(x['t'] for x in r['led'])} s at most; the plan was wrong for {r['lies']} of {r['lines']} lines, {len(r['bad'])} problems")
                 for b in r["bad"]:
                     check(False, "axiom: " + b)
                 continue

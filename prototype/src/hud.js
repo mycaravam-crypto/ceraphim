@@ -165,9 +165,18 @@ export function createHud() {
 
   // ---------- The strike: the line you are drawing, and the time left to draw it ----------
   const line = $('path'), TONE = { '': ICE, cost: AMBER, stop: RED, dead: '#7d919c' }; let drawn = false;
-  function drawPlan(p) {
+  // The next strike, shown on the targets: numbers to sweep over in order, a dot that does it, and an arrow at the edge for what is out of view
+  function drawWay(way) {
+    const e = $('how'); if (e.hidden !== !way) e.hidden = !way; if (!way) return ''; text(e, way.text); flag(e, 'danger', way.text.startsWith('Get out')); const l = way.pts, n = v => v.toFixed(1), B = '#8fd0ff'; let o = '', sum = 0; const seg = [];
+    for (let i = 1; i < l.length; i++) { const a = l[i - 1], b = l[i]; if (!a.front || !b.front) continue; o += `<path d="M${n(a.x)} ${n(a.y)}L${n(b.x)} ${n(b.y)}" stroke="${B}" stroke-width="2" stroke-dasharray="3 7" opacity=".8"/>`; const q = Math.hypot(b.x - a.x, b.y - a.y); seg.push([a, b, q]); sum += q; }
+    if (sum && !calm) { let t = clock / 2.2 % 1.25 * sum; for (const [a, b, q] of seg) { if (t <= q) { const k = t / q; o += `<circle cx="${n(a.x + (b.x - a.x) * k)}" cy="${n(a.y + (b.y - a.y) * k)}" r="6" fill="${B}" stroke="none"/>`; break; } t -= q; } }
+    for (const a of l) { if (a.done) continue; let { x, y } = a; if (!a.on) { const c = Math.cos(a.ang), s = Math.sin(a.ang), k = Math.min((W / 2 - 34) / Math.max(1e-3, Math.abs(c)), (H / 2 - (s < 0 ? 130 : 40)) / Math.max(1e-3, Math.abs(s)), Math.max(R + 90, Math.min(W, H) * .42)); x = W / 2 + c * k; y = H / 2 + s * k; o += `<path d="M24 -7l9 7l-9 7" stroke="${B}" stroke-width="2.5" transform="translate(${n(x)} ${n(y)}) rotate(${n(a.ang * 57.3)})"/>`; }
+      o += `<circle class="num" cx="${n(x)}" cy="${n(y)}" r="17" stroke="${B}" stroke-width="2.5"/><text class="num" x="${n(x)}" y="${n(y + 6)}" text-anchor="middle">${a.n}</text>`; }
+    return o;
+  }
+  function drawPlan(p, way) {
     if (p) for (const b of $('powers').children) { const v = p.powers[b.dataset.p]; if (b.dataset.v !== String(v)) { b.dataset.v = v; b.hidden = !v; b.setAttribute('aria-pressed', v === 3); } }
-    if (!p) { if (drawn) { line.innerHTML = ''; drawn = false; } return; } drawn = true; let o = '', last = null; const q = 2 * Math.PI * (R + 14), n = v => v.toFixed(1);
+    const w = drawWay(way); if (!p) { if (drawn || w) line.innerHTML = w; drawn = !!w; return; } drawn = true; let o = w, last = null; const q = 2 * Math.PI * (R + 14), n = v => v.toFixed(1);
     for (const a of p.offer) o += `<path d="M${n(a.x)} ${n(a.y - 6)}l6 6l-6 6l-6 -6z" stroke="${TONE[a.state]}" stroke-width="1.4"/>`;
     for (const a of p.pts) { if (!a.front) { last = null; continue; } const c = TONE[a.state]; if (last) o += `<path d="M${n(last.x)} ${n(last.y)}L${n(a.x)} ${n(a.y)}" stroke="${c}"/>`; o += `<circle cx="${n(a.x)}" cy="${n(a.y)}" r="${a.state === 'stop' ? 13 : 9}" stroke="${c}"/>`; if (a.state === 'stop') o += `<path d="M${n(a.x - 6)} ${n(a.y - 6)}l12 12m0-12l-12 12" stroke="${c}"/>`; if (a.power) o += `<circle cx="${n(a.x)}" cy="${n(a.y)}" r="4" fill="${ICE}" stroke="none"/><text x="${n(a.x + 16)}" y="${n(a.y + 5)}">${a.power}</text>`; last = a; }
     // Under the eye: what the line ends on, or why it is not white, and its price
@@ -206,7 +215,7 @@ export function createHud() {
   function update(dt, s) {
     clock += dt; const slow = (slowT -= dt) <= 0; if (slow) slowT = .1;
     band(dt);
-    if (body.dataset.screen !== 'play' || !s) { drawPlan(null); return; } drawPlan(s.plan); flag(body, 'thinking', s.plan); flag(body, 'quiet', s.quiet);
+    if (body.dataset.screen !== 'play' || !s) { drawPlan(null); return; } drawPlan(s.plan, s.quiet ? null : s.way); flag(body, 'thinking', s.plan); flag(body, 'quiet', s.quiet);
     const c = s.chain && s.chain.n > 0 ? s.chain : null, ce = $('chain'); flag(ce, 'on', c); kick = Math.max(0, kick - dt * 5);
     if (c) {
       if (c.n > chainN) kick = 1; if (c.n !== chainN) { chainN = c.n; text(ce.firstElementChild, String(c.n)); text(ce.lastElementChild, c.bonus >= .005 ? `+${Math.round(c.bonus * 100)}% speed` : 'in a row'); }

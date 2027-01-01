@@ -38,7 +38,7 @@ export function createStrike(g, k) { // k: { collide, spin, axes, drain, targets
   // why: the same in words, for the player
   let why = ''; const no = (state, text) => { why = text; return state; }, num = v => v.toLocaleString('en-US');
   function judge(x, p, q, v, i) {
-    why = ''; if (g.axiom.misses(s.chain, i, x.e)) return no('cost', 'This plane misses the world'); if (g.axiom.stops(s.chain, i, p, q)) return no('stop', 'A plane is in the way'); if (s.wall(p, q, x)) return no('stop', 'Shield wall. Come at it from behind');
+    why = ''; if (g.axiom.misses(s.chain, i, x.e)) return no('cost', 'This line misses the planet'); if (g.axiom.stops(s.chain, i, p, q)) return no('stop', 'A wall is in the way'); if (s.wall(p, q, x)) return no('stop', 'Shield wall. Come at it from behind');
     if (g.shieldUp() && !g.inside && !g.breached && crosses(p, q, WORLD.shieldR) && v < g.breach()) return no('stop', `The planet's shield breaks at ${num(g.breach())} m/s`);
     if (x.e?.type === 'tap' && !g.ig.canPrepare(x.e) && v < T.aegisBreak) return no('stop', 'Unread shaft. Scan it first');
     if (x.e?.type === 'tap' && v < (g.aegis() ? T.aegisBreak : T.tap)) return no('stop', g.aegis() ? `The Aegis holds below ${num(T.aegisBreak)} m/s` : `Too slow. The shaft needs ${num(T.tap)} m/s`);
