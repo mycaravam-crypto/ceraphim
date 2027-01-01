@@ -53,7 +53,7 @@ export function createGame(ctx, m) { // m: { P, S, F, X, post, A, H, I }
   g.reset = () => {
     ig.reset(); g.sealed3 = false; const s = g.save; apply(s.evo); P.reset(); S.reset(); F.reset(); X.reset(); X.mine.clear(); X.foe.clear(); for (const h in heard) delete heard[h]; for (let i = 0; i < 6; i++) X.beam('t' + i, null); X.beam('lance', null);
     g.pos.copy(WORLD.start); g.old.copy(g.pos); g.quat.setFromRotationMatrix(new THREE.Matrix4().lookAt(g.pos, a1.set(0, 9000, 0), a2.set(0, 1, 0))); axes(); g.vel.copy(g.fwd).multiplyScalar(1900); g.acc.set(0, 0, 0);
-    Object.assign(g, { stage: 0, time: 0, energy: T.energy, contain: 0, starved: false, boosting: false, pain: 0, freeT: 9, slow: 0, shake: 0, bank: 0, yawV: 0, pitchV: 0, sel: null, tethers: 0, tracked: 0, breachT: 0, inside: false, decoded: false, hidden: 0, shieldAt: -9, ringT: 0, holdRoom: T.holdBurst, breached: false, turned: false, chain: 0, chainT: 0, sapT: 0, aegisOn: false, echoT: 0, echoCd: 0, pulseT: 0, snapT: 0, scanE: null, lance: 0, lanceT: 20, lanceF: 0, end: null, cam: null });
+    Object.assign(g, { stage: 0, time: 0, energy: T.energy, contain: 0, starved: false, boosting: false, pain: 0, freeT: 9, slow: 0, slowK: 0, shake: 0, bank: 0, yawV: 0, pitchV: 0, sel: null, tethers: 0, tracked: 0, breachT: 0, inside: false, decoded: false, hidden: 0, shieldAt: -9, ringT: 0, holdRoom: T.holdBurst, breached: false, turned: false, chain: 0, chainT: 0, sapT: 0, aegisOn: false, echoT: 0, echoCd: 0, pulseT: 0, snapT: 0, scanE: null, lance: 0, lanceT: 20, lanceF: 0, end: null, cam: null });
     g.fall = true; g.met = 0; g.stats = { ships: 0, warships: 0, rams: 0, topHit: 0, topV: 0, missed: 0, bestPass: 0, bestChain: 0, pass: 0, passT: 0, objects: 0 }; radT = 0;
     const k = 1 + (s.level - 1) * .15; for (const e of solid) Object.assign(e, { hp: T.hp[e.type] * k, max: T.hp[e.type] * k, det: 0, imp: 0, cd: rnd(1, 4), chg: 0, burst: 0, dead: false, tether: false, sub: 0 }); for (const e of S.taps) Object.assign(e, { alive: true, det: 0, hp: 1, max: 1, imp: 0 });
     for (const c of g.clouds) c.life = 0; blasts.length = 0; strike.reset(); powers.reset(); nerve.reset(); survival.reset(); link(); for (const e of S.taps) e.aegis = 0; F.fireRate = 1; F.budget = 70 + 12 * Math.min(4, s.level); P.shield.set(4); net.reset(s); net.deploy(s.level); navy.reset();
@@ -182,7 +182,7 @@ export function createGame(ctx, m) { // m: { P, S, F, X, post, A, H, I }
   function damage(e, info) { // info.alone: relays do not help it
     const ram = info.type === 'impact', h0 = e.hp / e.max, weak = weakHit(e, info.point); e.hp -= info.amount * (linked(e) && !info.alone ? T.linked : 1) * net.mult() * (e.det === 3 ? T.analyzedMul : 1) * (weak ? T.weakMul * (has('insight') ? 1.5 : 1) : 1);
     if (e.hp > 0) { const h = e.hp / e.max; e.setDamage(h); if (Math.floor(h0 * 4) > Math.floor(h * 4)) X.explosion(info.point, ram ? 7 : 3, { ring: ram, debris: true }); return false; }
-    if (e.ship) { navy.sink(e, a3.copy(g.vel).normalize()); return true; } e.dead = true; g.stats.objects++; e.destroy(a3.copy(g.vel).normalize()); fallen(e, ram); return true;
+    if (e.naval) { navy.sink(e, a3.copy(g.vel).normalize().clone()); return true; } e.dead = true; g.stats.objects++; e.destroy(a3.copy(g.vel).normalize()); fallen(e, ram); return true;
   }
   function fallen(e, ram) {
     const p = e.pos, d = p.distanceTo(g.pos), size = { anchor: 14, relay: 11, citadel: 30, warden: 6, carrier: 10 }[e.type]; X.explosion(p, size, { ring: true, debris: true }); X.shock(p, size * 900, 1.8, COL.gold); post.flash(ram ? .5 : .2); g.shake = 1; g.energy = T.energy; g.starved = false; g.contain = Math.max(0, g.contain - 25);
@@ -199,7 +199,7 @@ export function createGame(ctx, m) { // m: { P, S, F, X, post, A, H, I }
   const ringAngle = p => Math.atan2(p.x, p.z) * 180 / Math.PI;
   function impact(e, at, v) {
     hitP.copy(at); a4.copy(g.vel).normalize(); const heavy = strike.run?.x?.p === 'mass' && strike.run.x.e === e, more = strike.force(e), E = tnt(v) * (heavy ? T.massHit : 1) * more.hit; e.imp = v > T.pierce ? 1.5 : .6;
-    if (v > 400) { g.stats.rams++; g.stats.topHit = Math.max(g.stats.topHit, v); net.see('impact', .22); a3.copy(a4).negate(); net.see('vector', net.approach.lengthSq() > .1 && a3.dot(net.approach) > .6 * net.approach.length() ? .4 : .1); net.from(a3); } if (e.ship && v > T.pierce) return navy.struck(e, hitP, v, heavy || more.hit > 1.4);
+    if (v > 400) { g.stats.rams++; g.stats.topHit = Math.max(g.stats.topHit, v); net.see('impact', .22); a3.copy(a4).negate(); net.see('vector', net.approach.lengthSq() > .1 && a3.dot(net.approach) > .6 * net.approach.length() ? .4 : .1); net.from(a3); } if (e.naval && v > T.pierce) { if (has('devour')) feed(T.devour); if (has('spall')) powers.shred(e.pos, T.spallR + e.r, T.spallMax); return navy.struck(e, hitP, v, heavy || more.hit > 1.4); }
     const relay = heavy && !more.alone && net.answered('mass', { e }) ? e.linkFrom : null, load = Math.min(E, e.max * Math.min(1, T.cap[e.type] * (heavy ? T.massCap : 1) * more.cap)), dead = damage(e, { amount: load * (relay ? 1 - T.answer.brace : 1), alone: more.alone, type: 'impact', point: hitP });
     if (relay?.alive) { const q = relay.pos.clone().setLength(relay.pos.length() + relay.r); X.shock(q, 2600, 1.2, COL.gold); X.explosion(q, 5, { debris: true }); damage(relay, { amount: Math.min(load * T.answer.brace, relay.max * T.cap.relay), type: 'brace', point: q }); } if (v > 400) { g.slow = calm ? 0 : dead ? .2 : .11; g.shake = 1; X.pierce(hitP, a4, dead ? 8 : 5); A.play('bigRam', { k: clamp(E / 165, .3, 1.3) }); H.hit('ram'); post.flash(.25); }
     if (v > T.pierce) { g.vel.multiplyScalar(g.toll(e, heavy)); if (has('devour')) feed(T.devour); if (has('spall')) powers.shred(e.pos, T.spallR + e.r, T.spallMax); if (!dead) H.say(relay ? relay.alive ? `Braced. ${relay.name} took half of it` : `Braced. It cost them ${relay.name.toLowerCase()}` : linked(e) ? 'A relay is feeding it. Cut the relay, or keep hitting.' : weakHit(e, hitP) ? 'Weak point hit' : e.det === 3 ? 'Through. Aim for the marked weak point.' : 'Through. It is still standing: scan it for weak points.', 2.2); }
@@ -210,7 +210,7 @@ export function createGame(ctx, m) { // m: { P, S, F, X, post, A, H, I }
   const formT = new Map(); let scanAsk = null;
   const mat = { anchor: 'hollow column, exposed conduit', relay: 'thin lattice', citadel: 'layered composite, open reactor throat', warden: 'tether coils under light armour', carrier: 'full hangars', destroyer: 'gun hull, reactor amidships', corvette: 'light hull, all engine', tap: 'open shaft to the mantle' };
   function targets() { // entities worth pointing at, in one shape for selection, scanning and the HUD
-    const out = []; for (const e of strategic) if (e.alive) out.push(e); for (const e of S.wardens) if (e.alive) out.push(e); for (const e of S.carriers) if (e.alive) out.push(e); for (const e of S.ships) if (e.alive && !e.doomed && e.pos.distanceTo(g.pos) < T.strikeReach) out.push(e); if (tapsOpen()) for (const e of S.taps) if (e.alive) out.push(e); return out;
+    const out = []; for (const e of strategic) if (e.alive) out.push(e); for (const e of S.wardens) if (e.alive) out.push(e); for (const e of S.carriers) if (e.alive && !e.doomed) out.push(e); for (const e of S.ships) if (e.alive && !e.doomed && e.pos.distanceTo(g.pos) < T.strikeReach) out.push(e); if (tapsOpen()) for (const e of S.taps) if (e.alive) out.push(e); return out;
   }
   const planetAng = () => { a1.copy(g.pos).negate(); const d = a1.length(); return Math.max(0, a1.angleTo(g.fwd) - Math.asin(Math.min(1, WORLD.planetR / d))); };
   function sense(dt) {
@@ -265,7 +265,7 @@ export function createGame(ctx, m) { // m: { P, S, F, X, post, A, H, I }
   F.onLeaderLost = f => { if (f.engaged) H.say('Formation leader down. They are scattering.', 2, 'good'); };
   function guns(dt) {
     const slowGun = net.knows('strafe') ? 1.45 : 1; F.fireRate = (.75 + .1 * Math.min(4, g.save.level) + (g.stage === 3 ? .15 : 0));
-    for (const e of [...strategic, ...S.carriers]) { if (!e.alive) continue; e.imp -= dt; if (e.sub > 0) { if ((e.sub -= dt) <= 0) link(); continue; } if (g.stage === 0 || g.end) continue; const d = e.pos.distanceTo(g.pos); e.cd -= dt; if (e.burst > 0 && (e.bt -= dt) <= 0) { e.burst--; e.bt = .1; a4.copy(g.pos).sub(e.pos).normalize().multiplyScalar(e.r * .5).add(e.pos); shot(a4.clone(), 1.2, T.spread * .8, T.track.gun); A.play('foe', { dist: d }); }
+    for (const e of [...strategic, ...S.carriers]) { if (!e.alive) continue; e.imp -= dt; if (e.lame || e.doomed) { e.charge = e.burst = e.chg = 0; continue; } if (e.sub > 0) { if ((e.sub -= dt) <= 0) link(); continue; } if (g.stage === 0 || g.end) continue; const d = e.pos.distanceTo(g.pos); e.cd -= dt; if (e.burst > 0 && (e.bt -= dt) <= 0) { e.burst--; e.bt = .1; a4.copy(g.pos).sub(e.pos).normalize().multiplyScalar(e.r * .5).add(e.pos); shot(a4.clone(), 1.2, T.spread * .8, T.track.gun); A.play('foe', { dist: d }); }
       if (e.chg > 0) { e.chg -= dt; g.tracked++; if (e !== S.citadel || g.lance <= 0) e.charge = 1 - e.chg; if (e.chg <= 0) { e.burst = 6; e.bt = 0; e.charge = 0; } } if (e.cd <= 0) { e.cd = T.gunGap * slowGun; if (d < T.gunReach + e.r) e.chg = .9; } }
     // Wardens: slow, but whoever comes near is held
     g.tethers = 0; S.wardens.forEach((w, i) => {
@@ -275,7 +275,7 @@ export function createGame(ctx, m) { // m: { P, S, F, X, post, A, H, I }
       const on = d < (w.tether ? T.tetherBreak : T.tetherReach) && !g.end && g.stage > 0 && !(w.stun > 0 || w.sub > 0) && !g.hidden; if (on && !w.tether) { w.wind = (w.wind || 0) + dt; w.charge = Math.min(1, w.wind); if (w.wind > 1) { w.tether = true; A.play('tether'); H.say('Tethered. Kill the warden, pulse, or outrun it.', 2.6, 'danger'); g.radio('warden', 40); } } else if (!on) { if (w.tether) A.play('tetherBreak'); w.tether = false; w.wind = 0; w.charge = 0; }
       if (w.tether) { g.tethers++; hold(T.tetherHold * dt, true); X.beam('t' + i, { from: w.muzzle || w.pos, to: a4.copy(g.pos).addScaledVector(g.up, -8).clone(), width: 12, color: COL.amber, alpha: .75 }); } else if (w.wind > 0) X.beam('t' + i, { from: w.muzzle || w.pos, to: a4.copy(g.pos).addScaledVector(g.up, -8).clone(), width: 3, color: COL.danger, alpha: .3 * w.wind }); else X.beam('t' + i, null);
     });
-    for (const c of S.carriers) if (c.alive) { const v = navy.standoff(c, a1) ? T.navy.flight : survival.course(c, a1); if (a1.length() > 6000) c.pos.addScaledVector(a1.normalize(), v * dt); }
+    for (const c of S.carriers) if (c.alive && !c.lame && !c.doomed) { const v = navy.standoff(c, a1) ? T.navy.flight : survival.course(c, a1); if (a1.length() > 6000) c.pos.addScaledVector(a1.normalize(), v * dt); }
     // A closed shell holds the probe too
     let shell = false; for (const f of F.formations) if (f.shell && f.alive > g.unit * .4 && f.state === 'closed' && f.center.distanceTo(g.pos) < f.radius) shell = true; g.shellOn = shell; if (shell) hold(T.shellHold * dt, true);
     lanceStep(dt, slowGun);
@@ -315,7 +315,7 @@ export function createGame(ctx, m) { // m: { P, S, F, X, post, A, H, I }
     if (g.stage > 1 && g.vel.length() > 6000) g.radio('fast'); g.aliveFrac = F.aliveCount / ctx.q.ships;
     g.smooth = (g.smooth || 0) + ((g.trackedNow ? Math.min(6, g.trackedNow) : 0) - (g.smooth || 0)) * Math.min(1, dt * 4);
   };
-  g.has = has; const powers = createPowers(g, ctx.scene), strike = createStrike(g, { collide, spin, axes, drain, targets, speed: topOver }), nerve = g.nerve = createNerve(g, { hold }), survival = g.survival = createSurvival(g), navy = g.navy = createNavy(g, { shot, feed });
+  g.has = has; const powers = createPowers(g, ctx.scene), strike = createStrike(g, { collide, spin, axes, drain, targets, speed: topOver }), nerve = g.nerve = createNerve(g, { hold }), survival = g.survival = createSurvival(g), navy = g.navy = createNavy(g, { shot, feed, fallen });
   g.targets = targets; g.sealed = sealed; g.has = has; g.hiddenByPlanet = hiddenByPlanet; g.planetAng = planetAng;
   g.threat = () => net.alert;
 

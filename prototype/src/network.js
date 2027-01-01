@@ -127,7 +127,7 @@ export function createNetwork(g) { // g: the game object, see game.js
   N.command = dt => {
     const F = g.F, S = g.S; for (const f of F.formations) if (f.busy > 0) f.busy -= dt;
     if (g.stage === 2 || g.stage === 3) {                               // carriers refill the lattice while they live
-      if ((N.launchT -= dt) <= 0) { N.launchT = T.launchGap / (1 + .15 * (g.save.level - 1)); for (const c of S.carriers) if (c.alive && c.role === 'reinforce' && !(c.sub > 0) && F.aliveCount < g.q.ships - g.unit * 2) { if (g.survival.refit(c)) continue; const e = N.target(); add(g.unit, c.pos, 'swarm', 'reserve', 'screen', e.pos, 1100, e.pos, ['dart', 'bulwark', 'dart', 'sapper'][N.wave++ % 4]); } }
+      if ((N.launchT -= dt) <= 0) { N.launchT = T.launchGap / (1 + .15 * (g.save.level - 1)); for (const c of S.carriers) if (c.alive && !c.lame && !c.doomed && c.role === 'reinforce' && !(c.sub > 0) && F.aliveCount < g.q.ships - g.unit * 2) { if (g.survival.refit(c)) continue; const e = N.target(); add(g.unit, c.pos, 'swarm', 'reserve', 'screen', e.pos, 1100, e.pos, ['dart', 'bulwark', 'dart', 'sapper'][N.wave++ % 4]); } }
     }
     if ((N.thinkT -= dt) > 0) return; N.thinkT = .7;
     if (g.stage === 0 || g.ig.phase === 'escape') return;

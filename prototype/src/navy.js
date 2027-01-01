@@ -15,15 +15,16 @@ const SQUADS = [['picket', 2, 4], ['home', 2, 2], ['home', 2, 2], ['carrier', 1,
 
 export function createNavy(g, k) { // k: { shot, feed } from game.js
   const { S, F, X, A, H } = g, C = T.navy, doom = [], squads = [];
-  const N = { squads, line: 0, best: 0, sunk: 0, open: false, doom }; let raked = 0, thinkT = 0, told = {};
+  const marks = [], late = []; const N = { squads, line: 0, best: 0, sunk: 0, open: false, doom }; let raked = 0, thinkT = 0, told = {};
   { let d = 0, v = 0; for (const [role, nd, nc] of SQUADS) { const D = S.destroyers.slice(d, d += nd), K = S.corvettes.slice(v, v += nc), h = K.length >> 1, s = { role, ships: [...K.slice(0, h), ...D, ...K.slice(h)], center: V(), axis: V(0, 0, 1), region: 0 }; s.ships.forEach(e => { e.squad = s; }); squads.push(s); } }
-  const up = e => e.alive && !e.doomed, able = e => up(e) && !e.lame, big = e => e.type === 'destroyer';
+  const up = e => e.alive && !e.doomed, able = e => up(e) && !e.lame, big = e => e.type !== 'corvette', flat = e => e.type === 'carrier';
   const bow = (e, out) => out.set(0, 0, 1).applyQuaternion(e.obj.quaternion), linked = s => g.net.linked(s), say = (key, text, kind, every = 30) => { if (g.time - (told[key] ?? -99) < every) return; told[key] = g.time; H.say(text, 3, kind); };
   const nearRelay = p => S.relays.reduce((x, y) => x.pos.distanceTo(p) <= y.pos.distanceTo(p) ? x : y).index;
   const seen = s => s.believed;
 
   // ---------- Where they stand when the run begins ----------
   N.reset = () => {
+    for (const e of S.carriers) Object.assign(e, { doomed: false, lame: false, list: 0, wob: V(), tactic: '' }); marks.length = late.length = 0;
     doom.length = 0; N.line = N.best = N.sunk = raked = 0; N.open = false; thinkT = 0; told = {}; const dir = WORLD.start.clone().normalize(); let homes = 0, groups = 0;
     for (const s of squads) {
       Object.assign(s, { mode: 'line', guard: null, cd: 4 + Math.random() * 5, chg: 0, believed: WORLD.start.clone(), coverT: 0, cover: null, paid: false, on: true, size: s.ships.length });
@@ -100,45 +101,70 @@ export function createNavy(g, k) { // k: { shot, feed } from game.js
 
   // ---------- Hits ----------
   // The reactor runs along the spine. Bow to stern a strike always finds it; from the side only if you have scanned the ship first
+  const bite = (e, heavy) => heavy || e.det === 3 ? .67 : .34; // of a carrier, by one strike from the side: three do it, two if scanned
   N.rakes = (e, d) => Math.abs(bow(e, a).dot(d)) > C.rake;
-  N.kills = (e, d, heavy) => !big(e) || e.lame || heavy || e.det === 3 || N.rakes(e, d);
+  N.kills = (e, d, heavy) => flat(e) ? N.rakes(e, d) || e.hp / e.max < bite(e, heavy) + .02 : !big(e) || e.lame || heavy || e.det === 3 || N.rakes(e, d);
   N.struck = (e, at, v, heavy) => {
-    const d = c.copy(g.vel).normalize().clone(), along = N.rakes(e, d), kill = N.kills(e, d, heavy); N.line++; N.best = Math.max(N.best, N.line);
-    X.pierce(at, d, big(e) ? 3.4 : 2.2); A.play('crack', { k: Math.min(1, .25 + N.line * .15) }); H.hit('ram'); g.shake = Math.min(1, .35 + N.line * .1); if (!calm) g.slow = big(e) ? .1 : .06; // a split second inside the hull
-    g.vel.multiplyScalar(T.toll[e.type]); k.feed(C.feed[e.type]); g.contain = Math.max(0, g.contain - C.relief[e.type]); g.chain += C.chain; g.chainT = T.chainTime; g.stats.bestChain = Math.max(g.stats.bestChain, g.chain); e.hole(at); const to = a.copy(at).addScaledVector(d, e.size * .12); e.hole(to);
-    if (kill) { if (along && big(e)) raked++; return sink(e, d); } cripple(e, d); say('across', 'Crippled, not dead. Strike along the hull, or scan for the reactor', '', 25);
+    const d = g.vel.clone().normalize(), along = N.rakes(e, d), kill = N.kills(e, d, heavy), w = e.pierce(at, d), thick = w.a.distanceTo(w.b), hold = C.hold[e.type]; N.line++; N.best = Math.max(N.best, N.line);
+    // Time catches at the plate, not before it, and lets go at the far side: every hull takes the same moment, however thick it is
+    g.strike.meet(w.a); if (!calm) { g.slow = hold; g.slowK = Math.min(.25, Math.max(.008, (thick + e.size * .12) / Math.max(v * hold, 1))); }
+    X.pierce(w.a, d, flat(e) ? 4.6 : big(e) ? 3.2 : 2.2); X.burst(w.b, { n: flat(e) ? 90 : 55, dir: d, spread: .3, speed: e.size * 3.2, size: 9 + e.size * .012, life: 1.5, color: COL.gold, gain: 5, drag: 1.1 }); X.flash(w.b, e.size * .22, .5, COL.ice, 3);
+    A.play('crack', { k: Math.min(1, (flat(e) ? .6 : .25) + N.line * .15) }); H.hit('ram'); g.shake = Math.min(1, (flat(e) ? .7 : .35) + N.line * .1); if (g.I.touch && !calm) try { navigator.vibrate?.(flat(e) ? 45 : big(e) ? 28 : 15); } catch (x) {}
+    g.vel.multiplyScalar(flat(e) ? g.toll(e, heavy) : T.toll[e.type]); k.feed(C.feed[e.type]); g.contain = Math.max(0, g.contain - C.relief[e.type]); g.chain += C.chain; g.chainT = T.chainTime; g.stats.bestChain = Math.max(g.stats.bestChain, g.chain); e.vel.addScaledVector(d, flat(e) ? 25 : 45);
+    if (kill) { if (along && big(e)) raked++; return sink(e, d); } if (flat(e)) return maul(e, d, heavy); cripple(e, d); say('across', 'Crippled, not dead. Strike along the hull, or scan for the reactor', '', 25);
   };
-  function cripple(e, d) { e.lame = true; e.charge = 0; e.burst = 0; e.hp = e.max * .4; e.setDamage(.45); e.tactic = 'Crippled'; e.vel.addScaledVector(d, 60); e.wob.randomDirection().multiplyScalar(.06); g.radio('crippled', 50); }
-  function sink(e, d, t = 99) { if (!up(e)) return; e.doomed = true; e.charge = 0; e.burst = 0; e.tactic = ''; e.hp = 0; g.stats.warships++; N.sunk++; e.vel.addScaledVector(d, 50); doom.push({ e, d: d.clone(), t, b: 0, n: 0 }); if (g.scanE === e) g.scanE = null; }
+  // Still flying, or what passes for it. What the hit did stays to be seen: the hole, the fire in it, dead lights, parts missing, a list
+  function maul(e, d, heavy) {
+    e.hp = Math.max(1, e.hp - e.max * bite(e, heavy)); e.setDamage(e.hp / e.max); e.list += .16; e.wob.copy(bow(e, a)).multiplyScalar(d.dot(UP) < 0 ? -.05 : .05); marks.push(e);
+    if (e.hp / e.max > .4) return say('deck', 'Through the carrier, and it still flies. Strike along the hull to break it', '', 20); e.lame = true; e.charge = 0; H.say('Flight deck gone. It launches nothing more', 3, 'good'); g.radio('deck', 50);
+  }
+  function cripple(e, d) { marks.push(e); e.lame = true; e.charge = 0; e.burst = 0; e.hp = e.max * .4; e.setDamage(.45); e.tactic = 'Crippled'; e.vel.addScaledVector(d, 60); e.wob.randomDirection().multiplyScalar(.06); g.radio('crippled', 50); }
+  function sink(e, d, t = 99) { if (!up(e)) return; e.doomed = true; e.charge = 0; e.burst = 0; e.tactic = ''; e.hp = 0; e.chg = 0; g.stats.warships++; N.sunk++; e.vel.addScaledVector(d, 50); doom.push({ e, d: d.clone(), t, b: 0, n: 0 }); if (g.scanE === e) g.scanE = null; }
   N.sink = (e, d) => sink(e, d || b.set(0, 0, 1), .3); // by anything but a strike: a gravity well, say
   // Ships the last strike went through and that have not gone up yet, for the camera that looks back
-  N.wake = out => { let n = 0; out.set(0, 0, 0); for (const o of doom) if (o.t > 90) { out.add(o.e.pos); n++; } if (n) out.divideScalar(n); return n; };
+  N.wake = out => { let n = 0; out.set(0, 0, 0); if (marks.length && !doom.some(o => o.t > 90)) { out.copy(marks[marks.length - 1].pos); return 1; } for (const o of doom) if (o.t > 90) { out.add(o.e.pos); n++; } if (n) out.divideScalar(n); return n; };
 
   // A place to watch them from: beside the line and past its end, so that they stand one behind the other. Null for a single small ship
+  function look(e) { // one ship that lives: close, at the side where the light falls on the wound
+    const w = e.wounds[e.wounds.length - 1]; if (!w) return null; const A = e.world(w.a), B = e.world(w.b), out = B.clone().sub(A).normalize(); if (out.dot(SUN) < -.1) out.negate(); const p = (out.dot(c.copy(B).sub(A)) > 0 ? B : A).clone(), L = e.size;
+    const pos = p.clone().addScaledVector(out, L * .62).addScaledVector(bow(e, V()), L * .42).addScaledVector(UP, L * .2); return pos.length() < WORLD.planetR + 2000 ? null : { pos, look: p.lerp(e.pos, .35), mark: true };
+  }
   N.shot = () => {
-    const l = doom.filter(o => o.t > 90).map(o => o.e); if (!l.length || l.length < 2 && !big(l[0])) return null; const p = l[0].pos, z = l[l.length - 1].pos, mid = p.clone().add(z).multiplyScalar(.5), way = z.clone().sub(p), L = Math.max(way.length(), 1100);
+    const l = doom.filter(o => o.t > 90).map(o => o.e); if (!l.length && marks.length) return look(marks[marks.length - 1]); if (!l.length || l.length < 2 && !big(l[0])) return null; const p = l[0].pos, z = l[l.length - 1].pos, mid = p.clone().add(z).multiplyScalar(.5), way = z.clone().sub(p), L = Math.max(way.length(), 1100, ...l.map(e => e.size * 2.4));
     if (way.length() < 300) bow(l[0], way); way.normalize(); const side = way.clone().cross(UP); if (side.lengthSq() < .05) side.set(1, 0, 0); side.normalize(); const best = [1, -1].map(s => z.clone().addScaledVector(way, L * .16 + 500).addScaledVector(side, s * (L * .22 + 750)).addScaledVector(UP, L * .06 + 220)).sort((x, y) => y.dot(SUN) - x.dot(SUN))[0];
-    return best.length() < WORLD.planetR + 2000 ? null : { pos: best, look: mid.lerp(z, .45) };
+    return best.length() < WORLD.planetR + 2000 ? null : { pos: best, look: mid.lerp(z, .45), deck: l.some(flat) };
   };
   // First the silence, then light runs along the hull, then it breaks in two. In the order you hit them
   function burn(dt) {
-    if (g.strike.run) return; let i = 0; for (const o of doom) if (o.t > 90) o.t = C.fuse + i++ * C.gap2;
+    if (g.strike.run) return; let i = 0, t = C.fuse; for (const o of doom) if (o.t > 90) { if (flat(o.e)) t += C.deckFuse; o.t = t; t += C.gap2; i++; }
+    if (marks.length) { A.play('groan', { dist: marks[0].pos.distanceTo(g.pos) }); marks.length = 0; if (!i) N.line = 0; }
+    for (let j = late.length - 1; j >= 0; j--) { const o = late[j]; if ((o.t -= dt) > 0) continue; late.splice(j, 1); X.explosion(o.p, o.k, { ring: o.k > 5, debris: true }); A.play('explode', { k: 1.6, dist: o.p.distanceTo(g.pos) }); }
     if (i) { if (i > 1) H.say(`${i} warships in one strike`, 2.6, 'good'); N.line = 0; }
     for (let j = 0; j < doom.length; j++) {
-      const o = doom[j], e = o.e; o.t -= dt; if (o.t < C.run && (o.b -= dt) <= 0) { o.b = C.run / 7; const s = o.n++ / 6 - .5; e.flare(s); }
+      const o = doom[j], e = o.e, run = flat(e) ? C.run + C.deckFuse : C.run; o.t -= dt; if (o.t < run && (o.b -= dt) <= 0) { o.b = run / 7; const s = o.n++ / 6 - .5; e.flare(s); }
       if (o.t > 0) continue; doom.splice(j--, 1); blow(o);
     }
     if (!doom.length && raked > 1 && !N.open && g.relaysUp()) { N.open = true; g.radio('interval', 0, true); H.say('They open the interval. No more neat lines, but no more joint salvoes', 3.6); } if (!doom.length) raked = 0;
   }
   function blow(o) {
-    const e = o.e, p = e.pos, D = big(e), d = p.distanceTo(g.pos); e.destroy(o.d); X.explosion(p, D ? 5.5 : 3.2, { ring: true, debris: true }); X.shock(p, D ? C.blast : C.blast * .5, 1.3, COL.gold); A.play('explode', { k: D ? 2.2 : 1.3, dist: d }); if (d < 9000) g.shake = Math.max(g.shake, D ? .45 : .25);
+    const e = o.e, p = e.pos, D = big(e), d = p.distanceTo(g.pos); if (flat(e)) { // a carrier dies from one end to the other
+      e.dead = true; e.destroy(o.d); k.fallen(e, d < 20000); const f = bow(e, V()); for (let j = 0; j < 6; j++) late.push({ t: .12 + j * .2, k: j === 5 ? 7 : 3.5, p: p.clone().addScaledVector(f, (j / 5 - .5) * e.size * .8).add(V().randomDirection().multiplyScalar(120)) });
+    } else { e.destroy(o.d); X.explosion(p, D ? 5.5 : 3.2, { ring: true, debris: true }); X.shock(p, D ? C.blast : C.blast * .5, 1.3, COL.gold); A.play('explode', { k: D ? 2.2 : 1.3, dist: d }); if (d < 9000) g.shake = Math.max(g.shake, D ? .45 : .25); }
     F.within(p, C.blast * (D ? .8 : .45), i => F.kill(i, a.randomDirection().multiplyScalar(900), 'wave')); for (const f of F.formations) if (f.alive && f.center.distanceTo(p) < T.nerve.sight) g.nerve.frighten(f, D ? C.fear : C.fear * .5);
-    if (D) for (const s of squads) for (const n of s.ships) if (up(n) && n !== e && n.pos.distanceTo(p) < C.blast) { b.copy(n.pos).sub(p).normalize(); if (big(n) && !n.lame) cripple(n, b); else sink(n, b, .35); raked++; } // the reactor takes whoever is alongside
-    const s = e.squad; if (!s.paid && !s.ships.some(up)) { s.paid = true; g.save.points += T.gain.squadron; H.say('Squadron destroyed', 2.6, 'good'); } g.radio(D ? 'dd' : 'hull', 60);
+    if (D) for (const s of squads) for (const n of s.ships) if (up(n) && n !== e && n.pos.distanceTo(p) < C.blast * (flat(e) ? 1.7 : 1)) { b.copy(n.pos).sub(p).normalize(); if (big(n) && !n.lame) cripple(n, b); else sink(n, b, .35); raked++; } // the reactor takes whoever is alongside
+    const s = e.squad; if (!s) return; if (!s.paid && !s.ships.some(up)) { s.paid = true; g.save.points += T.gain.squadron; H.say('Squadron destroyed', 2.6, 'good'); } g.radio(D ? 'dd' : 'hull', 60);
   }
 
+  // Gas and fire out of the holes, as long as somebody is near enough to see it
+  let ventT = 0; function vent(dt) {
+    if ((ventT -= dt) > 0) return; ventT = .09; for (const e of hurt) { if (!e.alive || !e.wounds.length || e.pos.distanceTo(g.pos) > 16000) continue;
+      const w = e.wounds[Math.random() * e.wounds.length | 0], out = Math.random() < .35, p = e.world(out ? w.a : w.b), d = e.world(out ? w.b : w.a).sub(p).negate().normalize(); X.burst(p, { n: w.t < 6 ? 5 : 2, dir: d, spread: .3, speed: e.size * (w.t < 6 ? .5 : .24), size: e.size * .012, life: 1.5, gain: w.t < 6 ? 3.4 : 1.8, drag: .6, color: w.t < 6 ? COL.gold : COL.ember }); }
+  }
+  const hurt = [...S.carriers, ...S.ships];
   N.update = dt => {
-    burn(dt); const think = (thinkT -= dt) <= 0; if (think) thinkT = .7;
+    burn(dt); vent(dt);
+    for (const e of S.carriers) if (e.alive) { if (e.list > 0) { const r = Math.min(e.list, dt * .05); e.list -= r; e.obj.quaternion.premultiply(q.setFromAxisAngle(bow(e, a), r)); } if (e.lame || e.doomed) { e.vel.multiplyScalar(Math.exp(-.12 * dt)); e.pos.addScaledVector(e.vel, dt); } } // it leans over, and stays that way
+    const think = (thinkT -= dt) <= 0; if (think) thinkT = .7;
     for (const s of squads) { if (!s.on) continue; if (s.coverT > 0) s.coverT -= dt; if (think) command(s); guns(s, dt); for (const e of s.ships) sail(e, dt); if (s.mode === 'line' && !s.carrier && g.stage && s.center.distanceTo(g.pos) < 22000 && s.ships.filter(able).length > 2) { if (!N.open) say('line', 'Battle line. Strike it from the end, bow to stern', '', 999); } }
   };
   // A carrier keeps its distance: writes the way into out if the probe is too close, and returns whether it does

@@ -49,8 +49,8 @@ export const T = {
   navy: { picketAt: 103000, standOff: 9000, gap: 1350, openGap: 1.9, stagger: 1100,       // where the picket waits; how far before its post a line stands; between ships
     speed: { destroyer: 420, corvette: 760 }, accel: { destroyer: 90, corvette: 190 }, turn: { destroyer: .28, corvette: .6 },
     reach: 15000, charge: 2.6, rounds: 4, salvoGap: 9, corvetteReach: 8000, corvetteGap: 5, coverTime: 14, standoff: 30000, flight: 480, // flight: speed of a carrier keeping its distance
-    rake: .75, blast: 1250, fuse: .4, gap2: .24, run: .34,                                // how close to bow-to-stern counts; reach of a reactor; silence, then one after another, light along the hull
-    feed: { destroyer: 14, corvette: 8 }, relief: { destroyer: 8, corvette: 4 }, chain: 6, fear: .12 },
+    rake: .75, blast: 1250, fuse: .4, gap2: .24, run: .34, deckFuse: .7, hold: { carrier: .2, destroyer: .13, corvette: .07 },                                // how close to bow-to-stern counts; reach of a reactor; silence, then one after another, light along the hull
+    feed: { carrier: 20, destroyer: 14, corvette: 8 }, relief: { carrier: 10, destroyer: 8, corvette: 4 }, chain: 6, fear: .12 },
   // Who hears whom, and what the ones cut off do. m unless noted
   net: { relaySight: 70000, citadelSight: 95000,   // how far a relay and the Citadel see the probe; everyone else: sight, below
     local: 14000, flagship: .8,                                  // how near a relay, carrier or Citadel links a formation; coordination under a carrier or the Citadel
@@ -144,6 +144,7 @@ export const LINES = {
   salvo: ['Destroyer lead', 'All ships, on my mark. Fire together or not at all.'],
   fallback: ['Destroyer lead', 'We cannot hold here. Next line. Somebody cover us.'],
   interval: ['Compact Fleet', 'It goes down the line. Open the interval. Never stand in a row again.'],
+  deck: ['Carrier bridge', 'Flight deck is open to space. We cannot launch. We cannot land anyone.'],
   crippled: ['Destroyer lead', 'Engines gone. We are drifting. Stay clear of us.'],
   dd: ['Compact Fleet', 'It went in at the bow and came out at the stern.'],
   hull: ['Corvette crew', 'There is a hole in us. I can see stars through it.'],
