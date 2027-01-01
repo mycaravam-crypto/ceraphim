@@ -125,7 +125,7 @@ Five more large nodes sit on the borders and reward a mix: Bow wave (Propulsion 
 | Neutron body | free Mass on every target | 20% strike speed, half the flying speed |
 | Single point | three times the force on a structure, relays do not protect it | one target per strike |
 | Open wound | a dash leaves a gravity well behind | half the strike range |
-| Standing field | free pulse, twice as often | targets cost double |
+| Standing field | free pulse, twice as often | targets cost double, breaking a ship with the pulse still costs 24 |
 | Instinct | targets cost a third | thinking hardly slows the battle |
 | Endless thought | no time limit while thinking | 4 energy a second |
 | Puppeteer | every formation on the line is turned, free | 40% softer on structures, shorter turns |

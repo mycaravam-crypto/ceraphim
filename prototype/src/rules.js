@@ -7,7 +7,7 @@ export const T = {
   grip: 6, turnMax: 4.6,                                        // turnMax: fastest look, rad/s
   free: { acc: 1500, top: 5000 },                               // flight assist off: pure momentum
   mass: 2000,                                                   // kg
-  energy: 100, regen: 13, scanCost: 8, pulseCost: 24,
+  energy: 100, regen: 13, scanCost: 8, pulseCost: 24, finishCost: 24,
   restart: 24,                                                  // energy needed to leave starvation
   pulseR: 2700, pulseGap: 3, returned: 14,                                 // returned: t of TNT a round does to a warship once a pulse has sent it back
   pierce: 2500, ramShip: 1100, shock: 270,                                 // above these the probe goes straight through

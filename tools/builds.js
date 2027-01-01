@@ -36,6 +36,10 @@ window.builds = () => {
   { stage('exhale'); const w = g.wave; let n = 0; const p = g.X.pulse; g.X.pulse = (...a) => { n++; p(...a); }; strike(row(2)); g.X.pulse = p; ok(n === 1, 'exhale: no pulse after a strike'); }
   { stage('wound'); s.hold(); s.go(); ok(g.powers.wells.length === 1, 'wound: a dash leaves no well'); step(1); }
   { stage('standing'); ok(T.pulseCost === 0 && T.strikeCost === 14 && T.pulseGap === 1.5, 'standing: rules'); }
+  { // Breaking a damaged ship has the same price in every build. A pulse that breaks nothing stays free under Standing field, and without the energy it breaks nothing
+    const net = (type, e0, ...ids) => { stage(...ids); T.regen = 0; const e = (type === 'carrier' ? S.carriers : S.ships).find(x => x.type === type); e.alive = e.obj.visible = true; e.pos.set(0, 0, 148000); e.pierce(e.pos, new V(1, 0, 0)); g.pulseT = 0; g.energy = e0; const c = g.cue(); g.act('pulse'); return { d: g.energy - e0, broke: !!e.doomed, lit: c === 'pulse' }; };
+    for (const [type, want] of [['destroyer', -10], ['carrier', -4]]) for (const ids of [[], ['exhale'], ['crush'], ['standing']]) { const r = net(type, 60, ...ids); ok(r.broke && r.lit && Math.abs(r.d - want) < .01, `${ids[0] || 'no node'}: breaking a ${type} changes energy by ${r.d.toFixed(1)}, not ${want}`); }
+    const low = net('destroyer', 20, 'standing'); ok(!low.broke && !low.lit && low.d === 0 && g.pulseT > 0, 'standing: a pulse without the energy must go off free and break nothing'); stage('standing'); g.energy = 50; T.regen = 0; g.act('pulse'); ok(g.energy === 50 && g.pulseT > 0, 'standing: a pulse that breaks nothing is not free'); }
   { const cost = (...ids) => { stage(...ids); T.regen = 0; T.strikeHarvest = 0; const f = put(0, 0, 141000); g.powers.open(f.center.clone()); step(.1); const e = g.energy; strike([f]); return e - g.energy; }; ok(cost() > 6 && cost('orbit') < 1, 'orbit: held formations still cost energy'); }
   // Cognition
   { stage('shared'); const a = S.anchors; for (const e of a) e.det = 2; near(a[1]); G.aim(a[1].pos); step(.1); g.act('scan'); step(2); ok(a.every(e => e.det === 3), 'shared: the others are not analyzed'); }
