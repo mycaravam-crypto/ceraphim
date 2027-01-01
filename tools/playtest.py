@@ -119,7 +119,7 @@ def main():
                 check(r["states"][:4] == ["gather", "run", "break", "gather"], "attack: a strike must gather, run, break and gather again")
                 continue
             if job in ("network", "guide", "navy"):
-                print(f"{job}: {len(r['bad'])} problems")
+                print(f"{job}: {len(r['bad'])} problems" + (f"; led by the numbers, the first anchor falls after {min(x['t'] for x in r['led'])} to {max(x['t'] for x in r['led'])} s" if 'led' in r else ''))
                 for b in r["bad"]:
                     check(False, f"{job}: {b}")
                 continue

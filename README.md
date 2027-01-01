@@ -55,6 +55,7 @@ Everything is in `prototype/src/`, as plain ES modules:
 | `fleet.js`, `network.js`, `nerve.js`, `survival.js` | ships and formations; who knows what and how the enemy learns; how it fears; what it does when cut off or losing |
 | `axiom.js`, `flat.js`, `cut.js` | the second civilization; the foil that flattens its world; the Cut, kept for a later one |
 | `ignition.js` | Core Ignition, the way this planet ends |
+| `way.js` | what a newcomer is told to do next |
 | `planet.js`, `structures.js`, `probe.js`, `fx.js`, `post.js`, `hud.js`, `audio.js` | what you see and hear |
 
 `archive/` holds the original 0.1 prototype, when the game was called Null Vector.

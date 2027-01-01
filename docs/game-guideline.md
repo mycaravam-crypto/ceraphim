@@ -197,7 +197,7 @@ Not every world should be solved by shooting one central reactor. Civilizations 
 
 Planetary destruction is not one ultimate weapon with different visual effects. The probe should eventually possess several fundamentally different ways to end a world. Each method expresses a different physical principle, creates a different spectacle and asks the player to solve a different encounter problem.
 
-The arsenal is a long-term progression space, not a requirement to build ten planet-killers in the first slice.
+The arsenal is a long-term progression space, not a requirement to build every planet-killer in the first slice.
 
 | Method | Principle | Destruction identity | Gameplay character |
 |---|---|---|---|
