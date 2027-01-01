@@ -111,12 +111,12 @@ export function createNavy(g, k) { // k: { shot, feed } from game.js
     X.pierce(w.a, d, flat(e) ? 4.6 : big(e) ? 3.2 : 2.2); X.burst(w.b, { n: flat(e) ? 90 : 55, dir: d, spread: .3, speed: e.size * 3.2, size: 9 + e.size * .012, life: 1.5, color: COL.gold, gain: 5, drag: 1.1 }); X.flash(w.b, e.size * .22, .5, COL.ice, 3);
     A.play('crack', { k: Math.min(1, (flat(e) ? .6 : .25) + N.line * .15) }); H.hit('ram'); g.shake = Math.min(1, (flat(e) ? .7 : .35) + N.line * .1); if (g.I.touch && !calm) try { navigator.vibrate?.(flat(e) ? 45 : big(e) ? 28 : 15); } catch (x) {}
     g.vel.multiplyScalar(flat(e) ? g.toll(e, heavy) : T.toll[e.type]); k.feed(C.feed[e.type]); g.contain = Math.max(0, g.contain - C.relief[e.type]); g.chain += C.chain; g.chainT = T.chainTime; g.stats.bestChain = Math.max(g.stats.bestChain, g.chain); e.vel.addScaledVector(d, flat(e) ? 25 : 45);
-    if (kill) { if (along && big(e)) raked++; return sink(e, d); } if (flat(e)) return maul(e, d, heavy); cripple(e, d); say('across', 'Crippled, not dead. Strike along the hull, or scan for the reactor', '', 25);
+    if (kill) { if (along && big(e)) raked++; return sink(e, d); } if (flat(e)) return maul(e, d, heavy); cripple(e, d); say('across', 'Crippled, not dead. Strike again, or pulse close to it', '', 25);
   };
   // Still flying, or what passes for it. What the hit did stays to be seen: the hole, the fire in it, dead lights, parts missing, a list
   function maul(e, d, heavy) {
     e.hp = Math.max(1, e.hp - e.max * bite(e, heavy)); e.setDamage(e.hp / e.max); e.list += .16; e.wob.copy(bow(e, a)).multiplyScalar(d.dot(UP) < 0 ? -.05 : .05); marks.push(e);
-    if (e.hp / e.max > .4) return say('deck', 'Through the carrier, and it still flies. Strike along the hull to break it', '', 20); e.lame = true; e.charge = 0; H.say('Flight deck gone. It launches nothing more', 3, 'good'); g.radio('deck', 50);
+    if (e.hp / e.max > .4) return say('deck', 'Through the carrier, and it still flies. Strike along the hull, or pulse close to the wound', '', 20); e.lame = true; e.charge = 0; H.say('Flight deck gone. It launches nothing more', 3, 'good'); g.radio('deck', 50);
   }
   function cripple(e, d) { marks.push(e); e.lame = true; e.charge = 0; e.burst = 0; e.hp = e.max * .4; e.setDamage(.45); e.tactic = 'Crippled'; e.vel.addScaledVector(d, 60); e.wob.randomDirection().multiplyScalar(.06); g.radio('crippled', 50); }
   function sink(e, d, t = 99) { if (!up(e)) return; e.doomed = true; e.charge = 0; e.burst = 0; e.tactic = ''; e.hp = 0; e.chg = 0; g.stats.warships++; N.sunk++; e.vel.addScaledVector(d, 50); doom.push({ e, d: d.clone(), t, b: 0, n: 0 }); if (g.scanE === e) g.scanE = null; }
@@ -151,7 +151,7 @@ export function createNavy(g, k) { // k: { shot, feed } from game.js
       e.dead = true; e.destroy(o.d); k.fallen(e, d < 20000); const f = bow(e, V()); for (let j = 0; j < 6; j++) late.push({ t: .12 + j * .2, k: j === 5 ? 7 : 3.5, p: p.clone().addScaledVector(f, (j / 5 - .5) * e.size * .8).add(V().randomDirection().multiplyScalar(120)) });
     } else { e.destroy(o.d); X.explosion(p, D ? 5.5 : 3.2, { ring: true, debris: true }); X.shock(p, D ? C.blast : C.blast * .5, 1.3, COL.gold); A.play('explode', { k: D ? 2.2 : 1.3, dist: d }); if (d < 9000) g.shake = Math.max(g.shake, D ? .45 : .25); }
     F.within(p, C.blast * (D ? .8 : .45), i => F.kill(i, a.randomDirection().multiplyScalar(900), 'wave')); for (const f of F.formations) if (f.alive && f.center.distanceTo(p) < T.nerve.sight) g.nerve.frighten(f, D ? C.fear : C.fear * .5);
-    if (D) for (const s of squads) for (const n of s.ships) if (up(n) && n !== e && n.pos.distanceTo(p) < C.blast * (flat(e) ? 1.7 : 1)) { b.copy(n.pos).sub(p).normalize(); if (big(n) && !n.lame) cripple(n, b); else sink(n, b, .35); raked++; } // the reactor takes whoever is alongside
+    if (D) for (const s of squads) for (const n of s.ships) if (up(n) && n !== e && n.pos.distanceTo(p) < C.blast * (flat(e) ? 1.7 : 1)) { b.copy(n.pos).sub(p).normalize(); if (big(n) && !n.lame) { n.pierce(n.pos, b); cripple(n, b); } else sink(n, b, .35); raked++; } // the reactor takes whoever is alongside
     const s = e.squad; if (!s) return; if (!s.paid && !s.ships.some(up)) { s.paid = true; g.save.points += T.gain.squadron; H.say('Squadron destroyed', 2.6, 'good'); } g.radio(D ? 'dd' : 'hull', 60);
   }
 
@@ -160,6 +160,18 @@ export function createNavy(g, k) { // k: { shot, feed } from game.js
     if ((ventT -= dt) > 0) return; ventT = .09; for (const e of hurt) { if (!e.alive || !e.wounds.length || e.pos.distanceTo(g.pos) > 16000) continue;
       const w = e.wounds[Math.random() * e.wounds.length | 0], out = Math.random() < .35, p = e.world(out ? w.a : w.b), d = e.world(out ? w.b : w.a).sub(p).negate().normalize(); X.burst(p, { n: w.t < 6 ? 5 : 2, dir: d, spread: .3, speed: e.size * (w.t < 6 ? .5 : .24), size: e.size * .012, life: 1.5, gain: w.t < 6 ? 3.4 : 1.8, drag: .6, color: w.t < 6 ? COL.gold : COL.ember }); }
   }
+  // What a pulse of reach R would break: the nearest big ship with a hole in it. One at a time, so a line is still best struck along its length
+  N.ripe = R => { let best = null, m = R; for (const e of hurt) { if (!up(e) || !e.wounds.length || !big(e)) continue; const d = e.pos.distanceTo(g.pos) - e.size * .5; if (d < m) { m = d; best = e; } } return best; };
+  N.finish = R => { const e = N.ripe(R); if (!e) return null; e.tear(); sink(e, e.pos.clone().sub(g.pos).normalize(), flat(e) ? C.tear + C.deckFuse : C.tear); k.feed(C.feed[e.type]); g.contain = Math.max(0, g.contain - C.relief[e.type]); A.play('groan', { dist: e.pos.distanceTo(g.pos) }); H.say('The wound tears open', 1.8, 'good'); return e; };
+  // A round that a pulse sent back. Enough of them do what a strike from the side does: a hole, and the ship is crippled
+  N.returned = o => {
+    for (const e of hurt) {
+      if (!up(e) || e.pos.distanceTo(o.p) > e.size * .7 + 100) continue; const at = e.touch(o.o, o.p, 20); if (!at) continue; const d = o.v.clone().normalize(); X.burst(at, { n: 6, dir: d.clone().negate(), spread: .6, speed: 600, size: 12, life: .5, color: COL.gold });
+      e.hp -= T.returned * (o.dmg || 1); const h = e.hp / e.max; if (h <= 0) { sink(e, d, .35); return true; } e.setDamage(h); if (!big(e)) return true;
+      if (e.wounds.length < (flat(e) ? h < .4 ? 2 : h < .67 ? 1 : 0 : h < .45 ? 1 : 0)) e.pierce(at, d); if (flat(e) ? h < .4 && !e.lame : h < .45 && !e.lame) { if (flat(e)) { e.lame = true; e.charge = 0; e.list += .16; g.radio('deck', 50); } else cripple(e, d); }
+      return true;
+    } return false;
+  };
   const hurt = [...S.carriers, ...S.ships];
   N.update = dt => {
     burn(dt); vent(dt);

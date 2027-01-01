@@ -25,7 +25,6 @@ Open http://localhost:8000. It needs WebGL 2 and has no build step. three.js is 
 | Look | right thumb | mouse |
 | Scan | Scan | F or right button |
 | Gravity pulse | Pulse | R |
-| Vector snap, once evolved | Snap | X |
 | Evolve | Evolve, pause menu or results | T |
 | Chase view | pause menu | V |
 | Pause | pause button | P or Esc |

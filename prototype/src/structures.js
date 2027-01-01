@@ -430,6 +430,7 @@ export function createStructures(ctx) {
         a ||= m.clone().addScaledVector(D, -size); b ||= m.clone().addScaledVector(D, size); const i = e.wounds.length % WN, w = { a: a.clone(), b: b.clone(), t: 0, i, size }; a.addScaledVector(D, -size); b.addScaledVector(D, size); e.wounds.push(w); uHA.value[i].set(a.x, a.y, a.z, size); uHB.value[i].set(b.x, b.y, b.z, 1);
         fire(e, w.a.x, w.a.y, w.a.z, 0, L * .1, 1e9, .8, true); fire(e, w.b.x, w.b.y, w.b.z, 0, L * .17, 1e9, 1.1, true); return { a: e.world(w.a), b: e.world(w.b) };
       },
+      tear() { for (const w of e.wounds) { w.torn = true; w.t = 0; } }, // the holes open up until the hull gives way
       world: l => l.clone().applyQuaternion(obj.quaternion).add(obj.position),
       flare: s => fire(e, rnd(-.03, .03) * model.size, rnd(-.03, .03) * model.size, s * model.size * .85, 0, model.size * .3, .9, 2.4)
     };
@@ -453,7 +454,7 @@ export function createStructures(ctx) {
         } else if (!o.off) { o.burn = h < .98 ? (1 - h) * .5 : 0; o.power = e.lame ? calmQ ? .1 : Math.sin(t * 23 + c * 5) * Math.sin(t * 3.1 + c * 2 + index) > .72 ? .55 : .05 : h > .8 ? 1 : .35 + h * .8; const s = spin.get(c); if (s) { qa.setFromAxisAngle(ax.set(0, 1, 0), s.y * t); o.q.copy(qa); Q.set(qa.x, qa.y, qa.z, qa.w); } }
         P.w = o.burn; O.w = o.power;
       }
-      for (const w of e.wounds) { w.t += dt; if (w.t < 60) uHB.value[w.i].w = .2 + .8 * Math.exp(-w.t / 7); }
+      for (const w of e.wounds) { w.t += dt; if (w.torn) uHA.value[w.i].w = Math.min(w.size * 2.6, uHA.value[w.i].w + w.size * 2.2 * dt); if (w.t < 60) uHB.value[w.i].w = .2 + .8 * Math.exp(-w.t / 7); }
       wireA += ((analyzed && e.alive ? 1 : 0) - wireA) * Math.min(1, dt * 3); wire.visible = wireA > .02; wm.uniforms.a.value = wireA;
       if (beam) { const a = beam.material.uniforms.a; if (beam.userData.off) a.value = Math.max(0, a.value - dt * 1.4); beam.visible = a.value > .01; }
       const d2 = obj.position.distanceToSquared(camera.position), f = mesh.geometry === far; if (f ? d2 < (farAt * .92) ** 2 : d2 > farAt * farAt) mesh.geometry = f ? geo : far;
