@@ -251,6 +251,7 @@ body.axiom #net,body.axiom #steps,body.axiom #evolve,body.axiom #scan,body.axiom
 @media (orientation:portrait){#how{top:78px;max-width:calc(100vw - 32px);font-size:17px}}
 @media (max-height:480px){#how{top:12px;font-size:15px;padding:6px 14px}}
 /* Hespera has more in the corner: make room for the sentence */
-@media (orientation:portrait){body.led:not(.axiom) #how{top:136px}}
+@media (orientation:portrait) and (max-width:600px){body.led:not(.axiom) #how{top:136px}body.led:not(.axiom) :is(#hint,#count){display:none}body.led:not(.axiom) #ignite{position:absolute;left:130px;top:72px;font-size:13px}body.led:not(.axiom) #ignite p{margin:0 0 2px}body.led:not(.axiom) #ignite i{width:84px}}
+@media (orientation:portrait) and (min-width:601px){body.led:not(.axiom) #how{top:190px}}
 @media (orientation:landscape) and (max-width:1250px){body.led:not(.axiom) #corner{width:272px}body.led:not(.axiom) #steps li{width:40px}body.led:not(.axiom) #how{max-width:calc(100vw - 590px)}}
 @media (max-height:480px){body.led #readout{display:none}}

@@ -45,7 +45,7 @@ export function createStrike(g, k) { // k: { collide, spin, axes, drain, targets
     if (x.p === 'slip') return ''; if (x.f?.kind === 'sapper' && x.p !== 'turn') return no('cost', 'Sappers drain energy. Slip, or pulse first'); return g.clouds.some(o => o.life > .5 && near(p, q, o.p, o.r)) ? no('cost', 'Debris on the way drains energy') : '';
   }
 
-  s.clean = list => { let p = g.pos, i = 0; for (const x of list) { const q = at(x, V()); if (!alive(x) || x.f && x.f.alive < 4 || crosses(p, q, WORLD.planetR + 1200) || judge(x, p, q, k.speed(g.chain), i++) === 'stop') return false; p = q; } return list.length > 0; }; // could this line be flown from here
+  s.clean = list => { let p = g.pos, i = 0; for (const x of list) { const q = at(x, V()); if (!alive(x) || x.f && x.f.alive < 4 || (x.e?.type === 'tap' ? c.copy(p).sub(q).dot(q) < 0 : crosses(p, q, WORLD.planetR + 1200)) || judge(x, p, q, k.speed(g.chain), i++) === 'stop') return false; p = q; } return list.length > 0; }; // could this line be flown from here
 
   // ---------- Hold: thinking happens in real time ----------
   s.hold = () => {

@@ -353,8 +353,9 @@ It works and is tested, but no civilization uses it yet.
 - **In the Axiom, the next strike is drawn.** Its rule is new, so words were not enough. The targets carry numbers to sweep over in order, a dot shows
   the sweep, arrows lead to what is out of view, and one sentence says what to do now. Its planes are called walls on screen.
   A test pilot that only follows the numbers must win.
-- **So is the opening of Hespera** (`way.js`), on the first threat level, from the fall to the first shield anchor. It picks easy formations, leads
-  round the planet, and says when to scan, pulse, wait or get out. After that the objective is enough.
+- **So is Hespera** (`way.js`), on the first threat level, from the fall to the escape. It picks easy formations, leads round the planet, and says
+  when to scan, pulse, wait or get out. In the shaft the marker sits in the next opening. The `led` test does only what the screen says and must win.
+- **Scan reads the shaft first** once a shaft is what is needed, even with ships in front of it.
 - **A way into the tree.** With nothing picked it offers the four powers. It also opens from the pause menu and from the results, where most
   points are earned.
 

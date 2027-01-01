@@ -169,6 +169,14 @@ export function createIgnition(ctx, g, api) { // api: { hold, drain, feed, axes,
     if (ig.left <= 0) { g.entry = n.clone(); api.setEnd('won'); }
   }
 
+  /** Where to steer: the nearest point with room in the next opening, as it will stand when the probe gets there. p in the world, x and y across the shaft */
+  const M = 70, goal = { x: 0, y: 0, p: V(), last: false };
+  ig.way = () => {
+    if (ig.phase !== 'dive') return null; let o = null; for (const q of gates) if (q.on && !q.gone && q.d > ig.s && (!o || q.d < o.d)) o = q; goal.last = !o; if (!o) { goal.x = goal.y = 0; place(ig.def.depth, 0, 0, goal.p); return goal; }
+    const an = o.a + o.w * (o.d - ig.s) / Math.max(800, ig.v), cs = Math.cos(an), sn = Math.sin(an); let u = ig.tx * cs + ig.ty * sn, v = -ig.tx * sn + ig.ty * cs;
+    if (o.kind === 0) u = Math.max(u, M - 40); else if (o.kind === 1) { const l = Math.hypot(u - 175, v), k = l > 185 - M ? (185 - M) / l : 1; u = 175 + (u - 175) * k; v *= k; } else if (o.kind === 2) u = (u < 0 ? -1 : 1) * Math.max(Math.abs(u), 120 + M); else u = clamp(u, 130 - 125 + M, 130 + 125 - M);
+    const lim = R - 60; u = clamp(u, -lim, lim); const w = Math.sqrt(lim * lim - u * u); v = clamp(v, -w, w); goal.x = u * cs - v * sn; goal.y = u * sn + v * cs; place(o.d, goal.x, goal.y, goal.p); return goal;
+  };
   /** While inside the planet the encounter outside stands still for you. Returns true when it has taken the frame. */
   ig.step = dt => { if (!ig.inside) return false; ig.t += dt; U.t.value += dt; (ig.phase === 'dive' ? dive : seed)(dt); return true; };
   ig.tick = dt => { ig.t += dt; if (ig.phase === 'hold') holdOpen(dt); else if (ig.phase === 'escape') escape(dt); };
