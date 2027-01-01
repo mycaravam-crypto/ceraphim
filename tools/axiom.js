@@ -1,0 +1,45 @@
+// Checks the Axiom (src/axiom.js): planes, corners, the closed figure, the four powers, and that the plan never lies. Injected by tools/playtest.py.
+window.axiom = () => {
+  const G = game, g = G.g, N = g.axiom, s = g.strike, T = G.T, C = T.axiom, V = g.pos.constructor, H = 1 / 60, bad = [], ok = (v, t) => { if (!v) bad.push(t); };
+  const start = (proof = 0) => { g.world = 'axiom'; document.getElementById('restart').click(); G.auto = false; for (let i = 0; i < proof; i++) { N.heart.wounds.push(1); N.heart.hp--; N.restateT = .01; step(.05); step(C.grow + C.fade + .3); } g.contain = 0; g.energy = 100; };
+  const step = (t, each) => { for (let i = 0; i < t * 60; i++) { G.step(H); each?.(); } }, off = (p, l) => p.clone().sub(N.center).setLength(l).add(N.center), stay = p => { g.pos.copy(p); g.old.copy(p); g.vel.set(0, 0, 0); s.glide = 0; s.wake = null; };
+  const plan = (...l) => { s.wake = null; s.hold(); s.chain = l.map(x => x.e ? x : { e: x, p: null }); s.think(H); return s.path.map(p => p.state); }, run = () => { s.go(); let n = 0; while (s.run && n++ < 1200) G.step(H); }, strike = (...l) => { const r = plan(...l); run(); return r; };
+  const outer = () => N.shells[0].corners.filter(N.member), inner = () => N.shells[1].corners.filter(N.member), heart = N.heart, closest = l => l.slice().sort((x, y) => x.pos.distanceTo(g.pos) - y.pos.distanceTo(g.pos)), up = () => N.shells[0].faces.length;
+
+  // The first figure: straight at the heart is turned away, and says why. A corner first, then the heart, goes through
+  start(); ok(N.on && outer().length === 6 && up() === 8 && !N.shells[0].open, `the first figure has ${outer().length} corners and ${up()} planes`); ok(g.F.aliveCount === 0 && !g.S.anchors.some(e => e.alive), 'there are still ships or anchors of Hespera');
+  stay(off(N.center.clone().add(new V(1, 1, 1)), 30000)); { const p = plan(heart); ok(p[0] === 'stop' && s.why.includes('plane'), `a blocked line reads "${p[0]}", "${s.why}"`); const e0 = g.energy; run(); ok(heart.hp === 3, 'the heart was reached through a plane'); ok(g.pos.distanceTo(N.center) > 6000, 'the probe is behind the plane'); ok(N.turned === 1 && g.energy < e0, 'being turned away costs nothing'); step(1.5); ok(g.contain > 10, `it adds ${g.contain.toFixed(0)} containment`); }
+  start(); { const c = closest(outer())[0], p = strike(c, heart); ok(p.every(x => !x), `the way over a corner reads ${p}`); ok(!c.alive && heart.hp === 2 && heart.wounds.length === 1, 'corner, then heart, did not wound it'); ok(up() === 0 && N.restateT > 0, 'the figure still stands after a wound'); step(C.restate + C.grow + C.reform + C.fade + 1); ok(outer().length === 8 && inner().length === 4 && N.shells.every(x => !x.open), 'it did not state itself again, with 8 corners and 4 within'); ok(heart.wounds.length === 1, 'the wound closed'); }
+
+  // Planes go with the corner at once, what is left closes again, and the corner grows back
+  start(1); ok(up() === 6, `a cube has ${up()} sides`); { const c = closest(outer())[0], n = N.shells[0].faces.filter(f => f.at.includes(c)).length; stay(off(c.pos, 24000)); strike(c); ok(n === 3 && up() === 3, `${n} planes hung from the corner, ${up()} are left`); stay(off(c.pos, 40000)); step(C.reform + C.fade + .3); ok(up() === 7 && !N.shells[0].open, 'what is left did not close again'); step(C.back + C.grow + 1); ok(c.alive && up() === 6, 'the corner did not grow back'); }
+
+  // Inside a closed figure the probe is held, more so inside two. Breaking a corner ends it
+  start(1); { const held = r => { stay(off(outer()[0].pos.clone().add(outer()[2].pos), r)); g.contain = 0; g.holdRoom = T.holdBurst; const p = g.pos.clone().sub(N.center); step(1, () => stay(p.clone().add(N.center))); return g.contain; }, out = held(30000), one = held(5800), two = (() => { stay(N.center.clone().add(new V(0, 1100, 0))); g.contain = 0; step(1, () => stay(N.center.clone().add(new V(0, 1100, 0)))); return g.contain; })(); ok(out === 0, 'held from outside'); ok(one > 3 && two > one, `held ${one.toFixed(1)} inside one figure, ${two.toFixed(1)} inside two`);
+    stay(off(outer()[0].pos.clone().add(outer()[2].pos), 7000)); step(.05); ok(N.held > 0 && N.objective()[0].includes('out'), 'nobody says it has closed'); strike(closest(outer())[0]); ok(!N.inside(), 'breaking a corner from inside does not open the figure'); }
+
+  // Powers. Slip: through a plane, breaking nothing. Mass: one corner into the next. Turn: a corner that holds no plane. Well: nothing closes while it lasts
+  start(1); { const c = closest(outer())[0], n = up(); stay(off(c.pos, 24000)); const p = strike({ e: c, p: 'slip' }); ok(!p[0] && c.alive && up() === n && g.pos.distanceTo(N.center) < 12000, 'Slip: not inside with the figure whole'); }
+  start(1); { const c = closest(outer())[0], o = N.mate(c); stay(off(c.pos, 24000)); strike({ e: c, p: 'mass' }); ok(!c.alive && !o.alive && outer().length === 6, `Mass broke ${8 - outer().length} corners, not two`); }
+  start(1); { const c = closest(outer())[0]; stay(off(c.pos, 24000)); strike({ e: c, p: 'turn' }); step(.1); ok(c.alive && c.sub > 0 && !N.shells[0].faces.some(f => f.at.includes(c)), 'Turn: its planes still stand'); stay(off(c.pos, 60000)); step(T.moleTime + C.reform + C.fade + 1); ok(up() === 6, 'Turn: it never came back'); }
+  start(1); { const c = closest(outer())[0]; stay(off(c.pos, 24000)); strike({ e: c, p: 'well' }); const n = up(); step(T.wellLife - 1.2); ok(!c.alive && up() === n, 'Well: the figure closed all the same'); step(C.reform + C.fade + 2); ok(up() > n, 'Well: it never closed again'); }
+  ok(N.refuse('mass', { e: heart }) && N.refuse('turn', { e: heart }) && !N.refuse('slip', { e: heart }), 'powers on the heart');
+
+  // The plan never lies: on many lines in every figure, what it calls free goes through and what it calls blocked is turned away
+  let n = 0, seed = 7; const rnd = m => (seed = seed * 48271 % 2147483647) % m, lies = []; let stops = 0;
+  for (const proof of [0, 1, 2]) for (let r = 0; r < 24; r++) { if (r % 6 === 0) start(proof); else { for (const e of N.corners) { e.alive = true; e.grown = 1; e.sub = 0; e.imp = 0; } for (const x of N.shells) x.wait = .001; step(C.fade + .2, () => stay(g.pos.clone())); } const at = new V(rnd(200) - 100, rnd(200) - 100, rnd(200) - 100); stay(off(N.center.clone().add(at), 26000)); step(.02); if (heart.hp !== 3 - proof) { start(proof); stay(off(N.center.clone().add(at), 26000)); }
+    const pool = N.targets().filter(e => e !== heart), list = []; while (list.length < 1 + rnd(3)) { const e = pool[rnd(pool.length)]; if (!list.includes(e)) list.push(e); } if (rnd(2)) list.push(heart); g.energy = 100; const t0 = N.turned, p = strike(...list), blocked = p.includes('stop'); n++; if (blocked) stops++; if (blocked !== N.turned > t0) lies.push(`${proof}/${r} ${p.map(x => x || 'free')} turned ${N.turned - t0}`); }
+  ok(lies.length <= n * .03, `the plan was wrong for ${lies.length} of ${n} lines: ${lies.slice(0, 4).join('; ')}`); ok(stops > 10 && stops < n - 10, `${stops} of ${n} lines were blocked: no contrast`);
+
+  // A player who reads it wins. One who flies straight at the heart does not
+  const play = (smart, limit) => { start(); let t = 0, lines = 0; for (; t < limit && !g.end; t += H) { if (!s.run && !s.focus && !s.wake && g.energy > (smart ? 50 : 16) && t > 2) { let l = [heart];
+      if (smart) { l = null; if (N.held) l = closest(outer()).slice(0, 1); else if (N.restateT <= 0 && N.shells.every(x => !x.wait) && N.corners.every(e => e.grown >= 1)) { const tries = []; for (const a of closest(outer()).slice(0, 5)) { tries.push([a, heart]); if (N.shells[1]) for (const b of inner()) tries.push([a, b, heart]); } l = tries.find(c => c.every((e, i) => !N.stops(c.map(e => ({ e })), i, i ? c[i - 1].pos : g.pos, e.pos))) || null; } else if (g.pos.distanceTo(N.center) < 16000) { s.hold(); G.aim(off(g.pos, 60000)); s.chain = []; s.go(); continue; } }
+      if (l) { s.hold(); s.chain = l.map(e => ({ e, p: null })); s.go(); lines++; } } G.step(H); } return { end: g.end, t, lines, wounds: heart.wounds.length, turned: N.turned }; };
+  const wise = play(true, 240), blunt = play(false, 180); ok(wise.end === 'won', `a player who reads it: ${JSON.stringify(wise)}`); ok(blunt.end === 'contained' && !blunt.wounds, `a player who does not: ${JSON.stringify(blunt)}`);
+  for (let i = 0; i < 8 * 60 && G.state === 'cine'; i++) G.step(H); ok(G.state === 'end', 'no results after the end');
+
+  // The trial pays nothing and teaches Hespera nothing, and Hespera is whole again afterwards
+  const save = JSON.stringify(g.save); start(); strike(closest(outer())[0], heart); g.end = 'won'; step(13); ok(G.state === 'end' && JSON.stringify(g.save) === save, 'the trial changed the save');
+  g.world = 'hespera'; document.getElementById('restart').click(); G.auto = false; step(.2); ok(!N.on && g.anchorsUp() === 4 && g.S.root.visible && g.F.aliveCount > 500 && g.stage === 0 && !g.has('mass'), 'Hespera is not whole after a trial');
+  return { bad, wise, blunt, lines: n, stops, lies: lies.length };
+};

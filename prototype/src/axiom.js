@@ -1,0 +1,170 @@
+// The Axiom: a civilization whose defence is geometry. It has no fleet and fires nothing. Numbers are in rules.js (T.axiom).
+//   Corners hang round a heart. Between them stand planes, and a plane turns away whatever comes, however fast.
+//   A plane stands only while all its corners do. Break one and its planes go out at once, also for the rest of the same strike.
+//   After a moment the corners that are left close a new figure, and the lost corner grows back out of the heart.
+//   Inside a closed figure the probe is held. Every wound in the heart makes it restate itself with more corners.
+// So the order of a line decides, not its force: first what opens the way, then what lies behind it.
+import * as THREE from 'three';
+import { WORLD, SUN, COL, calm } from './config.js';
+import { T } from './rules.js';
+
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v)), a = V(), b = V(), c = V(), d = V(), q = new THREE.Quaternion();
+const P = (1 + Math.sqrt(5)) / 2, signs = [-1, 1];
+const FORMS = { // where the corners stand, by how many there are
+  4: [[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]],
+  6: [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]],
+  8: signs.flatMap(x => signs.flatMap(y => signs.map(z => [x, y, z]))),
+  12: signs.flatMap(x => signs.flatMap(y => [[0, x, y * P], [x, y * P, 0], [y * P, 0, x]]))
+};
+// The planes round a set of points: every flat side of their hull, as a list of corners in order. One that runs through the heart is left out: there the figure stays open
+export function hull(pts, least) {
+  const out = [], seen = new Set(), n = V(), m = V(), u = V(), w = V(); let open = pts.length < 4;
+  for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) for (let k = j + 1; k < pts.length; k++) {
+    n.copy(pts[j]).sub(pts[i]).cross(m.copy(pts[k]).sub(pts[i])); if (n.lengthSq() < 1e-6) continue; n.normalize(); let h = n.dot(pts[i]); const side = pts.map(p => n.dot(p) - h), e = 1e-3 * pts[i].length();
+    if (side.some(s => s > e) && side.some(s => s < -e)) continue; if (side.some(s => s > e)) { n.negate(); h = -h; } const on = pts.map((_, x) => x).filter(x => Math.abs(side[x]) <= e), key = on.join(); if (seen.has(key)) continue; seen.add(key);
+    if (on.length === pts.length || h < least) { open = true; continue; } // flat, or through the heart
+    m.set(0, 0, 0); on.forEach(x => m.add(pts[x])); m.divideScalar(on.length); u.copy(pts[on[0]]).sub(m).normalize(); w.crossVectors(n, u); const at = x => { const r = V().copy(pts[x]).sub(m); return Math.atan2(r.dot(w), r.dot(u)); };
+    out.push(on.map(x => [x, at(x)]).sort((x, y) => x[1] - y[1]).map(x => x[0]));
+  }
+  return { faces: out, open };
+}
+
+const MAXF = 40, MAXV = MAXF * 9, MAXC = 18;
+export function createAxiom(g, ctx, k) { // k: { hold, drain } from game.js
+  const { X, A, H, S } = g, C = T.axiom, root = new THREE.Group(); root.visible = false; ctx.scene.add(root);
+  const N = { on: false, center: V(), home: V(), proof: 0, shells: [], heart: null, corners: [], held: 0, closed: false, turned: 0, broken: 0, restateT: 0, end: 0, told: {} }; let owed = 0;
+  const say = (key, text, kind, sec = 3.4, every = 20) => { if (g.time - (N.told[key] ?? -99) < every) return; N.told[key] = g.time; H.say(text, sec, kind); };
+
+  // ---------- The picture: dark slabs, a heart that keeps its wounds, planes of light ----------
+  const body = `float l=max(dot(n,sun),0.);vec3 r=reflect(-e,n);float f=pow(1.-max(dot(n,e),0.),3.);`, head = 'precision highp float;uniform vec3 sun,warm;varying vec3 p,bc;varying vec3 w,ce;';
+  const vert = `attribute vec3 bary;varying vec3 p,bc,w,ce;void main(){p=position;bc=bary;vec4 o=modelMatrix*vec4(position,1.);w=o.xyz;ce=cameraPosition;gl_Position=projectionMatrix*viewMatrix*o;}`;
+  const split = geo => { const o = geo.toNonIndexed(), n = o.attributes.position.count, B = new Float32Array(n * 3); for (let i = 0; i < n; i++) B[i * 3 + i % 3] = 1; o.setAttribute('bary', new THREE.BufferAttribute(B, 3)); return o; };
+  const slabG = split(new THREE.OctahedronGeometry(1, 0)), heartG = split(new THREE.IcosahedronGeometry(1, 1)), shared = { sun: { value: SUN }, warm: { value: new THREE.Color(COL.gold) } };
+  const slabM = () => new THREE.ShaderMaterial({ uniforms: { ...shared, k: { value: 1 }, mine: { value: 0 } }, vertexShader: vert, fragmentShader: `${head}uniform float k,mine;
+    void main(){vec3 n=normalize(cross(dFdx(w),dFdy(w))),e=normalize(ce-w);if(dot(n,e)<0.)n=-n;${body}
+    float d=min(bc.x,min(bc.y,bc.z)),x=1.-smoothstep(0.,fwidth(d)*1.6+.012,d),s=smoothstep(.06,0.,abs(fract(p.y*7.)-.5)*step(abs(p.y),.5));
+    vec3 g=mix(warm,vec3(.35,.72,1.),mine);gl_FragColor=vec4(vec3(.035,.04,.05)+vec3(1.,.93,.84)*l*.34+vec3(.3,.42,.6)*f*.5+g*(x*1.7+s*.5)*k,1.);}` });
+  const wounds = [0, 1, 2].map(() => new THREE.Vector4(0, 0, 0, 0)), ways = [0, 1, 2].map(() => new THREE.Vector4(0, 0, 1, 0)); // where the probe went through: a point, its age; the way, how wide
+  const heartM = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...shared, t: { value: 0 }, hurt: { value: 0 }, wo: { value: wounds }, wa: { value: ways } }, vertexShader: vert, fragmentShader: `${head}uniform float t,hurt;uniform vec4 wo[3],wa[3];
+    void main(){vec3 n=normalize(cross(dFdx(w),dFdy(w))),e=normalize(ce-w);if(dot(n,e)<0.)n=-n;${body}float hot=0.;
+    for(int i=0;i<3;i++)if(wa[i].w>0.){vec3 o=p-wo[i].xyz;float q=length(o-wa[i].xyz*dot(o,wa[i].xyz)),j=wa[i].w*(1.+.22*sin(atan(o.y,o.x)*5.+p.z*9.));if(q<j)discard;hot=max(hot,smoothstep(j*3.2,j,q)*(.45+1.6*exp(-wo[i].w*.16)));}
+    float d=min(bc.x,min(bc.y,bc.z)),x=1.-smoothstep(0.,fwidth(d)*1.6+.01,d);
+    vec3 c=vec3(.05,.045,.045)+vec3(1.,.9,.78)*l*.3+warm*(f*.5+x*.42)*(1.-.5*hurt);if(!gl_FrontFacing)c=vec3(1.,.3,.07)*(.42+.14*sin(t*3.));gl_FragColor=vec4(c+vec3(1.,.28,.06)*hot*1.5,1.);}` });
+  const heartMesh = new THREE.Mesh(heartG, heartM); root.add(heartMesh);
+  const meshes = Array.from({ length: MAXC }, () => { const m = new THREE.Mesh(slabG, slabM()); m.visible = false; root.add(m); return m; });
+  const geo = new THREE.BufferGeometry(), pos = new THREE.BufferAttribute(new Float32Array(MAXV * 3), 3), edge = new THREE.BufferAttribute(new Float32Array(MAXV * 2), 2), lit = new THREE.BufferAttribute(new Float32Array(MAXV * 2), 2);
+  for (const x of [pos, edge, lit]) x.setUsage(THREE.DynamicDrawUsage); geo.setAttribute('position', pos); geo.setAttribute('edge', edge); geo.setAttribute('lit', lit);
+  const hitAt = { value: V() }, hitT = { value: 9 }, planeM = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { ...shared, t: { value: 0 }, hitAt, hitT },
+    vertexShader: 'attribute vec2 edge,lit;varying vec2 E,L;varying vec3 w,ce;void main(){E=edge;L=lit;w=(modelMatrix*vec4(position,1.)).xyz;ce=cameraPosition;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}',
+    fragmentShader: `precision highp float;uniform vec3 warm;uniform float t,hitT;uniform vec3 hitAt;varying vec2 E,L;varying vec3 w,ce;
+    void main(){vec3 n=normalize(cross(dFdx(w),dFdy(w))),e=normalize(ce-w);float f=1.-abs(dot(n,e)),k=L.x,x=E.x,near=smoothstep(200.,2600.,length(ce-w));
+    float line=exp(-x/60.)*.9+exp(-x/420.)*.22,rows=smoothstep(.94,1.,abs(fract(x/900.-t*.06)*2.-1.));
+    float r=length(w-hitAt),wave=exp(-pow((r-hitT*9000.)/500.,2.))*exp(-hitT*1.8)*3.+exp(-r/900.)*exp(-hitT*3.)*2.;
+    float body=.035+.16*f*f+rows*.05,on=smoothstep(0.,1.,k);if(k<.999)body*=.25+.75*step(fract(x/260.-t*1.5),k);
+    gl_FragColor=vec4(mix(warm,vec3(1.,.3,.12),L.y*.8)*((body*near+line)*on+wave*step(.999,k)*smoothstep(0.,4000.,length(ce-w))),1.);}` });
+  const planes = new THREE.Mesh(geo, planeM); planes.frustumCulled = false; planes.renderOrder = 7; root.add(planes);
+
+  // ---------- Bodies ----------
+  const near = (p, o, n, r) => { a.copy(n).sub(o); const l = a.lengthSq(), t = l ? clamp(b.copy(p).sub(o).dot(a) / l, 0, 1) : 0; return a.multiplyScalar(t).add(o).distanceTo(p) < r ? a.clone() : null; };
+  const thing = (type, r, name) => ({ type, r, name, index: 0, pos: V(), vel: V(), alive: true, det: 3, hp: 1, max: 1, imp: 0, sub: 0, charge: 0, wounds: [], weak: null, obj: null, linked: 0, touch(o, n, pad) { return near(this.pos, o, n, r + pad); }, setAnalyzed() {}, setDamage() {} });
+  const heart = N.heart = thing('heart', C.heartR, 'The heart');
+  const solid = (s, f) => f.k >= 1 && f.at.every(e => e.alive && !(e.sub > 0) && e.grown >= 1), member = e => e.alive && !(e.sub > 0) && e.grown >= 1;
+  function shell(n, R, spin, tag) {
+    const s = { R, faces: [], open: true, wait: 0, axis: V(.3, 1, .2).normalize(), spin, turn: new THREE.Quaternion() };
+    s.corners = FORMS[n].map((p, i) => { const e = thing('corner', C.cornerR, `${tag} ${'ABCDEFGHIJKL'[i]}`); e.index = N.corners.length; e.shell = s; e.base = V(...p).normalize(); e.grown = 0; e.back = 0; N.corners.push(e); return e; }); return s;
+  }
+  function place() { for (const s of N.shells) for (const e of s.corners) { c.copy(e.pos); e.pos.copy(e.base).applyQuaternion(s.turn).multiplyScalar(s.R * (e.grown < 1 ? .12 + .88 * e.grown * (2 - e.grown) : 1)).add(N.center); } heart.pos.copy(N.center); }
+  function close(s, k0 = 0) { // the figure the corners that are left make
+    const on = s.corners.filter(member), h = hull(on.map(e => e.base.clone().multiplyScalar(s.R)), C.heartR * 1.15), old = new Map(s.faces.map(f => [f.key, f])); s.open = h.open; s.wait = 0;
+    s.faces = h.faces.map(l => { const at = l.map(i => on[i]), key = at.map(e => e.index).sort((x, y) => x - y).join(); return old.get(key) || { key, at, k: k0, hit: 0, n: V() }; });
+  }
+  function state(i) { // the i-th statement of the figure
+    N.proof = i; N.corners = []; const [n, m] = C.proofs[i]; N.shells = [shell(n, C.outer, C.spin * (1 + i * .25), 'Corner')]; if (m) N.shells.push(shell(m, C.inner, -C.spin * (1.5 + i * .25), 'Inner corner')); place();
+  }
+
+  // ---------- The rule ----------
+  // Where the way from p to n first meets a plane that stands, or null. gone: corners that will be broken by then. Within reach of a corner its planes do not count: you hit the corner
+  function meet(p, n, gone) {
+    let best = null, m = 1; d.copy(n).sub(p);
+    for (const s of N.shells) for (const f of s.faces) {
+      if (!solid(s, f) || gone && f.at.some(e => gone.has(e))) continue; const A0 = f.at[0].pos; a.copy(f.at[1].pos).sub(A0).cross(b.copy(f.at[2].pos).sub(A0)).normalize(); const v = a.dot(d); if (Math.abs(v) < 1e-6) continue; const t = b.copy(A0).sub(p).dot(a) / v; if (t < 0 || t > m) continue;
+      c.copy(p).addScaledVector(d, t); let inside = true, sign = 0; for (let i = 0; i < f.at.length && inside; i++) { const u = f.at[i].pos, w = f.at[(i + 1) % f.at.length].pos, z = b.copy(w).sub(u).cross(q0.copy(c).sub(u)).dot(a); if (sign && z * sign < 0) inside = false; sign ||= Math.sign(z); }
+      if (!inside || f.at.some(e => e.pos.distanceTo(c) < C.cornerR)) continue; m = t; best = { f, t, at: c.clone(), n: a.clone() };
+    }
+    return best;
+  }
+  const q0 = V(), a1 = V(), mate = e => e.shell.corners.filter(o => o !== e && member(o)).sort((x, y) => x.pos.distanceTo(e.pos) - y.pos.distanceTo(e.pos))[0]; // the corner that a heavy hit throws this one into
+  N.meet = meet; N.mate = mate; N.member = member;
+  // For a line that is being planned: the plane in the way of the i-th leg, given everything before it
+  N.stops = (chain, i, p, to) => {
+    if (!N.on || chain[i]?.p === 'slip') return null; const gone = new Set();
+    for (let j = 0; j < i; j++) { const x = chain[j]; if (!x.e || x.p === 'slip') continue; if (x.e === heart) return null; gone.add(x.e); if (x.p === 'mass') { const o = mate(x.e); if (o) gone.add(o); } }
+    return meet(p, to, gone);
+  };
+  // How far the probe can run on from p before a plane, so that it never glides into one the player did not draw a line through
+  N.room = (p, way, far, e) => { const m = N.on && meet(p, a1.copy(p).addScaledVector(way, far), e && new Set([e])); return m ? m.t * far : far; };
+  N.targets = () => [...N.corners.filter(e => e.alive && e.grown >= 1), ...(heart.alive ? [heart] : [])];
+  N.refuse = (id, x) => x.e !== heart ? '' : id === 'mass' ? 'Force is not what it lacks' : id === 'turn' ? 'It listens to nothing' : '';
+
+  // ---------- Contact ----------
+  const turned = () => { N.turned++; say('rule', N.turned < 2 ? 'It turned you away. Each plane hangs from its corners' : 'A plane. Break one of its corners first', 'danger', 3.6, 6); };
+  N.collide = (x, v) => { // every step of the probe's way. x: the target of this leg
+    const fast = !!g.strike.run, m = x?.p === 'slip' ? null : meet(g.old, g.pos);
+    for (const e of N.targets()) { if (x?.p === 'slip' || e.imp > 0 || x?.p === 'turn' && x.e === e || !e.alive) continue; const at = e.touch(g.old, g.pos, fast && x?.e === e ? 250 : 14); if (!at || m && at.distanceTo(g.old) > m.at.distanceTo(g.old) + C.cornerR) continue; if (v > T.pierce) hit(e, at, x); else { push(at, c.copy(at).sub(e.pos).normalize(), v); say('slow', 'Too slow to go through. Strike it', 'danger', 2, 3); } return; }
+    if (!m) return; m.f.hit = 1; hitAt.value.copy(m.at); hitT.value = 0; const n = m.n; if (n.dot(a.copy(g.vel)) > 0) n.negate(); push(m.at, n, v); X.deflect?.(m.at, n); X.shock(m.at, 2600, 1, COL.gold); A.play('shieldHit', { k: 1.3 }); H.hurt(.5); g.shake = Math.max(g.shake, fast ? .9 : .4); owed += fast ? C.hold : C.hold * .25; if (fast) k.drain(C.drain); turned();
+  };
+  function push(at, n, v) { const s = g.vel.dot(n); if (s < 0) g.vel.addScaledVector(n, -2 * s); g.vel.setLength(Math.min(v, 5000)); g.pos.copy(at).addScaledVector(n, 90); }
+  function hit(e, at, x) {
+    const way = c.copy(g.vel).normalize().clone(); e.imp = 1.2; g.stats.rams++; g.stats.topHit = Math.max(g.stats.topHit, g.vel.length()); g.vel.multiplyScalar(C.toll); H.hit('ram'); X.pierce(at, way, e === heart ? 8 : 4); A.play('crack', { k: e === heart ? 1 : .5 }); g.shake = 1; if (!calm) { g.slow = e === heart ? .2 : .07; g.slowK = e === heart ? .05 : .1; }
+    if (e === heart) return wound(at, way); const o = x?.e === e && x.p === 'mass' ? mate(e) : null; crack(e, way);
+    if (o) { const w = c.copy(o.pos).sub(e.pos).normalize().clone(); X.pierce(o.pos.clone(), w, 5); crack(o, w); say('two', 'One corner thrown into the next', 'good', 2.4, 4); }
+  }
+  function crack(e, way) { // a corner goes, and every plane that hung from it with it
+    if (!e.alive) return; e.alive = false; e.grown = 0; e.back = C.back; N.broken++; g.stats.objects++; const s = e.shell, lost = s.faces.filter(f => f.at.includes(e)); s.faces = s.faces.filter(f => !lost.includes(f)); s.open = true; s.wait = C.reform;
+    for (let i = 0; i < 4; i++) { const p = e.pos.clone().addScaledVector(a.randomDirection(), C.cornerR * .6), v = way.clone().multiplyScalar(1500).add(b.randomDirection().multiplyScalar(500)); if (!g.strike.later(p, v)) X.explosion(p, 3, { ring: !i, debris: true }); }
+    for (const f of lost) { a.set(0, 0, 0); for (const o of f.at) a.add(o.pos); X.flash(a.divideScalar(f.at.length).clone(), 1500, .4, COL.gold, 1.5); } if (lost.length) A.play('shieldCollapse'); say('falls', `${lost.length} ${lost.length === 1 ? 'plane' : 'planes'} gone with it`, 'good', 1.8, 8);
+  }
+  function wound(at, way) {
+    const i = N.proof, size = C.heartR, inv = q.copy(heartMesh.quaternion).invert(), o = wounds[i], w = ways[i]; a.copy(at).sub(heart.pos).divideScalar(size).applyQuaternion(inv); o.set(a.x, a.y, a.z, 0); a.copy(way).applyQuaternion(inv); w.set(a.x, a.y, a.z, .25);
+    heart.wounds.push(1); heart.hp = heart.max - heart.wounds.length; heartM.uniforms.hurt.value = heart.wounds.length / heart.max; A.play('bigRam', { k: 1.3 }); A.play('groan'); X.explosion(at.clone().addScaledVector(way, size * 2), 7, { ring: true, debris: true }); X.shock(heart.pos.clone(), C.outer, 1.6, COL.ember); g.post.flash(calm ? .1 : .3); g.energy = T.energy; g.starved = false; g.contain = Math.max(0, g.contain - C.relief); owed = 0;
+    for (const s of N.shells) { s.faces = []; s.open = true; }
+    if (heart.hp > 0) { N.restateT = C.restate; H.title(['The figure fails', 'It fails again'][i], ['It will state itself again, with more corners. Get clear', 'One proof left. Get clear'][i], 3.6); A.play('anchorDown'); return; }
+    heart.alive = false; N.end = .01; g.end = 'won'; H.title('', '', 0);
+  }
+
+  // ---------- Time ----------
+  N.begin = () => {
+    N.on = true; g.stage = 2; g.decoded = true; g.fall = false; S.root.visible = false; for (const e of [...S.all, ...S.ships]) e.alive = false; g.F.reset(); g.navy.clear(); g.net.act = {}; g.net.used = []; g.P.shield.set(0); g.P.shield.visible = false; g.link();
+    N.home.copy(WORLD.start).setLength(C.at); N.center.copy(N.home); N.told = {}; Object.assign(N, { held: 0, closed: false, turned: 0, broken: 0, restateT: 0, end: 0 }); owed = 0; Object.assign(heart, { alive: true, hp: C.proofs.length, max: C.proofs.length, imp: 0, sub: 0 }); heart.wounds.length = 0; heartM.uniforms.hurt.value = 0; ways.forEach(w => { w.w = 0; }); hitT.value = 9;
+    state(0); for (const e of N.corners) e.grown = 1; place(); for (const s of N.shells) close(s, 1);
+    g.pos.copy(N.home).setLength(C.at + C.from).add(a.set(6000, 2500, 0)); g.old.copy(g.pos); g.quat.setFromRotationMatrix(new THREE.Matrix4().lookAt(g.pos, N.center, a.set(0, 1, 0))); g.vel.copy(N.center).sub(g.pos).setLength(900); root.visible = true; H.title('The Axiom', 'No fleet. No guns. It does not think you can exist', 4.6); draw(0);
+  };
+  N.leave = () => { N.on = false; root.visible = false; S.root.visible = true; };
+  N.inside = () => N.shells.filter(s => !s.open && s.faces.length && s.faces.every(f => { if (!solid(s, f)) return false; const o = f.at[0].pos; a.copy(f.at[1].pos).sub(o).cross(b.copy(f.at[2].pos).sub(o)); return a.dot(b.copy(g.pos).sub(o)) * a.dot(c.copy(N.center).sub(o)) > 0; })).length;
+  N.update = dt => {
+    if (owed && !g.strike.run && !g.strike.wake) { k.hold(owed); owed = 0; } heart.imp -= dt; const well = g.powers.wells.some(w => w.p.distanceTo(N.center) < C.outer + T.wellR); // a well holds the corners where they are: nothing closes, nothing grows
+    for (const o of wounds) o.w += dt;
+    if (N.restateT > 0 && !g.end) { if ((N.restateT -= dt) <= 0) { state(heart.wounds.length); A.play('detected'); H.title(['', 'Second proof', 'Last proof'][N.proof], `${C.proofs[N.proof][0]} corners, and ${C.proofs[N.proof][1]} within`, 3.4); } }
+    if (!g.end) { a.copy(g.pos).sub(N.center); const l = a.length(); if (!well && l > C.outer * 1.2 && N.center.distanceTo(N.home) < C.leash) N.center.addScaledVector(a, C.advance * dt / l); else if (N.center.distanceTo(N.home) >= C.leash) N.center.lerp(N.home, .02 * dt); } // it comes to close round you
+    for (const s of N.shells) {
+      if (!well) s.turn.premultiply(q.setFromAxisAngle(s.axis, s.spin * dt)); let fresh = false;
+      for (const e of s.corners) { e.imp -= dt; if (e.sub > 0) { if (e.was !== 1) { e.was = 1; s.faces = s.faces.filter(f => !f.at.includes(e)); s.open = true; s.wait = C.reform; } if ((e.sub -= dt) <= 0) { e.was = 0; fresh = true; } continue; }
+        if (well || N.restateT > 0 || g.end) continue; if (!e.alive) { if ((e.back -= dt) <= 0) { e.alive = true; e.grown = 0; } } else if (e.grown < 1 && (e.grown = Math.min(1, e.grown + dt / C.grow)) >= 1) fresh = true; }
+      if (fresh && s.corners.every(e => !e.alive || e.grown >= 1)) { if (!s.wait) close(s); } if (s.wait > 0 && !well && N.restateT <= 0 && (s.wait -= dt) <= 0) close(s); if (!well) for (const f of s.faces) f.k = Math.min(1, f.k + dt / C.fade);
+    }
+    place(); const n = g.end ? 0 : N.inside(); if (n && !N.held) { say('shut', 'It has closed around you. Break a corner to open it', 'danger', 3.4, 5); A.play('tether'); } N.held = n; if (n && !g.strike.run) k.hold(C.cage[n - 1] * dt, true);
+  };
+  // The end: the corners let go one after another, the heart last
+  N.finale = (dt, t) => { N.end += dt; for (const s of N.shells) s.faces = []; N.corners.forEach((e, i) => { if (e.alive && t > .8 + i * .16) { e.alive = false; X.explosion(e.pos.clone(), 5, { ring: true, debris: true }); A.play('explode', { k: 1.2, dist: e.pos.distanceTo(g.pos) }); } }); if (!N.gone && t > 4.4) { N.gone = true; X.explosion(heart.pos.clone(), 16, { ring: true, debris: true }); X.shock(heart.pos.clone(), 16000, 2.4, COL.gold); A.play('anchorDown', { k: 1.4 }); g.post.flash(calm ? .1 : .4); } if (t < 4.4) N.gone = false; };
+  function draw(t) {
+    heartMesh.visible = N.end ? !N.gone || !g.end : true; heartMesh.position.copy(heart.pos); heartMesh.scale.setScalar(C.heartR); heartMesh.quaternion.setFromAxisAngle(a.set(.2, 1, .1).normalize(), t * .05); heartM.uniforms.t.value = planeM.uniforms.t.value = t;
+    meshes.forEach((m, i) => { const e = N.corners[i]; m.visible = !!e?.alive && e.grown > 0; if (!m.visible) return; m.position.copy(e.pos); m.quaternion.setFromUnitVectors(a.set(0, 1, 0), b.copy(e.pos).sub(N.center).normalize()); const z = C.cornerR * (.25 + .75 * e.grown); m.scale.set(z * .42, z * 1.5, z * .42); m.material.uniforms.k.value = .3 + .7 * e.grown; m.material.uniforms.mine.value = e.sub > 0 ? 1 : 0; });
+    let i = 0; for (const s of N.shells) for (const f of s.faces) { // a fan from the middle, so that every point knows how far its edge is
+      f.hit = Math.max(0, f.hit - .016); a.set(0, 0, 0); for (const e of f.at) a.add(e.pos); a.divideScalar(f.at.length);
+      for (let j = 0; j < f.at.length && i < MAXV - 2; j++) { const u = f.at[j].pos, w = f.at[(j + 1) % f.at.length].pos; b.copy(w).sub(u).normalize(); c.copy(a).sub(u); const h = c.addScaledVector(b, -c.dot(b)).length(); for (const [p, x] of [[a, h], [u, 0], [w, 0]]) { pos.setXYZ(i, p.x, p.y, p.z); edge.setXY(i, x, 0); lit.setXY(i++, f.k, f.hit); } } }
+    geo.setDrawRange(0, i); planes.visible = i > 0; for (const x of [pos, edge, lit]) x.needsUpdate = true;
+  }
+  N.draw = (dt, t) => { if (!N.on) return; hitT.value += dt; draw(t); };
+  N.objective = () => N.restateT > 0 ? ['Get clear', 'It is stating itself again'] : N.held ? ['Break a corner to get out', 'It has closed around you'] : ['Strike through the heart', N.broken || N.turned ? N.shells.length > 1 ? 'Outer corner, inner corner, heart' : 'A corner first, then the heart, in one line' : g.I.touch ? 'Hold Strike, sweep, let go' : 'Hold left mouse, sweep, let go'];
+  return N;
+}

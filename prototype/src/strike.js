@@ -37,8 +37,8 @@ export function createStrike(g, k) { // k: { collide, spin, axes, drain, targets
   // '' free, 'cost' it will cost energy, 'stop' the strike ends here. v: speed the probe is expected to have by then
   // why: the same in words, for the player
   let why = ''; const no = (state, text) => { why = text; return state; }, num = v => v.toLocaleString('en-US');
-  function judge(x, p, q, v) {
-    why = ''; if (s.wall(p, q, x)) return no('stop', 'Shield wall. Come at it from behind');
+  function judge(x, p, q, v, i) {
+    why = ''; if (g.axiom.stops(s.chain, i, p, q)) return no('stop', 'A plane is in the way'); if (s.wall(p, q, x)) return no('stop', 'Shield wall. Come at it from behind');
     if (g.shieldUp() && !g.inside && !g.breached && crosses(p, q, WORLD.shieldR) && v < g.breach()) return no('stop', `The planet's shield breaks at ${num(g.breach())} m/s`);
     if (x.e?.type === 'tap' && !g.ig.canPrepare(x.e) && v < T.aegisBreak) return no('stop', 'Unread shaft. Scan it first');
     if (x.e?.type === 'tap' && v < (g.aegis() ? T.aegisBreak : T.tap)) return no('stop', g.aegis() ? `The Aegis holds below ${num(T.aegisBreak)} m/s` : `Too slow. The shaft needs ${num(T.tap)} m/s`);
@@ -67,6 +67,7 @@ export function createStrike(g, k) { // k: { collide, spin, axes, drain, targets
   };
   // Everything in reach that is not on the line yet, for the HUD to mark: cb(position, state)
   s.offer = cb => {
+    if (g.axiom.on) { const n = s.chain.length, p = n ? s.chain[n - 1].e.pos : g.pos; for (const e of g.axiom.targets()) if (!s.chain.some(o => o.e === e)) cb(e.pos, g.axiom.stops(s.chain, n, p, e.pos) ? 'stop' : ''); return; }
     const last = s.chain[s.chain.length - 1], p = last ? at(last, V()) : g.pos;
     for (const f of F.formations) if (f.alive > 2 && !(f.subverted > 0) && f.center.distanceTo(g.pos) < T.strikeReach && !s.chain.some(o => o.f === f) && !crosses(p, f.center, WORLD.planetR + 1200)) cb(f.center, s.wall(p, f.center) ? 'stop' : f.kind === 'sapper' ? 'cost' : '');
     for (const e of g.S.ships) if (g.navy.up(e) && e.pos.distanceTo(g.pos) < T.strikeReach * .5 && !s.chain.some(o => o.e === e) && !crosses(p, e.pos, WORLD.planetR + 1200)) cb(e.pos, '');
@@ -83,7 +84,7 @@ export function createStrike(g, k) { // k: { collide, spin, axes, drain, targets
   }
   function plan() { // the line as the HUD draws it
     from.copy(g.pos); let n = 0, i = 0, dead = false, left = 1; s.path.length = 0; s.why = '';
-    for (const x of s.chain) { at(x, to); const v = k.speed(g.chain + n) * left * pace(i++), j = judge(x, from, to, v); if (!dead && why && (j === 'stop' || !s.why)) s.why = why; s.path.push({ p: to.clone(), state: dead ? 'dead' : j, power: x.p ? POWERS[x.p].name + (g.net.answered(x.p, x) ? `: ${COUNTERS[ANSWER[x.p]].mark}` : '') : '' }); if (j === 'stop') dead = true; if (x.f) n += !touches(x) ? 0 : Math.min(12, x.f.alive * .25); else if (touches(x)) left *= g.toll(x.e, x.p === 'mass'); from.copy(to); }
+    for (const x of s.chain) { at(x, to); const v = k.speed(g.chain + n) * left * pace(i++), j = judge(x, from, to, v, s.path.length); if (!dead && why && (j === 'stop' || !s.why)) s.why = why; s.path.push({ p: to.clone(), state: dead ? 'dead' : j, power: x.p ? POWERS[x.p].name + (g.net.answered(x.p, x) ? `: ${COUNTERS[ANSWER[x.p]].mark}` : '') : '' }); if (j === 'stop') dead = true; if (x.f) n += !touches(x) ? 0 : Math.min(12, x.f.alive * .25); else if (touches(x)) left *= g.toll(x.e, x.p === 'mass'); from.copy(to); }
   }
 
   // ---------- Let go ----------
@@ -91,11 +92,12 @@ export function createStrike(g, k) { // k: { collide, spin, axes, drain, targets
     if (!s.focus) return; const list = s.chain; s.cancel(); g.fall = false; g.unlock(); if (!list.length) list.push({ dash: g.pos.clone().addScaledVector(g.fwd, T.dash) }); else { g.net.see('chain', .03 * list.length); s.best = Math.max(s.best, list.length); }
     s.run = { list, i: -1, blocked: null, left: 1, cuts: 0, passed: 0, cold: false }; for (const x of list) x.unit = x.dash ? T.strikeCost : unit(x); if (!list[0].dash) s.tempoT = 0; else if (g.has('wound') && g.energy > T.woundCost + T.strikeCost) { k.drain(T.woundCost); g.powers.open(g.pos.clone()); } g.net.see('over', .05); g.sel = null; s.glide = 0; if (!list[0].dash) s.free = false; A.play('over'); leg();
   };
+  const over = (x, r) => { const l = (x.f ? x.f.radius : x.e.r) * 1.2 + 300; return g.axiom.on ? Math.max(30, g.axiom.room(r.to, r.dir, l + 200, x.e) - 200) : l; };
   function leg() {
     const r = s.run, was = r.x, x = r.list[++r.i], old = r.dir; if (was && !was.dash && !was.done) { was.done = true; count(r, was); } if (!x) return stop(); if (!x.dash && !alive(x)) return leg();
     if (x.dash) s.dashT = T.dashGap; else if (g.energy < x.unit) return stop(); { const p = price(x.p), need = x.unit + p; if (g.energy > need) k.drain(need); else if (p) x.p = null; } r.x = x; r.from = g.pos.clone(); r.to = x.dash ? x.dash.clone() : at(x, V());
     if (x.e?.type === 'tap') r.to.multiplyScalar(.97); r.dir = r.to.clone().sub(r.from).normalize(); r.bend = old && g.has('snap') ? Math.min(1, old.angleTo(r.dir) / (Math.PI / 2)) : 0; // Vector snap: a right angle counts in full
-    if (r.i === r.list.length - 1 && !x.dash && x.e?.type !== 'tap') r.to.addScaledVector(r.dir, (x.f ? x.f.radius : x.e.r) * 1.2 + 300); // come out on the far side; the glide carries on from there
+    if (r.i === r.list.length - 1 && !x.dash && x.e?.type !== 'tap') r.to.addScaledVector(r.dir, over(x, r)); // come out on the far side; the glide carries on from there
     r.u = r.seen = 0; r.len = Math.max(1, r.to.distanceTo(r.from)); r.cut = r.sap = r.fired = false; s.nose.setFromUnitVectors(a.set(0, 0, -1), r.dir);
   }
   s.step = h => {
@@ -116,7 +118,7 @@ export function createStrike(g, k) { // k: { collide, spin, axes, drain, targets
   // Out on the far side. The probe keeps its momentum and sheds it over about a second, harder if something solid is ahead
   function room() {
     const v = g.vel.length(); dir.copy(g.vel).divideScalar(v || 1); let m = 1e9; const B = g.pos.dot(dir), solid = R => { const D = B * B - g.pos.lengthSq() + R * R; if (D > 0 && -B - Math.sqrt(D) > 0) m = Math.min(m, -B - Math.sqrt(D)); };
-    solid(WORLD.planetR + 600); if (g.shieldUp() && !g.inside && !g.breached) solid(WORLD.shieldR + 150); return Math.max(m, 50);
+    solid(WORLD.planetR + 600); if (g.shieldUp() && !g.inside && !g.breached) solid(WORLD.shieldR + 150); if (g.axiom.on) m = Math.min(m, g.axiom.room(g.pos, dir, 20000)); return Math.max(m, 50);
   }
   s.coast = h => { if (!s.glide) return; g.vel.multiplyScalar(Math.exp(-s.glide * h)); if (g.vel.length() < (s.halt ? 40 : T.cruise * .4)) { s.glide = 0; s.halt = false; } };
   function stop() { // the droplet does not look back; the player does. Beside a big ship that lives it stops dead, where a pulse reaches the wound

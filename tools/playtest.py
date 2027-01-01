@@ -2,7 +2,7 @@
 
     pip install playwright && playwright install chromium
     python tools/playtest.py            # all checks, about a minute
-    python tools/playtest.py siege      # one job: siege breach thumb deep naive fps steer phone sideways tablet nerve tree network survival counters builds attack guide navy
+    python tools/playtest.py siege      # one job: siege breach thumb deep naive fps steer phone sideways tablet nerve tree network survival counters builds attack guide navy axiom
     python tools/playtest.py bench           # what a frame costs in high quality; bench20480 does it with that many ships. Never part of a full run
 
 Set CHROME to a Chromium binary to use that one. The pilots live in tools/pilots.js.
@@ -54,7 +54,7 @@ def session(port, job):
         elif job.startswith("bench"):
             pg.evaluate((HERE / "bench.js").read_text())
             result = pg.evaluate("fill => bench(fill)", len(job) > 5)
-        elif job in ("steer", "nerve", "tree", "network", "survival", "counters", "builds", "attack", "guide", "navy"):
+        elif job in ("steer", "nerve", "tree", "network", "survival", "counters", "builds", "attack", "guide", "navy", "axiom"):
             pg.evaluate((HERE / f"{job}.js").read_text())
             result = pg.evaluate(f"{job}()")
         elif job in SCREEN:
@@ -73,7 +73,7 @@ def session(port, job):
 
 
 def main():
-    jobs = sys.argv[1:] or ["siege", "breach", "thumb", "deep", "naive", "fps", "steer", "phone", "sideways", "tablet", "nerve", "tree", "network", "survival", "counters", "builds", "attack", "guide", "navy"]
+    jobs = sys.argv[1:] or ["siege", "breach", "thumb", "deep", "naive", "fps", "steer", "phone", "sideways", "tablet", "nerve", "tree", "network", "survival", "counters", "builds", "attack", "guide", "navy", "axiom"]
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(ROOT)))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     failed = []
@@ -121,6 +121,11 @@ def main():
                 print(f"{job}: {len(r['bad'])} problems")
                 for b in r["bad"]:
                     check(False, f"{job}: {b}")
+                continue
+            if job == "axiom":
+                print(f"axiom: read, it falls in {r['wise']['t']:.0f} s and {r['wise']['lines']} strikes; rushed, the probe is {r['blunt']['end'] or 'still free'} after {r['blunt']['t']:.0f} s; the plan was wrong for {r['lies']} of {r['lines']} lines, {len(r['bad'])} problems")
+                for b in r["bad"]:
+                    check(False, "axiom: " + b)
                 continue
             if job == "tree":
                 print(f"tree: {r['nodes']} nodes, {r['minor']} passive, the farthest is {r['far']} points away, a full run pays {r['world']}, {len(r['bad'])} problems")

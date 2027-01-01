@@ -151,6 +151,21 @@ Examples: reactive armor counters repeated ramming but is vulnerable to energy a
 
 The goal is an arms race, not rubber-banding.
 
+### A new civilization changes the question
+
+Another civilization is not Hespera with other ships. It earns its place by changing what the player has to work out:
+
+- **One rule of its own**, that can be said in one sentence and seen on the battlefield before it costs anything.
+- **The same loop and the same controls.** Existing powers gain a new use against it; no new buttons.
+- **A strength and the way to break it are the same thing.** What protects it also shows where it fails.
+- **It escalates by restating its rule**, not by adding more units.
+- **Brute force fails in a way that explains itself.**
+
+Hespera asks what to hit. The first trial of a second civilization, the Axiom, asks in which order: planes that turn the probe away hang from corners
+that can be broken. What it is and why it was chosen over the others is in [prototype.md](prototype.md#trial-the-axiom).
+What building it taught so far: the plan the player sees must follow the rule exactly, including what the line itself will already have broken.
+Whether the rule is fun and can be read without help is open until people have played it.
+
 ## 6. Planet destruction is the destination
 
 The game must not stop at destroying a space station. The promise is planetary-scale consequence.

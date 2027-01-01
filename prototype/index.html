@@ -28,6 +28,8 @@
  <symbol id="g-dart" viewBox="0 0 20 20"><path d="M10 2l3 6-3-1.6L7 8zM5 11l3 6-3-1.6L2 17zM15 11l3 6-3-1.6L12 17z"/></symbol>
  <symbol id="g-bulwark" viewBox="0 0 20 20"><path d="M3 4q7-3 14 0v6q-1.5 5-7 8-5.5-3-7-8z" stroke-width="2"/></symbol>
  <symbol id="g-sapper" viewBox="0 0 20 20"><circle cx="10" cy="10" r="4"/><path d="M10 1v5M10 14v5M1 10h5M14 10h5M4 4l3 3M16 4l-3 3M4 16l3-3M16 16l-3-3"/></symbol>
+ <symbol id="g-corner" viewBox="0 0 20 20"><path d="M10 1l4 9-4 9-4-9zM6 10h8"/></symbol>
+ <symbol id="g-heart" viewBox="0 0 20 20"><path d="M10 2l7 4v8l-7 4-7-4V6zM3 6l7 4 7-4M10 10v8"/></symbol>
  <symbol id="g-planet" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7"/></symbol>
 </svg>
 
@@ -78,14 +80,14 @@
 <main id="intro" class="sheet">
  <h1>CERAPHIM</h1>
  <p class="lead">One world has seen you coming. It will throw everything it has into stopping seven metres of silver.</p>
- <button class="go" id="start" disabled>Loading</button>
+ <div class="acts"><button class="go" id="start" disabled>Loading</button><button class="alt" id="axiom" disabled>Trial: the Axiom</button></div>
  <ol id="verb"></ol>
  <p id="verbHow"></p>
 </main>
 
 <section id="menu" class="sheet" aria-label="Paused">
  <h2>Paused</h2>
- <div class="acts"><button class="go" id="resume">Resume</button><button class="alt" id="menuEvo">Evolve</button><button class="alt" id="restart">Restart</button><button class="alt" id="full" hidden>Full screen</button></div>
+ <div class="acts"><button class="go" id="resume">Resume</button><button class="alt" id="menuEvo">Evolve</button><button class="alt" id="restart">Restart</button><button class="alt swap"></button><button class="alt" id="full" hidden>Full screen</button></div>
  <div class="cols">
   <div id="opts">
    <h3>Settings</h3>
@@ -118,7 +120,7 @@
  <h2 id="endH"></h2>
  <p class="lead" id="endP"></p>
  <dl id="endR"></dl>
- <div class="acts"><button class="go" id="next"></button><button class="alt" id="endEvo" hidden></button></div>
+ <div class="acts"><button class="go" id="next"></button><button class="alt" id="endEvo" hidden></button><button class="alt swap"></button></div>
  <dl id="endM"></dl>
 </section>
 

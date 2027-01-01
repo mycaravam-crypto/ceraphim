@@ -240,3 +240,6 @@ noscript{position:fixed;inset:auto 20px 20px}
  .sheet .lead{font-size:20px}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01s!important;animation:none!important}}
+
+/* The Axiom has no network and no steps to a core */
+body.axiom #net,body.axiom #steps,body.axiom #evolve,body.axiom #scan,body.axiom [data-c=scan]{display:none}
