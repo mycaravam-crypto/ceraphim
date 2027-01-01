@@ -174,6 +174,8 @@ Few large warships and many small fighters (`navy.js`, numbers in `T.navy`). Fiv
   deck is dead: no launches, no refits, no sailing. A lost carrier breaks up from one end to the other.
 - **Damage stays** for the whole battle. The hull shader cuts a ragged tunnel from the plate the probe entered by to the plate it left by, up to
   four per ship. Its edges glow and cool, fire and gas come out, lights around it are dead. Crippled ships go dark, lean over and lose parts.
+- **A pulse** breaks the nearest big ship with a hole in it, if the wave reaches the hull. Only one per pulse, and only the real pulse: Shock front's
+  free one is too weak. After a strike that a big ship survives, the probe stops dead beside it, so the pulse can follow at once. Rounds it throws back hit warships too; enough of them cripple one.
 - **A hit** starts at the plate and lasts the same moment for every hull, however thick, and each ship in a strike sounds deeper than the last. They go up only once the probe is
   through, in the order it hit them, while a camera beside the line watches. Any look input ends that shot. Every hull gives energy and speed.
 
@@ -340,7 +342,7 @@ Losing all three ends the run. Inside the planet the battle outside waits, and c
 | `nerve` | who gets frightened, runs, returns and makes a last run |
 | `counters` | power counters: earned, announced, never a full stop, and each opening is real |
 | `guide` | the opening with and without input, the marked target, the button that lights up, the reason for every stopped line, ways into the tree and back |
-| `navy` | crippled from the side, raked along the line, order of the explosions, open order, joint and broken salvoes, withdrawal, carrier escort, lasting damage, stages of a carrier |
+| `navy` | crippled from the side, raked along the line, order of the explosions, open order, joint and broken salvoes, withdrawal, carrier escort, lasting damage, stages of a carrier, pulse on damaged ships, returned rounds, lance lock |
 | `survival` | shared contact, reports, survival plans, carriers, emergency levels, radio, the price of plating. Fixed dice, same result every time |
 
 On 31 December 2026 all of them passed. The planning pilots won in 2.7 to 4.3 minutes; naive was still flying when its run was stopped. Pilots aim much faster

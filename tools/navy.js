@@ -48,6 +48,27 @@ window.navy = () => {
     const at = c.pos.clone(), n = F.formations.length; S.carriers[1].alive = false; g.net.launchT = 0; step(3); ok(F.formations.length === n, 'a crippled carrier launched'); ok(c.pos.distanceTo(at) < 400, 'a crippled carrier still sails'); const pts = g.save.points; strike(beside(c, 9000), c); ok(c.doomed && c.alive, 'the third strike must sink it, after the probe is through'); step(4); ok(c.dead && !c.alive && g.save.points === pts + T.gain.carrier, 'its end did not count'); }
   { const c = deck(), b = bow(c); strike(c.pos.clone().addScaledVector(b, 9000), c); ok(c.doomed, 'a strike along its length must break a carrier'); step(4); ok(!c.alive, 'it did not break up'); }
   { const c = deck(); c.det = 3; strike(beside(c, 9000), c); rest(); ok(c.lame && !c.doomed, 'a scanned carrier must be crippled by one strike'); step(2); strike(beside(c, 9000), c); ok(c.doomed, 'and sunk by the second'); }
+
+  // A pulse close to a damaged ship breaks it. Not an intact one, not from afar, one at a time, and not the free half pulse of Shock front
+  const by = (e, d) => { g.strike.wake = null; g.strike.glide = 0; g.pos.copy(beside(e, d)); g.vel.set(0, 0, 0); g.pulseT = 0; g.energy = 100; };
+  start(); g.pos.copy(off); step(1); { const [d, o] = P().ships.filter(e => e.type === 'destroyer'); o.pos.copy(d.pos).add(new V(0, 2200, 0)); by(d, 1500); ok(!N.ripe(T.pulseR) && g.cue() !== 'pulse', 'Pulse is offered on an intact ship'); g.act('pulse'); step(3); ok(N.up(d) && !d.lame, 'a pulse hurt an intact ship');
+    strike(beside(d, 9000), d); strike(beside(o, 9000), o); ok(d.lame && o.lame, 'not crippled'); d.pos.copy(off); o.pos.copy(off).add(new V(0, 2200, 0)); by(d, 9000); g.act('pulse'); ok(N.up(d), 'a pulse reached too far'); by(d, 1500); ok(N.ripe(T.pulseR) === d && g.cue() === 'pulse', 'Pulse does not light up'); g.wave(T.pulseR * T.exhale); ok(N.up(d), 'the free pulse broke a ship');
+    const e = g.energy; g.act('pulse'); ok(d.doomed && N.up(o) && Math.abs(g.energy - e + T.pulseCost - T.navy.feed.destroyer) < .01, 'a pulse must break one damaged ship, for its price'); step(3); ok(!d.alive, 'it did not go up'); }
+  { const c = deck(); by(c, 2500); g.act('pulse'); ok(N.up(c), 'a pulse broke an intact carrier'); strike(beside(c, 9000), c); by(c, 2500); const p = g.save.points; g.act('pulse'); ok(c.doomed, 'a pulse must break a wounded carrier'); step(4); ok(c.dead && g.save.points === p + T.gain.carrier, 'a carrier broken by a pulse did not count'); }
+
+  // After a strike that it survived, the probe stops beside the ship, in reach of a pulse for a while
+  for (const [e, t] of (() => { const c = deck(); return [[c, 'carrier'], [N.squads[1].ships.find(x => x.type === 'destroyer'), 'destroyer']]; })()) { strike(beside(e, 9000), e); step(2.5); ok(N.ripe(T.pulseR) === e, `after a strike the ${t} is out of a pulse's reach`); }
+
+  // Rounds sent back hit warships: first a hole, then the end
+  const back = e => { const p = beside(e, 400), v = e.pos.clone().sub(p).setLength(T.slug).add(e.vel); g.X.foe.add(p, v, 2, 1); const l = g.X.foe.live; l[l.length - 1].mine = true; step(.4); };
+  start(); g.pos.copy(off); step(1); { const s = P(); for (const o of N.squads) o.cd = 999; for (const e of s.ships) e.cd = 999; const d = s.ships.find(e => e.type === 'destroyer'), k = s.ships.find(e => e.type === 'corvette'); g.pos.set(0, 90000, 170000); const h = d.hp; back(d); ok(d.hp < h && !d.lame, 'a returned round does nothing to a destroyer'); for (let i = 0; i < 7 && !d.lame; i++) back(d); ok(d.lame && d.wounds.length === 1 && N.up(d), 'returned rounds do not cripple it');
+    for (let i = 0; i < 6 && N.up(k); i++) back(k); ok(!N.up(k), 'returned rounds do not kill a corvette'); }
+
+  // A strike or a dash breaks the lock of the lance
+  start(); g.stage = 2; g.pos.copy(off); g.lance = 2; g.act('hold'); step(.05); ok(g.lance > 0, 'thinking alone broke the lock'); g.act('go'); ok(g.lance <= 0 && g.lanceT > 5, 'a dash does not break the lock'); step(2);
+
+  // Old saves: the node is still there, and does its new work
+  g.save.evo = { snap: 1 }; start(); ok(g.has('snap') && g.evolution().find(n => n.id === 'snap').state === 'owned', 'a save with Vector snap is lost'); g.save.evo = {};
   start(); ok([...S.ships, ...S.carriers].every(e => !e.wounds.length && !e.lame && e.mesh.material.userData.wounds().every(r => r === 0)), 'a new run still shows old damage');
   start(); ok(!N.open && S.ships.every(e => !e.doomed && !e.lame) && g.stats.warships === 0, 'a new run does not start clean'); N.clear();
   return { bad };

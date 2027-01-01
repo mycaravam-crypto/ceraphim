@@ -9,7 +9,7 @@ import { T, POWERS } from './rules.js';
 const DOMAINS = [
   { name: 'Propulsion',
     P: ['slip', 'Slip', 'Pass through a target without touching it. Shield walls, mines and tethers do not exist for you, and you come out behind.'],
-    M: ['snap', 'Vector snap', 'Turn all momentum to where you look, at once. Breaks a lance lock.'],
+    M: ['snap', 'Vector snap', 'Every sharp turn on the line goes into the next target: up to 40% harder, in a path up to a quarter wider.'],
     N1: ['gather', 'Gathering speed', 'You get 4% faster with every target on the line. Put what is hardest to break last.'],
     N2: ['ghost', 'Cold return', 'Whatever comes right after a Slip is hit twice as hard, and formations in a wider path.'],
     N3: ['exit', 'Clean exit', 'Coming out of a strike takes 4 containment off for every target you crossed.'],
@@ -21,7 +21,7 @@ const DOMAINS = [
       a: ['Field lines', 'Fly 20% faster between strikes', { cruise: '*1.2' }], b: ['Loose grip', 'Containment falls off 30% faster', { release: '*1.3' }], c: ['Far sight', 'Strike targets 25% farther away', { strikeReach: '*1.25' }],
       d: ['Thin trace', 'Slip costs 3 less energy and takes 10 more containment off', { 'POWERS.slip.cost': '-3', slipFree: '+10' }], 'L1 k1a': ['Cold wake', 'Slip takes 8 more containment off', { slipFree: '+8' }], 'L2 w1': ['Light step', 'Slip costs 1 less energy', { 'POWERS.slip.cost': '-1' }],
       s1: ['Long dash', 'Dash 40% farther', { dash: '*1.4' }], s2: ['Quick breath', 'The dash without energy is ready 25% sooner', { dashGap: '*.75' }], 'f1 f2 z1 z2': ['Taut field', 'Strike 2% faster', { over: '*1.02' }],
-      e: ['Short fuse', 'Vector snap is ready 40% sooner', { snapGap: '*.6' }], 'R1 R2 d2': ['Slick', 'Containment falls off 12% faster', { release: '*1.12' }], 'w3 w4 hl': ['Blur', 'Guns lose you 10% sooner', { track: '*.9' }],
+      e: ['Tight corner', 'Sharp turns with Vector snap hit 15% harder', { snapHit: '+.15' }], 'R1 R2 d2': ['Slick', 'Containment falls off 12% faster', { release: '*1.12' }], 'w3 w4 hl': ['Blur', 'Guns lose you 10% sooner', { track: '*.9' }],
       'k2a k2b e2': ['Field lines', 'Fly 10% faster between strikes', { cruise: '*1.1' }], 'k1b w2': ['Far sight', 'Strike targets 10% farther away', { strikeReach: '*1.1' }], hr: ['Broad front', 'A strike hits ships 6% farther to each side', { strikeShock: '*1.06' }] } },
   { name: 'Material',
     P: ['mass', 'Mass', 'Become four times as heavy for one target. It breaks stations and opens a wide path, but takes most of your speed.'],

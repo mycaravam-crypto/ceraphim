@@ -7,9 +7,9 @@ export const T = {
   grip: 6, turnMax: 4.6,                                        // turnMax: fastest look, rad/s
   free: { acc: 1500, top: 5000 },                               // flight assist off: pure momentum
   mass: 2000,                                                   // kg
-  energy: 100, regen: 13, scanCost: 8, pulseCost: 24, snapCost: 8,
+  energy: 100, regen: 13, scanCost: 8, pulseCost: 24,
   restart: 24,                                                  // energy needed to leave starvation
-  pulseR: 2700, pulseGap: 3, snapGap: 4,
+  pulseR: 2700, pulseGap: 3, returned: 14,                                 // returned: t of TNT a round does to a warship once a pulse has sent it back
   pierce: 2500, ramShip: 1100, shock: 270,                                 // above these the probe goes straight through
   harvest: .55,                                                 // energy taken from every ship rammed
   // Structure in tonnes of TNT. 2 t of probe carry 1 t at cruise and 215 t at 30,000 m/s.
@@ -46,11 +46,13 @@ export const T = {
     alone: .45,                                                  // nerve after running, with nobody in command nearby
     vowMax: 2, vow: .22, vowLast: .5, vowReach: 480, vowHold: 14 },          // chance to turn back instead of running, and in the last stand; m; containment
   // The navy, see navy.js. Distances in m, times in s
+  halt: 700,                                                    // how far the probe still runs past a big ship that survived its strike
+  snapHit: .4, snapWide: .25,                                   // Vector snap: what a right angle on the line adds to the next hit, and to its path
   navy: { picketAt: 103000, standOff: 9000, gap: 1350, openGap: 1.9, stagger: 1100,       // where the picket waits; how far before its post a line stands; between ships
     speed: { destroyer: 420, corvette: 760 }, accel: { destroyer: 90, corvette: 190 }, turn: { destroyer: .28, corvette: .6 },
     reach: 15000, charge: 2.6, rounds: 4, salvoGap: 9, corvetteReach: 8000, corvetteGap: 5, coverTime: 14, standoff: 30000, flight: 480, // flight: speed of a carrier keeping its distance
     rake: .75, blast: 1250, fuse: .4, gap2: .24, run: .34, deckFuse: .7, hold: { carrier: .2, destroyer: .13, corvette: .07 },                                // how close to bow-to-stern counts; reach of a reactor; silence, then one after another, light along the hull
-    feed: { carrier: 20, destroyer: 14, corvette: 8 }, relief: { carrier: 10, destroyer: 8, corvette: 4 }, chain: 6, fear: .12 },
+    feed: { carrier: 20, destroyer: 14, corvette: 8 }, tear: 1.1, relief: { carrier: 10, destroyer: 8, corvette: 4 }, chain: 6, fear: .12 },
   // Who hears whom, and what the ones cut off do. m unless noted
   net: { relaySight: 70000, citadelSight: 95000,   // how far a relay and the Citadel see the probe; everyone else: sight, below
     local: 14000, flagship: .8,                                  // how near a relay, carrier or Citadel links a formation; coordination under a carrier or the Citadel

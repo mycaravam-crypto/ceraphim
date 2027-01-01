@@ -58,7 +58,7 @@ export function createInput({ onAct, onTouch, playing }) {
   });
   // The thumb that holds Strike also sweeps: the same drag moves the view
   $('strike').addEventListener('pointerdown', e => { e.preventDefault(); if (e.pointerType === 'mouse') { mouseHold = true; onAct('hold'); return; } holdId = e.pointerId; if (!look.id) grab(e); $('strike').classList.add('on'); onAct('hold'); });
-  for (const a of ['scan', 'pulse', 'snap']) $(a).addEventListener('pointerdown', e => { e.preventDefault(); onAct(a); });
+  for (const a of ['scan', 'pulse']) $(a).addEventListener('pointerdown', e => { e.preventDefault(); onAct(a); });
   for (const b of $('powers').children) b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); onAct('p:' + b.dataset.p); });
   for (const [id, code] of [['rise', 'Rise'], ['sink', 'Sink']]) { $(id).addEventListener('pointerdown', e => { e.preventDefault(); keys[code] = true; }); for (const t of ['pointerup', 'pointercancel', 'pointerleave']) $(id).addEventListener(t, () => { keys[code] = false; }); }
   addEventListener('keydown', e => {
@@ -66,7 +66,7 @@ export function createInput({ onAct, onTouch, playing }) {
     if (e.code === 'KeyT' || e.code === 'Tab' && playing()) { e.preventDefault(); if (!e.repeat) onAct('evolve'); return; }
     if (!playing()) { if (e.code === 'Space' || e.code === 'Enter') onAct('skip'); return; }
     if (/^(Space|Arrow)/.test(e.code) || e.ctrlKey) e.preventDefault(); if (e.repeat) return; keys[e.code] = true;
-    const a = { KeyF: 'scan', KeyR: 'pulse', KeyX: 'snap', KeyV: 'chase', Digit1: 'p:slip', Digit2: 'p:mass', Digit3: 'p:well', Digit4: 'p:turn' }[e.code]; if (a) onAct(a);
+    const a = { KeyF: 'scan', KeyR: 'pulse', KeyV: 'chase', Digit1: 'p:slip', Digit2: 'p:mass', Digit3: 'p:well', Digit4: 'p:turn' }[e.code]; if (a) onAct(a);
   });
   addEventListener('keyup', e => { keys[e.code] = false; });
   document.addEventListener('pointerlockchange', () => { const was = locked; locked = document.pointerLockElement === pad; if (was && !locked && playing()) onAct('pause'); });

@@ -22,11 +22,11 @@ export function createStrike(g, k) { // k: { collide, spin, axes, drain, targets
   // How the line so far changes the next hit. r: { i, passed, cold }. passed: targets slipped through under Ghost line, cold: the one before was a Slip
   const pace = i => g.has('gather') ? 1 + T.gather * i : 1, touches = x => x.p !== 'slip' && x.p !== 'turn';
   const count = (r, x) => { r.cold = x.p === 'slip' && g.has('ghost'); if (x.p === 'slip' && g.has('phantom')) r.passed++; };
-  s.width = v => { const r = s.run; return (g.has('bow') ? clamp((v / T.bowFrom) ** 2, 1, T.bowMax) : 1) * (r.cold ? T.coldWide : 1); };
-  s.force = e => { const r = s.run, aimed = r?.x?.e === e, spear = aimed && g.has('spear'), n = aimed ? r.passed : 0, cold = aimed && r.cold; return { hit: (1 + T.passHit * n) * (cold ? T.coldHit : 1) * (spear ? T.spearHit : 1) * (g.has('puppet') ? T.puppetHit : 1), cap: (1 + T.passCap * n) * (cold ? T.coldCap : 1) * (spear ? T.spearCap : 1), alone: spear }; };
+  s.width = v => { const r = s.run; return (g.has('bow') ? clamp((v / T.bowFrom) ** 2, 1, T.bowMax) : 1) * (r.cold ? T.coldWide : 1) * (1 + T.snapWide * (r.bend || 0)); };
+  s.force = e => { const r = s.run, aimed = r?.x?.e === e, spear = aimed && g.has('spear'), n = aimed ? r.passed : 0, cold = aimed && r.cold, bend = 1 + T.snapHit * (aimed && r.bend || 0); return { hit: bend * (1 + T.passHit * n) * (cold ? T.coldHit : 1) * (spear ? T.spearHit : 1) * (g.has('puppet') ? T.puppetHit : 1), cap: bend * (1 + T.passCap * n) * (cold ? T.coldCap : 1) * (spear ? T.spearCap : 1), alone: spear }; };
   const tell = t => { s.note = t; s.noteT = 1.1; }
   s.abort = () => { s.run = s.wake = null; s.glide = 0; doom = []; g.boosting = false; };
-  s.reset = () => { s.focus = false; s.run = s.wake = null; s.glide = 0; s.chain = []; s.path = []; s.best = s.dashT = s.tempoT = 0; s.free = false; doom = []; };
+  s.reset = () => { s.focus = s.halt = false; s.run = s.wake = null; s.glide = 0; s.chain = []; s.path = []; s.best = s.dashT = s.tempoT = 0; s.free = false; doom = []; };
 
   // ---------- What a leg runs into ----------
   function near(p, q, m, r) { a.copy(q).sub(p); const l = a.lengthSq(); b.copy(m).sub(p); const t = l ? clamp(b.dot(a) / l, 0, 1) : 0; return a.multiplyScalar(t).add(p).distanceToSquared(m) < r * r; }
@@ -88,13 +88,13 @@ export function createStrike(g, k) { // k: { collide, spin, axes, drain, targets
 
   // ---------- Let go ----------
   s.go = () => {
-    if (!s.focus) return; const list = s.chain; s.cancel(); g.fall = false; if (!list.length) list.push({ dash: g.pos.clone().addScaledVector(g.fwd, T.dash) }); else { g.net.see('chain', .03 * list.length); s.best = Math.max(s.best, list.length); }
+    if (!s.focus) return; const list = s.chain; s.cancel(); g.fall = false; g.unlock(); if (!list.length) list.push({ dash: g.pos.clone().addScaledVector(g.fwd, T.dash) }); else { g.net.see('chain', .03 * list.length); s.best = Math.max(s.best, list.length); }
     s.run = { list, i: -1, blocked: null, left: 1, cuts: 0, passed: 0, cold: false }; for (const x of list) x.unit = x.dash ? T.strikeCost : unit(x); if (!list[0].dash) s.tempoT = 0; else if (g.has('wound') && g.energy > T.woundCost + T.strikeCost) { k.drain(T.woundCost); g.powers.open(g.pos.clone()); } g.net.see('over', .05); g.sel = null; s.glide = 0; if (!list[0].dash) s.free = false; A.play('over'); leg();
   };
   function leg() {
-    const r = s.run, was = r.x, x = r.list[++r.i]; if (was && !was.dash && !was.done) { was.done = true; count(r, was); } if (!x) return stop(); if (!x.dash && !alive(x)) return leg();
+    const r = s.run, was = r.x, x = r.list[++r.i], old = r.dir; if (was && !was.dash && !was.done) { was.done = true; count(r, was); } if (!x) return stop(); if (!x.dash && !alive(x)) return leg();
     if (x.dash) s.dashT = T.dashGap; else if (g.energy < x.unit) return stop(); { const p = price(x.p), need = x.unit + p; if (g.energy > need) k.drain(need); else if (p) x.p = null; } r.x = x; r.from = g.pos.clone(); r.to = x.dash ? x.dash.clone() : at(x, V());
-    if (x.e?.type === 'tap') r.to.multiplyScalar(.97); r.dir = r.to.clone().sub(r.from).normalize();
+    if (x.e?.type === 'tap') r.to.multiplyScalar(.97); r.dir = r.to.clone().sub(r.from).normalize(); r.bend = old && g.has('snap') ? Math.min(1, old.angleTo(r.dir) / (Math.PI / 2)) : 0; // Vector snap: a right angle counts in full
     if (r.i === r.list.length - 1 && !x.dash && x.e?.type !== 'tap') r.to.addScaledVector(r.dir, (x.f ? x.f.radius : x.e.r) * 1.2 + 300); // come out on the far side; the glide carries on from there
     r.u = r.seen = 0; r.len = Math.max(1, r.to.distanceTo(r.from)); r.cut = r.sap = r.fired = false; s.nose.setFromUnitVectors(a.set(0, 0, -1), r.dir);
   }
@@ -118,11 +118,11 @@ export function createStrike(g, k) { // k: { collide, spin, axes, drain, targets
     const v = g.vel.length(); dir.copy(g.vel).divideScalar(v || 1); let m = 1e9; const B = g.pos.dot(dir), solid = R => { const D = B * B - g.pos.lengthSq() + R * R; if (D > 0 && -B - Math.sqrt(D) > 0) m = Math.min(m, -B - Math.sqrt(D)); };
     solid(WORLD.planetR + 600); if (g.shieldUp() && !g.inside && !g.breached) solid(WORLD.shieldR + 150); return Math.max(m, 50);
   }
-  s.coast = h => { if (!s.glide) return; g.vel.multiplyScalar(Math.exp(-s.glide * h)); if (g.vel.length() < T.cruise * .4) s.glide = 0; };
-  function stop() { // the droplet does not look back; the player does
+  s.coast = h => { if (!s.glide) return; g.vel.multiplyScalar(Math.exp(-s.glide * h)); if (g.vel.length() < (s.halt ? 40 : T.cruise * .4)) { s.glide = 0; s.halt = false; } };
+  function stop() { // the droplet does not look back; the player does. Beside a big ship that lives it stops dead, where a pulse reaches the wound
     const r = s.run; if (!r.list[0].dash) { if (g.has('exit')) g.contain = Math.max(0, g.contain - T.exitFree * r.i); if (g.has('tempo')) s.tempoT = T.tempo; }
     s.run = null; if (!r.list[0].dash && g.has('exhale')) g.wave(T.pulseR * T.exhale);
-    g.boosting = false; s.glide = Math.max(T.glide, g.vel.length() / (room() * .8)); g.acc.set(0, 0, 0); A.play('overEnd'); const n = doom.filter(d => d.t > 90), gap = Math.min(.09, 1.5 / Math.max(1, n.length)); n.forEach((d, i) => { d.t = .3 + i * gap; });
+    g.boosting = false; s.glide = Math.max(T.glide, g.vel.length() / (room() * .8)); s.halt = !!r.x?.e && g.navy.ripe(T.pulseR) === r.x.e; if (s.halt) s.glide = Math.max(s.glide, g.vel.length() / T.halt); g.acc.set(0, 0, 0); A.play('overEnd'); const n = doom.filter(d => d.t > 90), gap = Math.min(.09, 1.5 / Math.max(1, n.length)); n.forEach((d, i) => { d.t = .3 + i * gap; });
     const shot = g.navy.shot(), ships = shot ? g.navy.wake(c) : 0; if (n.length < 6 && !ships || g.cam) return; if (!ships) { c.set(0, 0, 0); n.forEach(d => c.add(d.p)); c.divideScalar(n.length); } if (c.distanceTo(g.pos) < 400) return; I.dx = I.dy = 0; g.quat.setFromRotationMatrix(look.lookAt(g.pos, c, UP)); k.axes(); if (!calm) s.wake = { t: 0, shot, life: shot?.mark ? 1 : ships ? T.navy.fuse + Math.min(6, ships) * T.navy.gap2 + .6 + (shot.deck ? T.navy.deckFuse + 1 : 0) : 1 + n.length * gap };
   }
   s.after = dt => {

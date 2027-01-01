@@ -179,7 +179,7 @@ export function createHud() {
   }
 
   // ---------- Frame ----------
-  const cd = { pulse: [$('pulse')], snap: [$('snap')], scan: [$('scan')] };
+  const cd = { pulse: [$('pulse')], scan: [$('scan')] };
   for (const e of $('abilities').children) cd[e.dataset.c].push(e, e.querySelector('i'));
   const cues = { pulse: cd.pulse, scan: cd.scan, strike: [$('strike')] }, steps = [...$('steps').children];
   let counterKey = '', hintT = 0;
@@ -245,8 +245,8 @@ export function createHud() {
   // The start screen teaches the one verb. Everything else is in the pause menu, and asked for when it is needed
   const VERB = [['Hold', 'Time almost stops', 'M20 6a14 14 0 1 0 .01 0M20 12v8l5 4'], ['Sweep', 'Draw a line through them', 'M7 23l5-5 5 5-5 5zM23 13l5-5 5 5-5 5zM16 20l8-5'], ['Let go', 'You have been through', 'M4 20h17M8 13h8M8 27h8M36 20c-3 5-6 7-9 7a7 7 0 0 1 0-14c3 0 6 2 9 7z']];
   const KEYS = {
-    touch: [['Strike', 'hold, sweep, let go. A tap dashes'], ['Powers', 'tap one while holding Strike'], ['Left thumb', 'fly'], ['Right thumb', 'look'], ['Scan', 'read what is ahead'], ['Pulse', 'throw them off'], ['Snap', 'turn your speed, once evolved']],
-    desk: [['Left button', 'hold, sweep, let go. A click dashes'], ['1 to 4', 'powers, while holding'], ['Mouse', 'look'], ['W A S D, Space, C', 'fly'], ['F, right button', 'scan'], ['R', 'pulse: throw them off'], ['X', 'snap: turn your speed, once evolved'], ['T', 'evolve'], ['V', 'outside view'], ['P, Esc', 'pause']]
+    touch: [['Strike', 'hold, sweep, let go. A tap dashes'], ['Powers', 'tap one while holding Strike'], ['Left thumb', 'fly'], ['Right thumb', 'look'], ['Scan', 'read what is ahead'], ['Pulse', 'throw them off, break damaged ships']],
+    desk: [['Left button', 'hold, sweep, let go. A click dashes'], ['1 to 4', 'powers, while holding'], ['Mouse', 'look'], ['W A S D, Space, C', 'fly'], ['F, right button', 'scan'], ['R', 'pulse: throw them off, break damaged ships'], ['T', 'evolve'], ['V', 'outside view'], ['P, Esc', 'pause']]
   };
   const pairs = rows => rows.map(([k, v]) => { const d = el('div'); d.append(el('dt', '', k), el('dd', '', v)); return d; });
   $('verb').replaceChildren(...VERB.map(([k, v, d]) => { const li = el('li'); li.innerHTML = `<svg viewBox="0 0 40 40" aria-hidden="true"><path d="${d}"/></svg>`; li.append(el('b', '', k), el('span', '', v)); return li; }));
