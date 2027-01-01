@@ -10,7 +10,7 @@ const a = V(), b = V(), c = V(), dir = V(), from = V(), to = V(), turn = new THR
 export function createStrike(g, k) { // k: { collide, spin, axes, drain, targets, speed } from game.js
   const { F, X, H, A, I, P } = g;
   const s = g.strike = { focus: false, focusT: 0, focusMax: T.focus, chain: [], run: null, wake: null, glide: 0, nose: new THREE.Quaternion(), path: [], best: 0, dashT: 0, free: false, tempoT: 0, note: '', noteT: 0 }; let pickT = 0, doom = [];
-  const alive = x => x.f ? x.f.alive > 0 && !(x.f.subverted > 0) : x.e.alive ;
+  const alive = x => x.f ? x.f.alive > 0 && !(x.f.subverted > 0) : x.e.alive && !x.e.doomed;
   const at = (x, out) => out.copy(x.f ? x.f.center : x.e.pos);
   s.reach = () => Math.min(g.has('spear') ? 1 : T.strikeMax + (g.has('multi') ? 3 : 0), s.chain.length + Math.floor((g.energy - spent()) / Math.max(.001, unit())));
   // What a target costs, and a power on it. Keystones lay their own power on every target, free of charge
@@ -69,6 +69,7 @@ export function createStrike(g, k) { // k: { collide, spin, axes, drain, targets
   s.offer = cb => {
     const last = s.chain[s.chain.length - 1], p = last ? at(last, V()) : g.pos;
     for (const f of F.formations) if (f.alive > 2 && !(f.subverted > 0) && f.center.distanceTo(g.pos) < T.strikeReach && !s.chain.some(o => o.f === f) && !crosses(p, f.center, WORLD.planetR + 1200)) cb(f.center, s.wall(p, f.center) ? 'stop' : f.kind === 'sapper' ? 'cost' : '');
+    for (const e of g.S.ships) if (g.navy.up(e) && e.pos.distanceTo(g.pos) < T.strikeReach * .5 && !s.chain.some(o => o.e === e) && !crosses(p, e.pos, WORLD.planetR + 1200)) cb(e.pos, '');
   };
   function pick() {
     let best = null, m = 1; const last = s.chain[s.chain.length - 1]; if (last) at(last, from); else from.copy(g.pos); const cone = I.touch ? .065 : .04;
@@ -77,7 +78,7 @@ export function createStrike(g, k) { // k: { collide, spin, axes, drain, targets
       if (s.chain.some(o => o.f ? o.f === x.f : o.e === x.e)) return; if (x.e?.type === 'tap' ? c.copy(from).sub(p).dot(p) < 0 : crosses(from, p, WORLD.planetR + 1200)) return; m = rank; best = x;
     };
     for (const f of F.formations) if (f.alive > 2 && !(f.subverted > 0)) test({ f }, f.center, f.radius, T.strikeReach, 1);
-    for (const e of k.targets()) if (e.type !== 'tap' || g.ig.phase === 'ready' && e.alive) test({ e }, e.pos, e.r, T.strikeReach * 1.4, e.type === 'warden' ? .8 : 1);
+    for (const e of k.targets()) if (e.type !== 'tap' || g.ig.phase === 'ready' && e.alive) test({ e }, e.pos, e.r, T.strikeReach * (e.ship ? 1 : 1.4), e.type === 'warden' ? .8 : 1);
     return best;
   }
   function plan() { // the line as the HUD draws it
@@ -120,7 +121,7 @@ export function createStrike(g, k) { // k: { collide, spin, axes, drain, targets
     const r = s.run; if (!r.list[0].dash) { if (g.has('exit')) g.contain = Math.max(0, g.contain - T.exitFree * r.i); if (g.has('tempo')) s.tempoT = T.tempo; }
     s.run = null; if (!r.list[0].dash && g.has('exhale')) g.wave(T.pulseR * T.exhale);
     g.boosting = false; s.glide = Math.max(T.glide, g.vel.length() / (room() * .8)); g.acc.set(0, 0, 0); A.play('overEnd'); const n = doom.filter(d => d.t > 90), gap = Math.min(.09, 1.5 / Math.max(1, n.length)); n.forEach((d, i) => { d.t = .3 + i * gap; });
-    if (n.length < 6 || g.cam) return; c.set(0, 0, 0); n.forEach(d => c.add(d.p)); c.divideScalar(n.length); if (c.distanceTo(g.pos) < 400) return; I.dx = I.dy = 0; g.quat.setFromRotationMatrix(look.lookAt(g.pos, c, UP)); k.axes(); if (!calm) s.wake = { t: 0, life: 1 + n.length * gap };
+    const shot = g.navy.shot(), ships = shot ? g.navy.wake(c) : 0; if (n.length < 6 && !ships || g.cam) return; if (!ships) { c.set(0, 0, 0); n.forEach(d => c.add(d.p)); c.divideScalar(n.length); } if (c.distanceTo(g.pos) < 400) return; I.dx = I.dy = 0; g.quat.setFromRotationMatrix(look.lookAt(g.pos, c, UP)); k.axes(); if (!calm) s.wake = { t: 0, shot, life: ships ? T.navy.fuse + Math.min(6, ships) * T.navy.gap2 + .6 : 1 + n.length * gap };
   }
   s.after = dt => {
     s.dashT -= dt; s.tempoT -= dt;

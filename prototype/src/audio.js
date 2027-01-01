@@ -11,7 +11,7 @@ const EPS = 1e-4;
 const SPEC = {
   bolt: { max: 4, gap: .05, pr: 1, dur: .16 }, boltHit: { max: 3, gap: .04, pr: 1, dur: .12 },
   foe: { max: 5, gap: .035, pr: 0, dur: .3 }, slugHit: { max: 3, gap: .06, pr: 2, dur: .3 },
-  ram: { max: 4, gap: .045, pr: 3, dur: .8 }, bigRam: { max: 2, gap: .15, pr: 5, dur: 2.4 },
+  ram: { max: 4, gap: .045, pr: 3, dur: .8 }, crack: { max: 4, gap: .03, pr: 6, dur: 1.6 }, bigRam: { max: 2, gap: .15, pr: 5, dur: 2.4 },
   explode: { max: 5, gap: .05, pr: 2, dur: 3.2 }, anchorDown: { max: 1, gap: .5, pr: 7, dur: 6 },
   relayDown: { max: 1, gap: .5, pr: 7, dur: 3.6 }, shieldHit: { max: 2, gap: .12, pr: 3, dur: 1.3 },
   shieldCollapse: { max: 1, gap: 1, pr: 8, dur: 5.5 }, breach: { max: 1, gap: .5, pr: 7, dur: 2.8 },
@@ -108,6 +108,7 @@ function createGraph(ac) {
     evolve(v) { [146.8, 220, 329.6, 493.9, 740].forEach((f, i) => { osc(v, 'sine', f * .995, f, 2.5 - i * .24, .1, { at: i * .1, a: .16 }); osc(v, 'triangle', f, f, 1.6 - i * .15, .025, { at: i * .1, a: .3, det: 7 }); }); osc(v, 'sine', 55, 73.4, 2.2, .24, { a: .5 }); v.room(.6); dip(.5, 1.2, .8); },
     no(v) { osc(v, 'triangle', 165, 150, .1, .15, { a: .005 }); osc(v, 'triangle', 139, 124, .12, .13, { at: .09, a: .005 }); },
     ram(v, k) { const s = Math.sqrt(k); thud(v, 52 / Math.max(.8, s) * rnd(.92, 1.1), .42 * s, .52 * Math.min(1.2, s)); noise(v, 'bandpass', 2300, 300, .8, .16, .42 * s); noise(v, 'lowpass', 1100, 120, .4, .5, .55 * s, { dark: true }); v.room(.12); },
+    crack(v, k) { const f = 1 - k * .62; noise(v, 'highpass', 5200, 1800, .7, .07, .7); noise(v, 'bandpass', 2600 * f, 340 * f, 1.1, .2, .6); thud(v, 74 * f, .7 + k * .6, .8); osc(v, 'triangle', 330 * f, 322 * f, .9, .07, { at: .01, a: .004 }); osc(v, 'triangle', 517 * f, 505 * f, .7, .045, { at: .01, a: .004 }); v.room(.2); }, // one hard blow through a hull; each ship in a line sounds deeper
     bigRam(v, k) { const s = clamp(Math.sqrt(k), .7, 1.6); noise(v, 'bandpass', 3000, 260, .7, .22, .55); thud(v, 34, 1.5, .85 * s); noise(v, 'lowpass', 1400, 60, .4, 2, .9 * s, { dark: true }); [211, 317, 463].forEach((f, i) => osc(v, 'triangle', f, f * .985, .95 - i * .2, .05, { at: .015, a: .006 })); v.room(.35); dip(.4, .5, .7); },
     // Civilization: weapons and structures
     foe(v, k) { const f = rnd(330, 420); osc(v, 'sawtooth', f, f * .32, .2, .085 * k, { lp: 1400, a: .003 }); noise(v, 'bandpass', 900, 350, 1.2, .1, .11 * k); },

@@ -52,6 +52,7 @@ Everything is in `prototype/src/`, as plain ES modules:
 | `game.js`, `main.js`, `input.js` | the encounter; screens, camera and loop; controls |
 | `strike.js`, `powers.js` | the probe's weapon and what it can place on a target |
 | `tree.js`, `treeview.js` | the evolution tree and its screen |
+| `navy.js` | destroyers, corvettes and carrier escorts: how they defend, and what a strike does to a warship |
 | `fleet.js`, `network.js`, `nerve.js`, `survival.js` | ships and formations; who knows what and how the enemy learns; how it fears; what it does when cut off or losing |
 | `ignition.js` | Core Ignition, the way this planet ends |
 | `planet.js`, `structures.js`, `probe.js`, `fx.js`, `post.js`, `hud.js`, `audio.js` | what you see and hear |

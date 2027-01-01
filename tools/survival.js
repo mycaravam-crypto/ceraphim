@@ -7,7 +7,7 @@ window.survival = () => {
   const at = p => { g.pos.copy(p); g.vel.set(0, 0, 0); g.old.copy(p); };
   // pin: hold the probe there. Containment and the lance stay out of it
   const step = (s, pin, until = () => false) => { let i = 0; for (; i < s * 60 && !until(); i++) { if (pin) at(pin); g.contain = 0; g.lanceT = 99; G.step(H); } return i / 60; };
-  const stage = (n = 2) => { seed(); document.getElementById('restart').click(); G.auto = false; F.reset(); said = []; g.stage = n; for (const e of S.all) if (e.type === 'warden' || e.type === 'carrier') e.alive = false; N.launchT = 1e9; g.alarmed = true; };
+  const stage = (n = 2) => { seed(); document.getElementById('restart').click(); G.auto = false; F.reset(); g.navy.clear(); said = []; g.stage = n; for (const e of S.all) if (e.type === 'warden' || e.type === 'carrier') e.alive = false; N.launchT = 1e9; g.alarmed = true; };
   const put = (p, region, o = {}) => { const f = F.spawn({ n: 60, at: p, shape: 'sphere', order: 'hold', r: 700, region, ...o }); f.home = o.guard || null; return f; };
   const lose = (f, n) => { f.grit = 1e9; for (let i = 0; i < n; i++) F.kill(f.m[i], null, 'sub'); };   // losses without the fear: that is tested in nerve.js
   const down = e => { e.alive = false; e.dead = true; if (e.type === 'relay') F.setCoord(e.index, .1); };

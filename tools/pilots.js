@@ -15,6 +15,7 @@ window.pilot = (frames, style) => {
     const max = s.reach(), o = [], from = g.pos.clone(), fs = F.formations.filter(f => f.alive > 3 && !(f.subverted > 0));
     const clear = (p, tap) => { const L = p.clone().sub(from), l = L.length(); L.normalize(); const b = -from.dot(L); return tap ? from.clone().sub(p).dot(p) > 0 : b <= 0 || b >= l || from.clone().addScaledVector(L, b).length() > 43500; };
     while (o.length < max - (t ? 1 : 0)) { let best = null, m = style === 'naive' ? 40000 : 16000; for (const f of fs) { if (o.includes(f)) continue; const d = f.center.distanceTo(from); if (d > m || !clear(f.center)) continue; if (style !== 'naive' && (f.kind === 'sapper' || wall(f, from) && !(style === 'deep' && g.has('turn')))) continue; if (style !== 'naive' && t && (t.pos || t.center).distanceTo(f.center) > (t.pos || t.center).distanceTo(g.pos) + 4000) continue; m = d; best = f; } if (!best) break; o.push(best); from.copy(best.center); if (o.length >= 3) break; }
+    if (style !== 'naive' && o.length < max - 1 && g.stage) { const w = g.S.ships.filter(e => g.navy.up(e) && !(t?.pos === e.pos) && e.pos.distanceTo(from) < 14000 && clear(e.pos)).sort((x, y) => x.pos.distanceTo(from) - y.pos.distanceTo(from))[0]; if (w) { o.push(w); from.copy(w.pos); } } // a warship on the way
     if (t?.center) { if (!o.includes(t)) o.push(t); } else if (t && !(t.type === 'tap' && t.det < 3) && t.pos.distanceTo(g.pos) < 84000 && clear(t.pos, t.type === 'tap')) o.push(t); else if (t) P.away = 1; return o;
   }
   for (let i = 0; i < frames && G.state === 'play'; i++) {

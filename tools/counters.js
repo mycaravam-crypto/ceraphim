@@ -3,7 +3,7 @@
 window.counters = () => {
   const G = game, g = G.g, F = g.F, S = g.S, N = g.net, s = g.strike, C = G.T.answer, V = g.pos.constructor, H = 1 / 60, dice = Math.random, ok = [], bad = [], r = {};
   const check = (yes, text) => (yes ? ok : bad).push(text), step = (t, each) => { for (let i = 0; i < t * 60; i++) { g.lanceT = 99; g.energy = 100; each?.(i); G.step(H); } };
-  const stage = () => { let k = 7; Math.random = () => (k = (k * 16807) % 2147483647) / 2147483647; document.getElementById('restart').click(); G.auto = false; F.reset(); g.stage = 2; for (const id of ['slip', 'mass', 'well', 'turn']) g.save.evo[id] = 1; for (const e of S.all) if (e.type === 'warden' || e.type === 'carrier') e.alive = false; N.launchT = 1e9; N.thinkT = 1e9; g.alarmed = true; for (const k in N.mem) N.mem[k] = 0; };
+  const stage = () => { let k = 7; Math.random = () => (k = (k * 16807) % 2147483647) / 2147483647; document.getElementById('restart').click(); G.auto = false; F.reset(); g.navy.clear(); g.stage = 2; for (const id of ['slip', 'mass', 'well', 'turn']) g.save.evo[id] = 1; for (const e of S.all) if (e.type === 'warden' || e.type === 'carrier') e.alive = false; N.launchT = 1e9; N.thinkT = 1e9; g.alarmed = true; for (const k in N.mem) N.mem[k] = 0; };
   const at = (x, y, z) => { g.pos.set(x, y, z); g.old.copy(g.pos); g.vel.set(0, 0, 0); g.breached = false; }, on = k => { N.act[k] = { t: 0, pain: 0, raw: 0 }; N.mem[k] = 1; };
   const put = (z, region = 1, o = {}) => F.spawn({ n: 60, at: new V(0, 0, z), shape: 'sphere', order: 'hold', r: 700, region, ...o }), cut = i => { S.relays[i].alive = false; F.setCoord(i, .1); };
   const strike = (x, p) => { g.energy = 100; s.hold(); s.chain = [{ ...x, p }]; s.go(); for (let i = 0; i < 240 && s.run; i++) G.step(H); };
