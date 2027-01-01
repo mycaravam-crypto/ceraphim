@@ -9,6 +9,7 @@ tuning and findings.
 - [The probe](#the-probe): strike, powers, evolution, energy and containment
 - [The Compact](#the-compact): ships, network, counters, nerve, survival, emergency
 - [Core Ignition](#core-ignition)
+- [Trial: the Axiom](#trial-the-axiom)
 - [What the player is told](#what-the-player-is-told)
 - [Findings for the full game](#findings-for-the-full-game)
 - [Testing](#testing)
@@ -282,6 +283,37 @@ should show what is worth sharing.
 
 Losing all three ends the run. Inside the planet the battle outside waits, and containment cannot end the run.
 
+## Trial: the Axiom
+
+A second civilization ([#11](https://github.com/mycaravam-crypto/ceraphim/issues/11)), as a separate short encounter behind its own button. It pays no points and changes nothing for Hespera.
+Code: `axiom.js`, numbers: `T.axiom`. It is a slice to find out whether the rule is fun, not a second world yet.
+
+**Why this one.** Hespera asks *what* to hit. The next civilization should change something else.
+
+| Archetype | What the player would learn | Contrast with Hespera | Cost |
+|---|---|---|---|
+| Chorus | cut the links | low: relays and cut off formations already do this | low |
+| Remnant | do not repeat yourself | low: the counters already do this | medium |
+| Bloom | mind what you leave behind | high | high: growth, wreckage and new bodies |
+| **Axiom** | **the order of the line is the weapon** | high: force does not help | low: a few large bodies and flat planes |
+
+**The rule.** Corners hang round a heart, planes stand between them. A plane turns the probe away at any speed, and stands only while all
+its corners do. Break a corner and its planes go at once, also for the rest of the same strike. So: a corner first, then what lies behind it.
+
+- **Tells.** While planning, a blocked target is red and the reason is named. A new plane flickers until it holds. Corners visibly grow back.
+- **Its strength.** What is left closes a new figure after about 4 seconds, and lost corners return. Inside a closed figure containment rises.
+- **Its weakness.** It has no weapon, and every plane depends on things you can break, from outside or from inside.
+- **Escalation.** Three wounds in the heart end it. After each it restates itself: 6 corners; 8 with 4 within; 12 with 6 within.
+
+| Power | Here |
+|---|---|
+| Slip | through a plane, breaking nothing: you are inside and the figure is whole |
+| Mass | throws the corner into its neighbour: two gone |
+| Well | while it lasts, nothing closes and nothing grows back |
+| Turn | the corner stands but holds no plane for 20 seconds |
+
+All four powers are available in the trial. Known gaps: no person has played it, it has no voice of its own, and the world behind it is only scenery.
+
 ## What the player is told
 
 - **One verb first.** The start screen teaches hold, sweep, let go. All other controls are in the pause menu.
@@ -343,6 +375,7 @@ Losing all three ends the run. Inside the planet the battle outside waits, and c
 | `counters` | power counters: earned, announced, never a full stop, and each opening is real |
 | `guide` | the opening with and without input, the marked target, the button that lights up, the reason for every stopped line, ways into the tree and back |
 | `navy` | crippled from the side, raked along the line, order of the explosions, open order, joint and broken salvoes, withdrawal, carrier escort, lasting damage, stages of a carrier, pulse on damaged ships, returned rounds, lance lock |
+| `axiom` | planes, corners, the closed figure, all four powers, that the plan shown is what happens, that reading it wins and rushing it loses, and that Hespera is untouched afterwards |
 | `survival` | shared contact, reports, survival plans, carriers, emergency levels, radio, the price of plating. Fixed dice, same result every time |
 
 On 31 December 2026 all of them passed. The planning pilots won in 2.7 to 4.3 minutes; naive was still flying when its run was stopped. Pilots aim much faster

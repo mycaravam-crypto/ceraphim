@@ -1,7 +1,7 @@
 // The encounter: flight, energy, containment, impacts, fire control, stages. Visuals live in the other modules.
 import * as THREE from 'three';
 import { WORLD, COL, FEED, calm } from './config.js';
-import { T, GIVES, tnt, STAGES, LINES, LAST_WORDS, load, store, fresh, opt } from './rules.js';
+import { T, POWERS, GIVES, tnt, STAGES, LINES, LAST_WORDS, load, store, fresh, opt } from './rules.js';
 import { NODES, node, path, ways, closed, apply } from './tree.js';
 import { createNetwork } from './network.js';
 import { createNerve } from './nerve.js';
@@ -10,6 +10,7 @@ import { createSurvival } from './survival.js';
 import { createIgnition } from './ignition.js';
 import { createStrike } from './strike.js';
 import { createPowers } from './powers.js';
+import { createAxiom } from './axiom.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), rnd = (a, b) => a + Math.random() * (b - a);
 const a1 = V(), a2 = V(), a3 = V(), a4 = V(), nrm = V(), hitP = V(), aim = V(), dq = new THREE.Quaternion(), dq2 = new THREE.Quaternion(), eul = new THREE.Euler(0, 0, 0, 'YXZ');
@@ -26,7 +27,7 @@ export function createGame(ctx, m) { // m: { P, S, F, X, post, A, H, I }
     stats: null, end: null, cam: null, msgSpeed: 0
   };
   const net = g.net = createNetwork(g), probeView = { pos: g.pos, vel: g.vel, acc: g.acc, fwd: g.fwd, boosting: false }, echoView = { pos: g.echo, vel: V(), acc: V(), fwd: V(0, 0, 1), boosting: false };
-  const has = id => !!g.save.evo[id] || !!GIVES[id] && !!g.save.evo[GIVES[id]], strategic = [...S.anchors, ...S.relays, S.citadel], solid = [...strategic, ...S.wardens, ...S.carriers, ...S.ships];
+  const has = id => axiom.on && id in POWERS || !!g.save.evo[id] || !!GIVES[id] && !!g.save.evo[GIVES[id]], strategic = [...S.anchors, ...S.relays, S.citadel], solid = [...strategic, ...S.wardens, ...S.carriers, ...S.ships];
   S.anchors.forEach((e, i) => { e.name = 'Shield anchor ' + NAMES[i]; }); S.relays.forEach((e, i) => { e.name = 'Command relay ' + (i + 1); }); S.taps.forEach((e, i) => { e.name = 'Core tap ' + (i + 1); });
   g.anchorsUp = () => S.anchors.reduce((n, e) => n + (e.alive ? 1 : 0), 0); g.relaysUp = () => S.relays.reduce((n, e) => n + (e.alive ? 1 : 0), 0);
   g.lost = () => strategic.length - strategic.reduce((n, e) => n + (e.alive ? 1 : 0), 0);
@@ -44,23 +45,23 @@ export function createGame(ctx, m) { // m: { P, S, F, X, post, A, H, I }
   // ---------- Radio ----------
   const heard = {}; let radT = 0;
   const speaks = { 'Lattice Control': () => g.relaysUp() > 0, 'Defense analysis': () => g.relaysUp() > 0, 'Compact Fleet': () => net.nodes.length > 0, 'Warden Second': () => g.wardensUp() > 0, Citadel: () => S.citadel.alive };
-  g.radio = (k, every, force) => { // the dead do not talk: somebody else says it, or nobody
+  g.radio = (k, every, force) => { if (axiom.on) return; // the dead do not talk: somebody else says it, or nobody
     if (speaks[LINES[k][0]]?.() === false && !LAST_WORDS.includes(k)) { if (!LINES[k += '_']) return; } if (heard[k] && (!every || g.time - heard[k] < every)) return; if (radT > 2 && !force) return; heard[k] = g.time || .01; radT = 5.5; const [who, text] = LINES[k]; H.radio(who, text, 5, !g.decoded && g.stage < 2 && who !== 'Survey lead'); A.play('radio'); };
 
   const ig = g.ig = createIgnition(ctx, g, { hold: (n, q) => hold(n, q), drain: n => drain(n), feed: n => feed(n), axes: () => axes(), setEnd: e => { g.end = e; } });
 
   // ---------- Start of a run ----------
   g.reset = () => {
-    ig.reset(); g.sealed3 = false; const s = g.save; apply(s.evo); P.reset(); S.reset(); F.reset(); X.reset(); X.mine.clear(); X.foe.clear(); for (const h in heard) delete heard[h]; for (let i = 0; i < 6; i++) X.beam('t' + i, null); X.beam('lance', null);
+    axiom.leave(); ig.reset(); g.sealed3 = false; const s = g.save; apply(s.evo); P.reset(); S.reset(); F.reset(); X.reset(); X.mine.clear(); X.foe.clear(); for (const h in heard) delete heard[h]; for (let i = 0; i < 6; i++) X.beam('t' + i, null); X.beam('lance', null);
     g.pos.copy(WORLD.start); g.old.copy(g.pos); g.quat.setFromRotationMatrix(new THREE.Matrix4().lookAt(g.pos, a1.set(0, 9000, 0), a2.set(0, 1, 0))); axes(); g.vel.copy(g.fwd).multiplyScalar(1900); g.acc.set(0, 0, 0);
     Object.assign(g, { stage: 0, time: 0, energy: T.energy, contain: 0, starved: false, boosting: false, pain: 0, freeT: 9, slow: 0, slowK: 0, shake: 0, bank: 0, yawV: 0, pitchV: 0, sel: null, tethers: 0, tracked: 0, breachT: 0, inside: false, decoded: false, hidden: 0, shieldAt: -9, ringT: 0, holdRoom: T.holdBurst, breached: false, turned: false, chain: 0, chainT: 0, sapT: 0, aegisOn: false, echoT: 0, echoCd: 0, pulseT: 0, scanE: null, lance: 0, lanceT: 20, lanceF: 0, end: null, cam: null });
     g.fall = true; g.met = 0; g.stats = { ships: 0, warships: 0, rams: 0, topHit: 0, topV: 0, missed: 0, bestPass: 0, bestChain: 0, pass: 0, passT: 0, objects: 0 }; radT = 0;
     const k = 1 + (s.level - 1) * .15; for (const e of solid) Object.assign(e, { hp: T.hp[e.type] * k, max: T.hp[e.type] * k, det: 0, imp: 0, cd: rnd(1, 4), chg: 0, burst: 0, dead: false, tether: false, sub: 0 }); for (const e of S.taps) Object.assign(e, { alive: true, det: 0, hp: 1, max: 1, imp: 0 });
     for (const c of g.clouds) c.life = 0; blasts.length = 0; strike.reset(); powers.reset(); nerve.reset(); survival.reset(); link(); for (const e of S.taps) e.aegis = 0; F.fireRate = 1; F.budget = 70 + 12 * Math.min(4, s.level); P.shield.set(4); net.reset(s); net.deploy(s.level); navy.reset();
-    I.release(); H.title(STAGES[0][0], STAGES[0][1], 4.5);
+    I.release(); H.title(STAGES[0][0], STAGES[0][1], 4.5); if (g.world === 'axiom') { axiom.begin(); axes(); }
   };
   // The survey flight to strike next, once it is time: still ahead, and either near or all there is left to look at
-  g.survey = () => { if (g.stage > 0) return null; let best = null, m = 1e12; for (const f of F.formations) if (f.tag === 'survey' && f.alive > 3 && f.center.lengthSq() < g.pos.lengthSq()) { const d = f.center.distanceTo(g.pos); if (d < m) { m = d; best = f; } } return best && (g.decoded || m < T.survey.hail) ? best : null; };
+  g.survey = () => { if (g.stage > 0 || axiom.on) return null; let best = null, m = 1e12; for (const f of F.formations) if (f.tag === 'survey' && f.alive > 3 && f.center.lengthSq() < g.pos.lengthSq()) { const d = f.center.distanceTo(g.pos); if (d < m) { m = d; best = f; } } return best && (g.decoded || m < T.survey.hail) ? best : null; };
   function setStage(n) { if (n <= g.stage) return; g.stage = n; for (const f of F.formations) f.calm = false; if (STAGES[n][0]) H.title(STAGES[n][0], STAGES[n][1], 3.6); if (n > 1) g.decoded = g.decoded || n > 2; }
   function flow() {
     const d = g.pos.length(); if (g.stage === 0) { if (g.time > 3) g.radio(g.save.level > 1 ? 'again' : 'far');
@@ -75,12 +76,14 @@ export function createGame(ctx, m) { // m: { P, S, F, X, post, A, H, I }
   // What to go for next, for the HUD: the goal, or the relay that feeds it. Keeps to its choice until another is clearly nearer
   let led = null;
   g.lead = () => {
+    if (axiom.on) return axiom.heart;
     const t = g.goal(); if (g.stage !== 2 || !t) return led = t; if (!led?.alive || led.type !== 'anchor' || t.pos.distanceTo(g.pos) < led.pos.distanceTo(g.pos) * .75 || g.sel === t) led = t;
     return led.linked && led.linkFrom?.alive ? led.linkFrom : led;
   };
   // What the player should press now, if one button stands out
-  g.cue = () => g.end || ig.inside || strike.focus || strike.run ? '' : (g.tethers || g.shellOn || g.ripe()) && g.pulseT <= 0 && g.energy >= T.pulseCost ? 'pulse' : g.survey() ? 'strike' : !g.scanE && (g.stage === 0 && !g.decoded || g.stage === 3 && ig.phase === 'ready' && !g.aegis() && !S.taps.some(t => t.alive && t.det === 3)) ? 'scan' : g.stage === 1 ? 'strike' : '';
+  g.cue = () => axiom.on ? '' : g.end || ig.inside || strike.focus || strike.run ? '' : (g.tethers || g.shellOn || g.ripe()) && g.pulseT <= 0 && g.energy >= T.pulseCost ? 'pulse' : g.survey() ? 'strike' : !g.scanE && (g.stage === 0 && !g.decoded || g.stage === 3 && ig.phase === 'ready' && !g.aegis() && !S.taps.some(t => t.alive && t.det === 3)) ? 'scan' : g.stage === 1 ? 'strike' : '';
   g.objective = () => {
+    if (axiom.on) return axiom.objective();
     if (g.survey()) return [g.save.level > 1 ? 'Go through the pickets' : 'They take you for debris', I.touch ? 'Hold Strike, sweep, let go' : 'Hold left mouse, sweep, let go'];
     if (g.stage === 0) return g.decoded ? ['Close on the planet', I.touch ? 'Tap Strike to dash' : 'Click to dash, W to fly'] : ['Scan the planet, or go in blind', I.touch ? 'Aim at it and tap Scan' : 'F, or right mouse'];
     if (g.stage === 1) return ['Go through the vanguard', I.touch ? 'Hold Strike, sweep, let go' : 'Hold left mouse, sweep, let go'];
@@ -124,11 +127,12 @@ export function createGame(ctx, m) { // m: { P, S, F, X, post, A, H, I }
     if (g.stage > 1 && Math.abs(ix) > .5) net.see('strafe', dt * .03);
     a2.copy(g.vel).sub(a4).divideScalar(Math.max(dt, .001)); g.acc.lerp(a2, 1 - Math.exp(-3 * dt));
     g.old.copy(g.pos); g.pos.addScaledVector(g.vel, dt); const v = g.vel.length(); g.stats.topV = Math.max(g.stats.topV, v); collide(dt, v);
-    const far = g.pos.length(); if (far > WORLD.bounds) { g.vel.addScaledVector(g.pos, -(far - WORLD.bounds) / far * 1.5 * dt); if (g.time - g.msgSpeed > 4) { g.msgSpeed = g.time; H.say('Hespera is behind you. Turn back.', 2.4); } }
+    const far = g.pos.length(); if (far > WORLD.bounds) { g.vel.addScaledVector(g.pos, -(far - WORLD.bounds) / far * 1.5 * dt); if (g.time - g.msgSpeed > 4) { g.msgSpeed = g.time; H.say(axiom.on ? 'The figure is behind you. Turn back.' : 'Hespera is behind you. Turn back.', 2.4); } }
     g.bank += (clamp(g.yawV * .55 - mx * .3, -1, 1) - g.bank) * (1 - Math.exp(-6 * dt));
   }
 
   // ---------- Contact ----------
+  function ground() { if (g.pos.length() > WORLD.shieldR) return; g.pos.setLength(WORLD.shieldR + 60); nrm.copy(g.pos).normalize(); const s = g.vel.dot(nrm); if (s < 0) g.vel.addScaledVector(nrm, -1.5 * s); } // the world behind the Axiom is not a target yet
   // Fraction along old->pos where the path crosses a sphere of radius r around the origin, or -1
   function crossSphere(r) { a1.copy(g.pos).sub(g.old); const A2 = a1.lengthSq(); if (!A2) return -1; const B = g.old.dot(a1), C = g.old.lengthSq() - r * r, D = B * B - A2 * C; if (D < 0) return -1; const s = Math.sqrt(D), t0 = (-B - s) / A2, t1 = (-B + s) / A2; return t0 >= 0 && t0 <= 1 ? t0 : t1 >= 0 && t1 <= 1 ? t1 : -1; }
   const blasts = []; // sappers going off one after another
@@ -144,6 +148,7 @@ export function createGame(ctx, m) { // m: { P, S, F, X, post, A, H, I }
     X.pierce(hitP, a3.copy(g.vel).normalize(), 1); if (has('chain')) { let n = 0; F.within(hitP, 520, j => { if (n++ < 5) { F.kill(j, a2, 'wave'); } }); }
   }
   function collide(dt, v) {
+    if (axiom.on) { axiom.collide(strike.run?.x, v); ground(); return; }
     const x = strike.run?.x, slip = x?.p === 'slip', mass = x?.p === 'mass'; // slipping, only the shield and the ground are real
     if (!slip && !(g.fall && !g.stage)) F.sweep(g.old, g.pos, strike.run ? T.strikeShock * (mass ? T.massShock : 1) * strike.width(v) : has('freefall') ? 260 : 60, ramShip); if (g.end) return;
     if (g.boosting && has('wake') && v > 4000) F.within(g.old, 1000, i => { if (Math.random() < dt * 53) { a2.copy(g.vel).multiplyScalar(.3).clampLength(0, 3000).add(a3.randomDirection().multiplyScalar(900)); F.kill(i, a2, 'wave'); } });
@@ -210,7 +215,7 @@ export function createGame(ctx, m) { // m: { P, S, F, X, post, A, H, I }
   const formT = new Map(); let scanAsk = null;
   const mat = { anchor: 'hollow column, exposed conduit', relay: 'thin lattice', citadel: 'layered composite, open reactor throat', warden: 'tether coils under light armour', carrier: 'full hangars', destroyer: 'gun hull, reactor amidships', corvette: 'light hull, all engine', tap: 'open shaft to the mantle' };
   function targets() { // entities worth pointing at, in one shape for selection, scanning and the HUD
-    const out = []; for (const e of strategic) if (e.alive) out.push(e); for (const e of S.wardens) if (e.alive) out.push(e); for (const e of S.carriers) if (e.alive && !e.doomed) out.push(e); for (const e of S.ships) if (e.alive && !e.doomed && e.pos.distanceTo(g.pos) < T.strikeReach) out.push(e); if (tapsOpen()) for (const e of S.taps) if (e.alive) out.push(e); return out;
+    if (axiom.on) return axiom.targets(); const out = []; for (const e of strategic) if (e.alive) out.push(e); for (const e of S.wardens) if (e.alive) out.push(e); for (const e of S.carriers) if (e.alive && !e.doomed) out.push(e); for (const e of S.ships) if (e.alive && !e.doomed && e.pos.distanceTo(g.pos) < T.strikeReach) out.push(e); if (tapsOpen()) for (const e of S.taps) if (e.alive) out.push(e); return out;
   }
   const planetAng = () => { a1.copy(g.pos).negate(); const d = a1.length(); return Math.max(0, a1.angleTo(g.fwd) - Math.asin(Math.min(1, WORLD.planetR / d))); };
   function sense(dt) {
@@ -309,6 +314,7 @@ export function createGame(ctx, m) { // m: { P, S, F, X, post, A, H, I }
     const n = Math.max(1, Math.ceil(dt * 65)), h = dt / n; g.trackedNow = g.tracked; g.tracked = 0; select();
     for (let i = 0; i < n && !g.end && !ig.inside; i++) { strike.coast(h); if (strike.run) strike.step(h); else if (strike.focus || strike.wake) { g.old.copy(g.pos); g.pos.addScaledVector(g.vel, h); collide(h, g.vel.length()); } else fly(h); if (g.end || ig.inside) break; rounds(h); }
     strike.after(dt); powers.update(dt);
+    if (axiom.on) { axiom.update(dt); F.update(dt, probeView); g.freeT += dt; if (axiom.held) g.freeT = 0; if (g.freeT > T.releaseAfter) g.contain = Math.max(0, g.contain - T.release * dt); g.smooth = 0; return; }
     if (g.echoT > 0) { g.echoT -= dt; g.echo.addScaledVector(echoView.vel, dt); if (Math.random() < dt * 20) X.burst(g.echo, { n: 2, speed: 120, size: 20, life: .8, color: COL.probe }); } g.hidden = Math.max(0, g.echoT);
     probeView.boosting = g.boosting; F.update(dt, g.hidden > 0 ? echoView : probeView); if (ig.inside) return; guns(dt); navy.update(dt); if (!g.end) { ig.tick(dt); sense(dt); net.sync(dt); net.learn(dt); net.curtains(dt); net.command(dt); nerve.update(dt); flow(); }
     { const k = g.aegis() ? g.wardensUp() / S.wardens.length : 0; for (const t of S.taps) t.aegis += (k - t.aegis) * Math.min(1, dt * 1.5); }
@@ -317,7 +323,7 @@ export function createGame(ctx, m) { // m: { P, S, F, X, post, A, H, I }
     if (g.stage > 1 && g.vel.length() > 6000) g.radio('fast'); g.aliveFrac = F.aliveCount / ctx.q.ships;
     g.smooth = (g.smooth || 0) + ((g.trackedNow ? Math.min(6, g.trackedNow) : 0) - (g.smooth || 0)) * Math.min(1, dt * 4);
   };
-  g.has = has; const powers = createPowers(g, ctx.scene), strike = createStrike(g, { collide, spin, axes, drain, targets, speed: topOver }), nerve = g.nerve = createNerve(g, { hold }), survival = g.survival = createSurvival(g), navy = g.navy = createNavy(g, { shot, feed, fallen });
+  const axiom = g.axiom = createAxiom(g, ctx, { hold: (n, q) => hold(n, q), drain: n => drain(n) }); g.has = has; const powers = createPowers(g, ctx.scene), strike = createStrike(g, { collide, spin, axes, drain, targets, speed: topOver }), nerve = g.nerve = createNerve(g, { hold }), survival = g.survival = createSurvival(g), navy = g.navy = createNavy(g, { shot, feed, fallen });
   g.targets = targets; g.sealed = sealed; g.has = has; g.hiddenByPlanet = hiddenByPlanet; g.planetAng = planetAng;
   g.threat = () => net.alert;
 

@@ -48,7 +48,8 @@ async function boot() {
   // ---------- Screens ----------
   function show(s) { state = s; H.show(s === 'over' ? 'end' : s); if (s !== 'play') { I.release(); g.strike.cancel(); } }
   function play() { A.unlock(); A.resume(); show('play'); I.lock(); last = performance.now(); }
-  function start() { cine = null; post.dim = 0; g.reset(); play(); }
+  function start() { cine = null; post.dim = 0; document.body.classList.toggle('axiom', g.world === 'axiom'); for (const b of document.querySelectorAll('.swap')) b.textContent = g.world === 'axiom' ? 'Go to Hespera' : 'Trial: the Axiom'; g.reset(); play(); }
+  const go = world => { g.world = world; start(); }, OTHER = { axiom: 'hespera', hespera: 'axiom' }; g.world = 'hespera';
   function pause() { if (state !== 'play') return; H.points(g.save.points); H.memory(g.net.rows()); show('pause'); A.suspend(); }
   const tree = createTree(id => { g.evolve(id); openEvo(); }, () => { g.devolve(); openEvo(); }), openEvo = () => tree.show(g.save);
   // The tree opens from the battle, the pause menu and the results, and closes to where it was opened
@@ -61,7 +62,7 @@ async function boot() {
     if (a === 'chase') { opt.chase = !opt.chase; $('oChase').checked = opt.chase; storeOpt(); return; }
     if (state === 'play') g.act(a);
   }
-  $('start').addEventListener('click', start); $('restart').addEventListener('click', start); $('next').addEventListener('click', start);
+  $('start').addEventListener('click', () => go('hespera')); $('axiom').addEventListener('click', () => go('axiom')); for (const b of document.querySelectorAll('.swap')) b.addEventListener('click', () => go(OTHER[g.world])); $('restart').addEventListener('click', start); $('next').addEventListener('click', start);
   $('resume').addEventListener('click', play); $('pause').addEventListener('click', pause); for (const b of ['evolve', 'menuEvo', 'endEvo']) $(b).addEventListener('click', evolve); $('evoClose').addEventListener('click', back);
   let wipeT = 0; const wipeL = $('wipe').textContent; $('wipe').addEventListener('click', () => { if (performance.now() - wipeT > 4000) { wipeT = performance.now(); $('wipe').textContent = 'Press again to erase everything'; setTimeout(() => { $('wipe').textContent = wipeL; }, 4000); return; } g.wipe(); $('wipe').textContent = wipeL; start(); });
   if (document.fullscreenEnabled) { $('full').hidden = false; $('full').addEventListener('click', () => { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen())?.catch?.(() => {}); }); } else $('full').hidden = true;
@@ -71,7 +72,7 @@ async function boot() {
   let cine = null; const c1 = V(), c2 = V(), c3 = V(), c4 = V(), cq = new THREE.Quaternion(), UP = V(0, 1, 0);
   function begin(won) {
     cine = { won, t: 0, t0: 0, done: {} }; g.ig.leave(); show('cine'); H.cine(''); for (let i = 0; i < 6; i++) X.beam('t' + i, null); X.beam('lance', null); for (const c of g.clouds) X.cloud(c.id, null); X.mine.clear();
-    if (!won) { A.play('contained'); return; }
+    if (!won) { A.play('contained'); return; } if (g.world === 'axiom') { g.strike.abort(); cine.look = g.pos.clone().sub(g.axiom.center).setLength(1); return; }
     // The breakup is already running; the finale takes over its clock
     cine.exit = g.entry.clone(); cine.side = c1.crossVectors(cine.exit, Math.abs(cine.exit.y) > .9 ? c2.set(1, 0, 0) : UP).normalize().clone(); cine.t = cine.t0 = P.breakupT; P.rate = 1; post.dim = 0; post.flash(calm ? .3 : .7); X.reset(); X.foe.clear(); probe.setChase(true);
     for (const f of F.formations) F.order(f, 'scatter', {});
@@ -79,11 +80,15 @@ async function boot() {
   const once = (k, at, fn) => { if (cine.t >= at && !cine.done[k]) { cine.done[k] = 1; fn(); } };
   function direct(dt) {
     const c = cine; c.t += dt; const t = c.t;
+    if (c.won && g.world === 'axiom') { // the figure lets go of its corners, one by one, and then of itself
+      g.axiom.finale(dt, t); const m = g.axiom.center, far = W < Hh ? 36000 : 27000, an = t * .05; probe.setChase(true); camera.up.copy(UP); c1.copy(c.look).applyAxisAngle(UP, an + .5); c1.y += .25; camera.position.copy(m).addScaledVector(c1.normalize(), far); camera.lookAt(m); camera.fov = 58; g.pos.copy(camera.position).addScaledVector(c1, -30).addScaledVector(c2.crossVectors(UP, c1).normalize(), W < Hh ? 3 : 7).addScaledVector(UP, -5); g.vel.set(0, 0, 0);
+      once('w', 6, () => H.cine('It was not true')); if (t > 10 && !c.held) finish(); return;
+    }
     if (!c.won) { // held: the whole lattice closes, and the light goes out
       g.vel.multiplyScalar(Math.exp(-2 * dt)); g.pos.addScaledVector(g.vel, dt); post.dim = clamp((t - 2.6) / 1.6, 0, .92); X.foe.clear();
       for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283; X.beam('t' + i, { from: c1.copy(g.pos).addScaledVector(g.right, Math.cos(a) * 3000).addScaledVector(g.up, Math.sin(a) * 3000).addScaledVector(g.fwd, 1400 * (i % 2 ? 1 : -.4)).clone(), to: g.pos.clone(), width: 3, color: COL.amber, alpha: .8 }); }
       const an = .5 + t * .1; camera.position.copy(g.pos).addScaledVector(g.fwd, -26 * Math.cos(an)).addScaledVector(g.right, 26 * Math.sin(an)).addScaledVector(g.up, 5); camera.up.copy(g.up); camera.lookAt(g.pos); camera.fov = 58; probe.setChase(true);
-      once('a', .4, () => H.cine(g.sealed3 ? 'Every shaft is closed' : 'Contained')); once('b', 1.4, () => H.radio(...(g.sealed3 ? LINES.buried : ['Lattice Control', 'We have it. We have it. Do not let go.']), 4)); if (t > 5) finish(); return;
+      once('a', .4, () => H.cine(g.sealed3 ? 'Every shaft is closed' : 'Contained')); once('b', 1.4, () => g.world === 'axiom' || H.radio(...(g.sealed3 ? LINES.buried : ['Lattice Control', 'We have it. We have it. Do not let go.']), 4)); if (t > 5) finish(); return;
     }
     const k = Math.max(0, t - 2.2); post.dim = 0;
     once('ring', 9.5, () => S.ring.collapse()); S.all.forEach((e, i) => { if (e.alive && e.type !== 'tap') once('e' + i, 8.5 + i * 1.1, () => { e.destroy(c1.copy(e.pos).normalize().clone()); X.explosion(e.pos, 9, { ring: true, debris: true }); }); });
@@ -96,7 +101,12 @@ async function boot() {
   }
   const mm = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
   function finish() {
-    const won = cine.won, s = g.stats, hit = tnt(s.topHit), used = [...new Set(g.net.used)], n = v => Math.round(v).toLocaleString('en-US'); post.dim = won ? .35 : .85; H.cine(null); g.finish(won); cine.held = true;
+    const won = cine.won, s = g.stats, x = g.axiom;
+    if (g.world === 'axiom') { // a trial: it neither pays points nor changes what Hespera knows
+      H.cine(null); post.dim = won ? .35 : .85; cine.held = true; H.results({ won, title: won ? 'The Axiom is gone' : 'Contained', text: won ? 'Nothing it stated was strong enough. It only had to be taken in the right order.' : 'The figure closed and did not open again.', rows: [['Time', mm(g.time)], ['Wounds in the heart', `${x.heart.wounds.length} of ${x.heart.max}`], ['Corners broken', String(x.broken)], ['Turned away', String(x.turned)]], more: [['Longest strike', String(g.strike.best)], ['Top speed', `${Math.round(s.topV).toLocaleString('en-US')} m/s`]], next: 'Again' });
+      H.points(g.save.points); show('end'); return;
+    }
+    const hit = tnt(s.topHit), used = [...new Set(g.net.used)], n = v => Math.round(v).toLocaleString('en-US'); post.dim = won ? .35 : .85; H.cine(null); g.finish(won); cine.held = true;
     H.results({ won, title: won ? 'Hespera is gone' : g.sealed3 ? 'No way in' : 'Contained', text: used.length ? `The Compact answered with ${used.join(', ').toLowerCase()}. ${won ? 'Someone was listening. Your next approach starts against half of what they learned.' : 'It keeps half of what it learned about you.'}` : won ? 'It ended before they understood what you were.' : 'You never let them learn anything. Take more room next time.',
       rows: [['Time', mm(g.time)], ['Ships destroyed', n(s.ships)], ['Structures destroyed', n(s.objects)], ['Top speed', `${n(s.topV)} m/s`]],
       more: [['Fastest win', g.save.best ? mm(g.save.best) : 'none yet'], ['Ignition', won ? g.ig.clear ? 'got clear' : 'caught' : g.ig.k > .01 ? `${Math.round(g.ig.k * 100)}% grown` : 'not planted'], ['Most ships in one pass', n(Math.max(s.bestPass, s.pass))], ['Warships', n(s.warships)], ['Most warships in one strike', n(g.navy.best)], ['Longest strike', n(g.strike.best)], ['Longest chain', n(s.bestChain)], ['Hardest impact', `${hit < 10 ? hit.toFixed(1) : n(hit)} t of TNT`], ['Shots that missed', n(s.missed)]], next: won ? `Again, threat level ${g.save.level}` : 'Arrive again' });
@@ -136,7 +146,7 @@ async function boot() {
     for (const e of under ? [] : g.targets()) {
       const d = e.pos.distanceTo(g.pos), main = e === goal; if (e.type === 'tap' && (g.sealed(e) && !main && g.sel !== e || g.hiddenByPlanet(e.pos, d))) continue; if ((e.type === 'warden') && !main && d > 30000 && e !== g.sel) continue; if (e.ship && d > 24000 && e !== g.sel && e !== g.scanE) continue; if (e.type === 'relay' && d > 90000 && !main && e !== g.sel) continue;
       const o = item(e.type + e.index); fill(o, e.det === 3 && e.weak?.[0] && e === g.sel ? e.weak.reduce((x, y) => x.distanceTo(g.pos) < y.distanceTo(g.pos) ? x : y) : e.pos, e.r); if (!o.on && !main && e !== g.sel && !(e.type === 'warden' && e.tether)) { list.pop(); continue; }
-      o.kind = e.type; o.name = e.name; o.det = e.det; o.focus = e === g.sel || e === g.scanE; o.hp = e.hp / e.max; o.linked = !!e.linked; o.primary = main; o.threat = !!e.tether || e.ship && e.charge > 0 || e === S.citadel && g.lance > 0; o.info = g.hiddenByPlanet(e.pos, d) ? 'Behind Hespera' : e === ripe ? 'A pulse breaks it' : e.type === 'carrier' && e.wounds.length ? e.lame ? 'Crippled, launches nothing' : 'Damaged, still launching' : e.det === 3 && e.weak?.length && e.type !== 'tap' ? 'Weak point marked' : e.ship && e.charge > 0 ? 'Salvo charging' : e.sub > 0 ? 'Listens to you' : e.ship ? e.wounds.length && !e.lame ? 'Damaged' : e.tactic : e.tether ? 'Tether attached' : e.type === 'carrier' && e.role !== 'reinforce' ? e.role === 'rescue' ? 'Going to meet cut-off ships' : 'Taking people off' : '';
+      o.kind = e.type; o.name = e.name; o.det = e.det; o.focus = e === g.sel || e === g.scanE; o.hp = e.hp / e.max; o.linked = !!e.linked; o.primary = main; if (e.type === 'corner' && e !== g.sel) { list.pop(); continue; } o.threat = !!e.tether || e.ship && e.charge > 0 || e === S.citadel && g.lance > 0; o.info = g.hiddenByPlanet(e.pos, d) ? 'Behind Hespera' : e === ripe ? 'A pulse breaks it' : e.type === 'carrier' && e.wounds.length ? e.lame ? 'Crippled, launches nothing' : 'Damaged, still launching' : e.det === 3 && e.weak?.length && e.type !== 'tap' ? 'Weak point marked' : e.ship && e.charge > 0 ? 'Salvo charging' : e.sub > 0 ? 'Listens to you' : e.ship ? e.wounds.length && !e.lame ? 'Damaged' : e.tactic : e.tether ? 'Tether attached' : e.type === 'carrier' && e.role !== 'reinforce' ? e.role === 'rescue' ? 'Going to meet cut-off ships' : 'Taking people off' : '';
     }
     let k = 0; const fs = under ? [] : F.formations; for (const f of fs) { if (f.alive < 4 || f.calm && !scout) continue; const d = f.center.distanceTo(g.pos), foc = f === g.selForm && !g.sel || f === g.scanE; if (!foc && !f.cut && !f.vow && f !== scout && (d > 22000 || k > 4)) continue; k++; const o = item('f' + f.id); fill(o, f.center, f.radius); if (!o.on && !foc && !f.engaged && !f.cut && !f.vow && f !== scout) { list.pop(); k--; continue; }
       o.kind = 'formation'; o.name = f.calm ? 'Survey flight' : f.cut ? 'Cutting crew' : f.subverted ? 'Subverted' : g.nerve.name(f) || { envelop: 'Closing shell', strike: 'Strike formation' }[f.engaged ? f.shell ? 'envelop' : 'strike' : ''] || (g.net.linked(f) ? 'Formation' : 'Cut off'); o.det = f.analyzed ? 3 : 2; o.ship = f.kind || 'dart'; o.focus = foc; o.hp = f.alive / f.size; o.primary = f === scout; o.threat = !!f.engaged || !!f.cut || !!f.vow; o.info = `${f.alive} ships`; }
@@ -161,11 +171,11 @@ async function boot() {
       I.frame(dt); if (g.strike.focus) g.strike.think(dt); g.step(d); if (g.end && state === 'play') begin(g.end === 'won');
     } else if (state === 'cine') { if (!cine.won) d *= .5; direct(dt); F.update(d, { pos: g.pos, vel: g.vel, acc: g.acc, fwd: g.fwd, boosting: false }); }
     else if (state === 'intro' || state === 'boot') F.update(dt, { pos: WORLD.start, vel: V(), acc: V(), fwd: V(0, 0, 1), boosting: false });
-    else if (state === 'end') { if (cine?.won) { cine.t = Math.min(cine.t, 43); direct(dt * .5); } }
+    else if (state === 'end') { if (cine?.won && g.world !== 'axiom') { cine.t = Math.min(cine.t, 43); direct(dt * .5); } }
     if (state === 'pause' || state === 'evolve') return;
     if (state !== 'cine' && !(state === 'end')) view(dt, clock);
     camera.updateProjectionMatrix(); camera.updateMatrixWorld();
-    F.draw(); P.update(d, clock); S.update(d, clock, g.pos); X.update(d, camera.position, g.vel); probe.inside(g.ig.inside && state === 'play' ? g.ig.down : null, g.ig.heat); probe.update(d, { pos: g.pos, quat: g.strike.run || g.strike.wake ? g.strike.nose : lean(dt), vel: g.vel, boosting: g.boosting && state === 'play', t: clock });
+    F.draw(); g.axiom.draw(d, clock); P.update(d, clock); S.update(d, clock, g.pos); X.update(d, camera.position, g.vel); probe.inside(g.ig.inside && state === 'play' ? g.ig.down : null, g.ig.heat); probe.update(d, { pos: g.pos, quat: g.strike.run || g.strike.wake ? g.strike.nose : lean(dt), vel: g.vel, boosting: g.boosting && state === 'play', t: clock });
     mix.stage = state === 'cine' || state === 'end' ? 4 : g.stage; mix.intensity = clamp((g.smooth || 0) / 6 * .5 + g.contain / 100 * .4 + (g.lance > 0 ? .3 : 0) + g.stage * .06, 0, 1); mix.speed = g.vel.length(); mix.boosting = g.boosting; mix.energy = g.energy / T.energy; mix.contain = g.contain / 100; mix.near = clamp((WORLD.ringR * 1.6 - g.pos.length()) / WORLD.ringR, 0, 1); mix.silence = state === 'play' && g.strike.focus ? .7 : state === 'cine' && cine.won ? (cine.t < 2.2 ? 1 : .6) : state === 'intro' ? .5 : 0; A.update(dt, mix);
     if (post.look) { const k = state === 'cine' || state === 'end' ? 'aftermath' : g.stage === 3 ? 'laststand' : g.stage > 0 && state === 'play' ? 'battle' : 'calm'; post.look(k, 1); }
     if (state !== 'play') { X.chain(0); X.entry(0); } // the encounter no longer updates these

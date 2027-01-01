@@ -273,7 +273,7 @@ export function createHud() {
   setTouch(matchMedia('(pointer:coarse)').matches); measure();
   return {
     show, setTouch, update, say, radio, title, memory, results, points, cine,
-    ready(label) { const b = $('start'); b.disabled = false; b.textContent = label || 'Begin'; if (!touch) b.focus({ preventScroll: true, focusVisible: false }); },
+    ready(label) { const b = $('start'); b.disabled = false; b.textContent = label || 'Begin'; $('axiom').disabled = false; if (!touch) b.focus({ preventScroll: true, focusVisible: false }); },
     fail(t) { const b = $('start'); b.disabled = true; b.dataset.failed = 1; b.textContent = 'Cannot start'; document.querySelector('#intro .lead').textContent = t; show('intro'); },
     hit(kind) { hitA = 1; $('hitmark').style.color = kind === 'kill' || kind === 'ram' ? '#fff' : kind === 'blocked' ? AMBER : ICE; },
     hurt(v = .5) { hurtA = Math.min(1, hurtA + v); },

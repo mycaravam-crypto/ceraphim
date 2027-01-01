@@ -11,7 +11,7 @@ export function createPowers(g, scene) {
   const N = g.powers = {
     owned: () => Object.keys(POWERS).filter(id => g.has(id)),
     // Why a power cannot go on a target; '' if it can
-    refuse(id, x) { return x.e?.type === 'tap' ? 'Not on a core tap' : POWERS[id].only === 'fleet' && !x.f && !g.has('mole') ? 'Only on a formation' : ''; },
+    refuse(id, x) { if (g.axiom.on) return g.axiom.refuse(id, x); return x.e?.type === 'tap' ? 'Not on a core tap' : POWERS[id].only === 'fleet' && !x.f && !g.has('mole') ? 'Only on a formation' : ''; },
     reset() { for (const w of wells) scene.remove(w.m); wells.length = crush.length = minds.length = 0; },
     turn(f, time, jumps = T.spreadMax) { F.subvert(f, time); X.shock(f.center, f.radius * 1.4, 1.2, COL.probe); if (g.has('spread') && jumps > 0) minds.push({ f, time, jumps }); },
     held: f => wells.some(w => w.p.distanceTo(f.center) < T.wellR),
