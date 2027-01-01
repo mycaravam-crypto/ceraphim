@@ -165,9 +165,17 @@ export function createHud() {
 
   // ---------- The strike: the line you are drawing, and the time left to draw it ----------
   const line = $('path'), TONE = { '': ICE, cost: AMBER, stop: RED, dead: '#7d919c' }; let drawn = false;
-  function drawPlan(p) {
+  // The next strike, shown on the targets: numbers to sweep over in order, a dot that does it, and an arrow at the edge for what is out of view
+  const wayE = $('way'), wayN = [0, 1, 2].map(() => { wayE.insertAdjacentHTML('beforeend', '<g><path d="M24 -7l9 7l-9 7"/><circle r="17"/><text y="6" text-anchor="middle"></text></g>'); const e = wayE.lastElementChild; return { e, arrow: e.children[0], t: e.children[2] }; }), wayL = wayE.children[0], wayD = wayE.children[1];
+  function drawWay(way) {
+    const e = $('how'); if (e.hidden !== !way) { e.hidden = !way; wayE.style.display = way ? '' : 'none'; } if (!way) return; text(e, way.text); flag(e, 'danger', way.text.startsWith('Get out')); const l = way.pts, n = v => v.toFixed(1), vis = (x, on) => { if (x._on !== on) { x._on = on; x.style.display = on ? '' : 'none'; } }; let o = '', sum = 0; const seg = [];
+    for (let i = 1; i < l.length; i++) { const a = l[i - 1], b = l[i]; if (!a.front || !b.front) continue; o += `M${n(a.x)} ${n(a.y)}L${n(b.x)} ${n(b.y)}`; const q = Math.hypot(b.x - a.x, b.y - a.y); seg.push([a, b, q]); sum += q; }
+    vis(wayL, !!o); if (o) wayL.setAttribute('d', o); let dot = false; if (sum && !calm) { let t = clock / 2.2 % 1.25 * sum; for (const [a, b, q] of seg) { if (t <= q) { const k = t / q; wayD.setAttribute('transform', `translate(${n(a.x + (b.x - a.x) * k)} ${n(a.y + (b.y - a.y) * k)})`); dot = true; break; } t -= q; } } vis(wayD, dot);
+    wayN.forEach((m, i) => { const a = l[i]; vis(m.e, !!a && !a.done); if (!a || a.done) return; let { x, y } = a; vis(m.arrow, !a.on); if (!a.on) { const c = Math.cos(a.ang), s = Math.sin(a.ang), k = Math.min((W / 2 - 34) / Math.max(1e-3, Math.abs(c)), (H / 2 - (s < 0 ? 130 : 40)) / Math.max(1e-3, Math.abs(s)), Math.max(R + 90, Math.min(W, H) * .42)); x = W / 2 + c * k; y = H / 2 + s * k; m.arrow.setAttribute('transform', `rotate(${n(a.ang * 57.3)})`); } m.e.setAttribute('transform', `translate(${n(x)} ${n(y)})`); text(m.t, a.n); });
+  }
+  function drawPlan(p, way) {
     if (p) for (const b of $('powers').children) { const v = p.powers[b.dataset.p]; if (b.dataset.v !== String(v)) { b.dataset.v = v; b.hidden = !v; b.setAttribute('aria-pressed', v === 3); } }
-    if (!p) { if (drawn) { line.innerHTML = ''; drawn = false; } return; } drawn = true; let o = '', last = null; const q = 2 * Math.PI * (R + 14), n = v => v.toFixed(1);
+    drawWay(way); if (!p) { if (drawn) { line.innerHTML = ''; drawn = false; } return; } drawn = true; let o = '', last = null; const q = 2 * Math.PI * (R + 14), n = v => v.toFixed(1);
     for (const a of p.offer) o += `<path d="M${n(a.x)} ${n(a.y - 6)}l6 6l-6 6l-6 -6z" stroke="${TONE[a.state]}" stroke-width="1.4"/>`;
     for (const a of p.pts) { if (!a.front) { last = null; continue; } const c = TONE[a.state]; if (last) o += `<path d="M${n(last.x)} ${n(last.y)}L${n(a.x)} ${n(a.y)}" stroke="${c}"/>`; o += `<circle cx="${n(a.x)}" cy="${n(a.y)}" r="${a.state === 'stop' ? 13 : 9}" stroke="${c}"/>`; if (a.state === 'stop') o += `<path d="M${n(a.x - 6)} ${n(a.y - 6)}l12 12m0-12l-12 12" stroke="${c}"/>`; if (a.power) o += `<circle cx="${n(a.x)}" cy="${n(a.y)}" r="4" fill="${ICE}" stroke="none"/><text x="${n(a.x + 16)}" y="${n(a.y + 5)}">${a.power}</text>`; last = a; }
     // Under the eye: what the line ends on, or why it is not white, and its price
@@ -206,7 +214,7 @@ export function createHud() {
   function update(dt, s) {
     clock += dt; const slow = (slowT -= dt) <= 0; if (slow) slowT = .1;
     band(dt);
-    if (body.dataset.screen !== 'play' || !s) { drawPlan(null); return; } drawPlan(s.plan); flag(body, 'thinking', s.plan); flag(body, 'quiet', s.quiet);
+    if (body.dataset.screen !== 'play' || !s) { drawPlan(null); return; } drawPlan(s.plan, s.quiet ? null : s.way); flag(body, 'thinking', s.plan); flag(body, 'quiet', s.quiet);
     const c = s.chain && s.chain.n > 0 ? s.chain : null, ce = $('chain'); flag(ce, 'on', c); kick = Math.max(0, kick - dt * 5);
     if (c) {
       if (c.n > chainN) kick = 1; if (c.n !== chainN) { chainN = c.n; text(ce.firstElementChild, String(c.n)); text(ce.lastElementChild, c.bonus >= .005 ? `+${Math.round(c.bonus * 100)}% speed` : 'in a row'); }

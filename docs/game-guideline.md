@@ -197,11 +197,12 @@ Not every world should be solved by shooting one central reactor. Civilizations 
 
 Planetary destruction is not one ultimate weapon with different visual effects. The probe should eventually possess several fundamentally different ways to end a world. Each method expresses a different physical principle, creates a different spectacle and asks the player to solve a different encounter problem.
 
-The arsenal is a long-term progression space, not a requirement to build ten planet-killers in the first slice.
+The arsenal is a long-term progression space, not a requirement to build every planet-killer in the first slice.
 
 | Method | Principle | Destruction identity | Gameplay character |
 |---|---|---|---|
-| **Dual Vector Foil** | Intersecting directional fields impose incompatible spatial orientations across matter | **Cut** | Precise, directional and alignment-dependent; ideal for slicing orbital structures or opening a planetary-scale failure plane |
+| **Dual Vector Foil** | A plane in which space has two dimensions; what touches it falls in and is drawn flat, and the plane grows | **Flatten** | Alignment-dependent and silent; harmless until it wakes, then nothing stops it, and the probe has to get away too |
+| **Planar Severance** | Two planes pass through a body and leave no bond across them | **Cut** | Precise and directional; the world parts in clean pieces. Built, waiting for a world it fits |
 | **Vacuum Bubble / Instanton** | Seeds a metastable vacuum transition that expands beyond its initial containment | **Rewrite** | Catastrophic and effectively irreversible once established; requires a difficult setup and a vulnerable deployment window |
 | **Gravitational Singularity** | Creates an artificial singularity with a growing capture region | **Consume** | A visible escalation from local distortion to planetary collapse; defenders may disrupt the setup before it becomes self-sustaining |
 | **Matter Disassembly Cascade** | Starts a propagating conversion of ordinary matter into an exotic inert state | **Dissolve** | Spreads through connected material; containment, isolation and interruption become the central tactical problem |
@@ -234,7 +235,7 @@ Different planets should favour different methods. Composition, atmosphere, rota
 
 The long-term endgame may allow the probe to combine deletion mechanisms. Treat combinations as exceptional, expensive strategic options with their own setup and consequences, not as a routine damage multiplier.
 
-**Vertical-slice rule:** implement one complete planetary deletion method end to end. Design the data and encounter interfaces so further methods can be added without building a generic weapon framework prematurely. The other methods remain design targets until the core loop proves itself.
+**Vertical-slice rule:** implement one complete planetary deletion method end to end. Design the data and encounter interfaces so further methods can be added without building a generic weapon framework prematurely. Core Ignition is that method. The Dual Vector Foil follows it in the Axiom trial, because there the setup is the civilization's own rule turned against it. The other methods remain design targets until the core loop proves itself.
 
 ## 7. Progression: the weapon evolves, not the silhouette
 

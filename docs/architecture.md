@@ -253,7 +253,7 @@ The exact Unreal class structure should follow the first working implementation.
 
 | Method | Core simulation concern | Main counterplay |
 |---|---|---|
-| Dual Vector Foil | Field alignment and intersecting cut planes | Break alignment, disrupt field anchors |
+| Dual Vector Foil | Three field anchors in one plane through the world, kept until it wakes; then the probe's own escape | Let go of an anchor, contain the probe |
 | Vacuum Bubble / Instanton | Seed stability and irreversible expansion threshold | Interrupt deployment before threshold |
 | Gravitational Singularity | Capture radius and escalating gravitational influence | Displace or destabilize the seed before runaway |
 | Matter Disassembly Cascade | Propagation through connected material | Isolate regions or interrupt propagation nodes |

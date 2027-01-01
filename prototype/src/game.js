@@ -6,6 +6,7 @@ import { NODES, node, path, ways, closed, apply } from './tree.js';
 import { createNetwork } from './network.js';
 import { createNerve } from './nerve.js';
 import { createNavy } from './navy.js';
+import { createWay } from './way.js';
 import { createSurvival } from './survival.js';
 import { createIgnition } from './ignition.js';
 import { createStrike } from './strike.js';
@@ -57,7 +58,7 @@ export function createGame(ctx, m) { // m: { P, S, F, X, post, A, H, I }
     Object.assign(g, { stage: 0, time: 0, energy: T.energy, contain: 0, starved: false, boosting: false, pain: 0, freeT: 9, slow: 0, slowK: 0, shake: 0, bank: 0, yawV: 0, pitchV: 0, sel: null, tethers: 0, tracked: 0, breachT: 0, inside: false, decoded: false, hidden: 0, shieldAt: -9, ringT: 0, holdRoom: T.holdBurst, breached: false, turned: false, chain: 0, chainT: 0, sapT: 0, aegisOn: false, echoT: 0, echoCd: 0, pulseT: 0, scanE: null, lance: 0, lanceT: 20, lanceF: 0, end: null, cam: null });
     g.fall = true; g.met = 0; g.stats = { ships: 0, warships: 0, rams: 0, topHit: 0, topV: 0, missed: 0, bestPass: 0, bestChain: 0, pass: 0, passT: 0, objects: 0 }; radT = 0;
     const k = 1 + (s.level - 1) * .15; for (const e of solid) Object.assign(e, { hp: T.hp[e.type] * k, max: T.hp[e.type] * k, det: 0, imp: 0, cd: rnd(1, 4), chg: 0, burst: 0, dead: false, tether: false, sub: 0 }); for (const e of S.taps) Object.assign(e, { alive: true, det: 0, hp: 1, max: 1, imp: 0 });
-    for (const c of g.clouds) c.life = 0; blasts.length = 0; strike.reset(); powers.reset(); nerve.reset(); survival.reset(); link(); for (const e of S.taps) e.aegis = 0; F.fireRate = 1; F.budget = 70 + 12 * Math.min(4, s.level); P.shield.set(4); net.reset(s); net.deploy(s.level); navy.reset();
+    for (const c of g.clouds) c.life = 0; blasts.length = 0; strike.reset(); powers.reset(); nerve.reset(); survival.reset(); way.reset(); link(); for (const e of S.taps) e.aegis = 0; F.fireRate = 1; F.budget = 70 + 12 * Math.min(4, s.level); P.shield.set(4); net.reset(s); net.deploy(s.level); navy.reset();
     I.release(); H.title(STAGES[0][0], STAGES[0][1], 4.5); if (g.world === 'axiom') { axiom.begin(); axes(); }
   };
   // The survey flight to strike next, once it is time: still ahead, and either near or all there is left to look at
@@ -76,7 +77,7 @@ export function createGame(ctx, m) { // m: { P, S, F, X, post, A, H, I }
   // What to go for next, for the HUD: the goal, or the relay that feeds it. Keeps to its choice until another is clearly nearer
   let led = null;
   g.lead = () => {
-    if (axiom.on) return axiom.heart;
+    if (axiom.on) return axiom.lead();
     const t = g.goal(); if (g.stage !== 2 || !t) return led = t; if (!led?.alive || led.type !== 'anchor' || t.pos.distanceTo(g.pos) < led.pos.distanceTo(g.pos) * .75 || g.sel === t) led = t;
     return led.linked && led.linkFrom?.alive ? led.linkFrom : led;
   };
@@ -132,7 +133,7 @@ export function createGame(ctx, m) { // m: { P, S, F, X, post, A, H, I }
   }
 
   // ---------- Contact ----------
-  function ground() { if (g.pos.length() > WORLD.shieldR) return; g.pos.setLength(WORLD.shieldR + 60); nrm.copy(g.pos).normalize(); const s = g.vel.dot(nrm); if (s < 0) g.vel.addScaledVector(nrm, -1.5 * s); } // the world behind the Axiom is not a target yet
+  function ground() { if (P.flat.t > 3 || g.pos.length() > WORLD.shieldR) return; g.pos.setLength(WORLD.shieldR + 60); nrm.copy(g.pos).normalize(); const s = g.vel.dot(nrm); if (s < 0) g.vel.addScaledVector(nrm, -1.5 * s); } // the world behind the Axiom is not a target yet
   // Fraction along old->pos where the path crosses a sphere of radius r around the origin, or -1
   function crossSphere(r) { a1.copy(g.pos).sub(g.old); const A2 = a1.lengthSq(); if (!A2) return -1; const B = g.old.dot(a1), C = g.old.lengthSq() - r * r, D = B * B - A2 * C; if (D < 0) return -1; const s = Math.sqrt(D), t0 = (-B - s) / A2, t1 = (-B + s) / A2; return t0 >= 0 && t0 <= 1 ? t0 : t1 >= 0 && t1 <= 1 ? t1 : -1; }
   const blasts = []; // sappers going off one after another
@@ -323,7 +324,7 @@ export function createGame(ctx, m) { // m: { P, S, F, X, post, A, H, I }
     if (g.stage > 1 && g.vel.length() > 6000) g.radio('fast'); g.aliveFrac = F.aliveCount / ctx.q.ships;
     g.smooth = (g.smooth || 0) + ((g.trackedNow ? Math.min(6, g.trackedNow) : 0) - (g.smooth || 0)) * Math.min(1, dt * 4);
   };
-  const axiom = g.axiom = createAxiom(g, ctx, { hold: (n, q) => hold(n, q), drain: n => drain(n) }); g.has = has; const powers = createPowers(g, ctx.scene), strike = createStrike(g, { collide, spin, axes, drain, targets, speed: topOver }), nerve = g.nerve = createNerve(g, { hold }), survival = g.survival = createSurvival(g), navy = g.navy = createNavy(g, { shot, feed, fallen });
+  const axiom = g.axiom = createAxiom(g, ctx, { hold: (n, q) => hold(n, q), drain: n => drain(n) }); g.has = has; const powers = createPowers(g, ctx.scene), strike = createStrike(g, { collide, spin, axes, drain, targets, speed: topOver }), nerve = g.nerve = createNerve(g, { hold }), survival = g.survival = createSurvival(g), navy = g.navy = createNavy(g, { shot, feed, fallen }), way = g.way = createWay(g);
   g.targets = targets; g.sealed = sealed; g.has = has; g.hiddenByPlanet = hiddenByPlanet; g.planetAng = planetAng;
   g.threat = () => net.alert;
 

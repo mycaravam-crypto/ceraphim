@@ -36,6 +36,7 @@ def session(port, job):
                               args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
         pg = b.new_page(viewport=dict(zip(("width", "height"), SCREEN.get(job, SCREEN["phone"] if job == "thumb" else (1280, 720) if job.startswith("bench") else (640, 360)))), has_touch=job == "thumb" or job in SCREEN)
         pg.on("pageerror", lambda e: errors.append(str(e)))
+        pg.on("console", lambda m: errors.append(m.text[:400]) if "Shader Error" in m.text else None)
         pg.add_init_script("localStorage.setItem('ceraphim-opt4', JSON.stringify({low:%s}))" % ("false" if job.startswith("bench") else "true"))
         pg.route("**/fonts.*/**", lambda r: r.abort())
         if job.startswith("bench") and job[5:]:  # a larger fleet than the game has
@@ -118,12 +119,12 @@ def main():
                 check(r["states"][:4] == ["gather", "run", "break", "gather"], "attack: a strike must gather, run, break and gather again")
                 continue
             if job in ("network", "guide", "navy"):
-                print(f"{job}: {len(r['bad'])} problems")
+                print(f"{job}: {len(r['bad'])} problems" + (f"; led by the numbers, the first anchor falls after {min(x['t'] for x in r['led'])} to {max(x['t'] for x in r['led'])} s" if 'led' in r else ''))
                 for b in r["bad"]:
                     check(False, f"{job}: {b}")
                 continue
             if job == "axiom":
-                print(f"axiom: read, it falls in {r['wise']['t']:.0f} s and {r['wise']['lines']} strikes; rushed, the probe is {r['blunt']['end'] or 'still free'} after {r['blunt']['t']:.0f} s; the plan was wrong for {r['lies']} of {r['lines']} lines, {len(r['bad'])} problems")
+                print(f"axiom: read, it falls in {r['wise']['t']:.0f} s and {r['wise']['lines']} strikes; rushed, the probe is {r['blunt']['end'] or 'still free'} after {r['blunt']['t']:.0f} s; led by the numbers {max(x['t'] for x in r['led'])} s at most; the plan was wrong for {r['lies']} of {r['lines']} lines, {len(r['bad'])} problems")
                 for b in r["bad"]:
                     check(False, "axiom: " + b)
                 continue
