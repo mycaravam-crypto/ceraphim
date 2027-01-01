@@ -36,6 +36,7 @@ def session(port, job):
                               args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
         pg = b.new_page(viewport=dict(zip(("width", "height"), SCREEN.get(job, SCREEN["phone"] if job == "thumb" else (1280, 720) if job.startswith("bench") else (640, 360)))), has_touch=job == "thumb" or job in SCREEN)
         pg.on("pageerror", lambda e: errors.append(str(e)))
+        pg.on("console", lambda m: errors.append(m.text[:400]) if "Shader Error" in m.text else None)
         pg.add_init_script("localStorage.setItem('ceraphim-opt4', JSON.stringify({low:%s}))" % ("false" if job.startswith("bench") else "true"))
         pg.route("**/fonts.*/**", lambda r: r.abort())
         if job.startswith("bench") and job[5:]:  # a larger fleet than the game has

@@ -132,7 +132,7 @@ export function createGame(ctx, m) { // m: { P, S, F, X, post, A, H, I }
   }
 
   // ---------- Contact ----------
-  function ground() { if (g.pos.length() > WORLD.shieldR) return; g.pos.setLength(WORLD.shieldR + 60); nrm.copy(g.pos).normalize(); const s = g.vel.dot(nrm); if (s < 0) g.vel.addScaledVector(nrm, -1.5 * s); } // the world behind the Axiom is not a target yet
+  function ground() { if (P.flat.t > 3 || g.pos.length() > WORLD.shieldR) return; g.pos.setLength(WORLD.shieldR + 60); nrm.copy(g.pos).normalize(); const s = g.vel.dot(nrm); if (s < 0) g.vel.addScaledVector(nrm, -1.5 * s); } // the world behind the Axiom is not a target yet
   // Fraction along old->pos where the path crosses a sphere of radius r around the origin, or -1
   function crossSphere(r) { a1.copy(g.pos).sub(g.old); const A2 = a1.lengthSq(); if (!A2) return -1; const B = g.old.dot(a1), C = g.old.lengthSq() - r * r, D = B * B - A2 * C; if (D < 0) return -1; const s = Math.sqrt(D), t0 = (-B - s) / A2, t1 = (-B + s) / A2; return t0 >= 0 && t0 <= 1 ? t0 : t1 >= 0 && t1 <= 1 ? t1 : -1; }
   const blasts = []; // sappers going off one after another

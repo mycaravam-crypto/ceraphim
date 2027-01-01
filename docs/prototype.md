@@ -10,7 +10,7 @@ tuning and findings.
 - [The Compact](#the-compact): ships, network, counters, nerve, survival, emergency
 - [Core Ignition](#core-ignition)
 - [Trial: the Axiom](#trial-the-axiom)
-- [The Cut](#the-cut)
+- [The foil](#the-foil)
 - [What the player is told](#what-the-player-is-told)
 - [Findings for the full game](#findings-for-the-full-game)
 - [Testing](#testing)
@@ -305,7 +305,7 @@ its corners do. Break a corner and its planes go at once, also for the rest of t
 - **Its strength.** What is left closes a new figure after about 4 seconds, and lost corners return. Inside a closed figure containment rises.
 - **Its weakness.** It has no weapon, and every plane depends on things you can break, from outside or from inside.
 - **Escalation.** The heart takes three wounds. After each of the first two it restates itself: 6 corners; 8 with 4 within; 12 with 6 within.
-- **The end.** After the third, its world is open to [the Cut](#the-cut).
+- **The end.** After the third, its world is open to [the foil](#the-foil).
 
 | Power | Here |
 |---|---|
@@ -316,25 +316,31 @@ its corners do. Break a corner and its planes go at once, also for the rest of t
 
 All four powers are available in the trial. Known gaps: it has no voice of its own, and its world is Hespera's planet without the defenses.
 
-## The Cut
+## The foil
 
-The second planetary deletion method, the guideline's *Dual Vector Foil*. Code: `axiom.js` for the rule, `cut.js` for the picture, numbers: `T.axiom.world`.
-It turns the Axiom's rule round: until now planes hung from its corners, now you hang your own.
+The second planetary deletion method, the *Dual Vector Foil* of *Death's End*: not a blade, but a plane in which space has one dimension less.
+What touches it is drawn in, every layer of it, and the plane grows by what it takes. Code: `axiom.js` for the rule, `flat.js` for the picture,
+numbers: `T.axiom.world`. It turns the Axiom's rule round: until now planes hung from its corners, now you hang your own.
 
 | Of every method | Here |
 |---|---|
 | Prerequisite | the heart of the Axiom is broken |
 | Setup | twelve corners stand round the world. Three struck in one straight line hang a plane through it |
-| Tell | while planning, the plane is shown: blue runs through the world, red misses it. Every corner of a bent line leads to red |
-| Counterplay | the world pulls: containment rises while a plane hangs, and after 26 seconds it lets go. Striking one of its corners renews it, Turn on a corner doubles the time |
-| Point of no return | a second plane across the first while that one holds |
-| Consequence | no fire. The world slips a little along both planes, then drifts apart in four pieces with smooth faces |
-| Trade-off | needs no defense of a seed and no escape, but alignment: a bent line costs its energy for nothing |
+| Tell | while planning, the plane is shown: blue runs through the world, red misses it |
+| Counterplay | containment rises while it hangs, and it lets go after 14 seconds, but needs 24 to wake. Strike one of its corners to keep it |
+| Point of no return | it wakes |
+| Escape | it pulls everything towards it, harder each second. Get 60 km above or below it. A corner that stands off the plane is the fastest way |
+| Consequence | no fire. The world sinks into the plane from both sides and ends as one picture: core, mantle, crust, ground, and sea and air as ice |
+| Trade-off | no shaft and no seed to defend, but you start inside the danger. Caught: the world is gone, and so are you |
 
-Five corners in one strike hang both planes at once. The corners are those of a cuboctahedron, where going straight on always leads round the middle
-of the world and turning never does, so the player needs no geometry, only a straight sweep.
+Each corner past three in one strike holds the plane 5 seconds longer; all six of a ring outlast the wait. Turn on a corner doubles the time.
+The corners are those of a cuboctahedron, where going straight on always leads round the middle of the world and turning never does, so the player
+needs no geometry, only a straight sweep.
 
-With Core Ignition there are now two methods. They share nothing but the rule that the planet object draws its own end, so there is still no framework.
+In the books nothing ever stops the foil. Here the picture stops growing at 4.6 planet radii, so that it can be seen whole.
+
+**The Cut** (`cut.js`) came first, from an older description of the foil in the guideline: two planes part the world into four pieces with smooth faces.
+It works and is tested, but no civilization uses it yet.
 
 ## What the player is told
 
@@ -397,7 +403,7 @@ With Core Ignition there are now two methods. They share nothing but the rule th
 | `counters` | power counters: earned, announced, never a full stop, and each opening is real |
 | `guide` | the opening with and without input, the marked target, the button that lights up, the reason for every stopped line, ways into the tree and back |
 | `navy` | crippled from the side, raked along the line, order of the explosions, open order, joint and broken salvoes, withdrawal, carrier escort, lasting damage, stages of a carrier, pulse on damaged ships, returned rounds, lance lock |
-| `axiom` | planes, corners, the closed figure, all four powers, every straight line of the Cut and that bent ones miss, that the plan shown is what happens, that reading it wins and rushing it loses, and that Hespera is untouched afterwards |
+| `axiom` | planes, corners, the closed figure, all four powers, every straight line of the foil and that bent ones miss, waking, pull and escape, the Cut, that the plan shown is what happens, that reading it wins and rushing it loses, and that Hespera is untouched afterwards |
 | `survival` | shared contact, reports, survival plans, carriers, emergency levels, radio, the price of plating. Fixed dice, same result every time |
 
 On 31 December 2026 all of them passed. The planning pilots won in 2.7 to 4.3 minutes; naive was still flying when its run was stopped. Pilots aim much faster

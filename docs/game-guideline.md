@@ -201,7 +201,8 @@ The arsenal is a long-term progression space, not a requirement to build ten pla
 
 | Method | Principle | Destruction identity | Gameplay character |
 |---|---|---|---|
-| **Dual Vector Foil** | Intersecting directional fields impose incompatible spatial orientations across matter | **Cut** | Precise, directional and alignment-dependent; ideal for slicing orbital structures or opening a planetary-scale failure plane |
+| **Dual Vector Foil** | A plane in which space has two dimensions; what touches it falls in and is drawn flat, and the plane grows | **Flatten** | Alignment-dependent and silent; harmless until it wakes, then nothing stops it, and the probe has to get away too |
+| **Planar Severance** | Two planes pass through a body and leave no bond across them | **Cut** | Precise and directional; the world parts in clean pieces. Built, waiting for a world it fits |
 | **Vacuum Bubble / Instanton** | Seeds a metastable vacuum transition that expands beyond its initial containment | **Rewrite** | Catastrophic and effectively irreversible once established; requires a difficult setup and a vulnerable deployment window |
 | **Gravitational Singularity** | Creates an artificial singularity with a growing capture region | **Consume** | A visible escalation from local distortion to planetary collapse; defenders may disrupt the setup before it becomes self-sustaining |
 | **Matter Disassembly Cascade** | Starts a propagating conversion of ordinary matter into an exotic inert state | **Dissolve** | Spreads through connected material; containment, isolation and interruption become the central tactical problem |

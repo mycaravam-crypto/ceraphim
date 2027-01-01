@@ -53,6 +53,7 @@ Everything is in `prototype/src/`, as plain ES modules:
 | `tree.js`, `treeview.js` | the evolution tree and its screen |
 | `navy.js` | destroyers, corvettes and carrier escorts: how they defend, and what a strike does to a warship |
 | `fleet.js`, `network.js`, `nerve.js`, `survival.js` | ships and formations; who knows what and how the enemy learns; how it fears; what it does when cut off or losing |
+| `axiom.js`, `flat.js`, `cut.js` | the second civilization; the foil that flattens its world; the Cut, kept for a later one |
 | `ignition.js` | Core Ignition, the way this planet ends |
 | `planet.js`, `structures.js`, `probe.js`, `fx.js`, `post.js`, `hud.js`, `audio.js` | what you see and hear |
 

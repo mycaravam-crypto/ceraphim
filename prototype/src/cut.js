@@ -1,4 +1,4 @@
-// The Cut: planes hung through the world, and the world taken apart along them. The rule of when one hangs is in axiom.js; this is only the picture.
+// Planes hung through the world (used by axiom.js), and the Cut: a world taken apart along two of them. No civilization uses the Cut yet; it waits for one it fits.
 // Nothing burns and nothing bursts. Two planes pass through, and what was one body is four, with faces as smooth as the probe.
 import * as THREE from 'three';
 const V = () => new THREE.Vector3(), ramp = (t, a, b) => { const x = Math.max(0, Math.min(1, (t - a) / (b - a))); return x * x * (3 - 2 * x); };
@@ -47,6 +47,6 @@ export function createCut({ group, U, SURF, OUT, R, globe, air, hide, hi }) {
       p.g.quaternion.copy(q); p.g.position.copy(mid).sub(x.copy(mid).applyQuaternion(q)).addScaledVector(dir, far * R).addScaledVector(axis, R * (s1 * p.a + s2 * p.b) + far * R * .22 * p.a * p.b).addScaledVector(n1.value, p.a * s1 * R * .22).addScaledVector(n2.value, p.b * s2 * R * .22); }
     return t > 8;
   };
-  C.warm = on => { for (const p of pieces) p.g.visible = on; for (const f of foils) f.sheet.visible = f.line.visible = on; }; // compiled while loading, or the first plane would stutter
+  C.warm = on => { for (const f of foils) f.sheet.visible = f.line.visible = on; }; // compiled while loading, or the first plane would stutter
   C.reset(); return C;
 }

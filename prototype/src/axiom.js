@@ -9,7 +9,7 @@ import { WORLD, SUN, COL, calm } from './config.js';
 import { T } from './rules.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v)), a = V(), b = V(), c = V(), d = V(), q = new THREE.Quaternion();
-// A third part follows the last wound: twelve corners round its world. There it is the player who hangs planes, by the same rule (see the Cut below).
+// A third part follows the last wound: twelve corners round its world. There it is the player who hangs planes, by the same rule (see the foil below).
 const P = (1 + Math.sqrt(5)) / 2, signs = [-1, 1];
 const FORMS = { // where the corners stand, by how many there are
   4: [[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]],
@@ -84,28 +84,34 @@ export function createAxiom(g, ctx, k) { // k: { hold, drain } from game.js
     N.proof = i; N.corners = []; const [n, m] = C.proofs[i]; N.shells = [shell(n, C.outer, C.spin * (1 + i * .25), 'Corner')]; if (m) N.shells.push(shell(m, C.inner, -C.spin * (1.5 + i * .25), 'Inner corner')); place();
   }
 
-  // ---------- The Cut ----------
-  // Three corners struck one after another span a plane. If it runs through the world it hangs there, for a while. Two at once, and nothing can hold the world together
+  // ---------- The foil ----------
+  // Three corners struck one after another span a plane. If it runs through the world it hangs there, and holds as long as its corners are kept. Hung long enough it wakes, and the world falls into it
   const W = C.world, tint = { on: 0x4fb0ff, off: 0xff4a2a }, span = l => a.copy(l[1].base).sub(l[0].base).cross(b.copy(l[2].base).sub(l[0].base)).normalize(), off = l => Math.abs(span(l).dot(l[0].base)), through = l => off(l) < .2;
   N.misses = (chain, i, e) => { if (!N.world || i < 2) return false; const l = chain.slice(0, i).map(x => x.e), m = l.length; if (l.some(x => !x)) return false; return !(m > 2 && through(l.slice(-3))) && !through([l[m - 2], l[m - 1], e]); };
   function encircle() {
     N.world = true; N.restateT = 0; N.corners = []; N.foils = []; N.line = []; N.shells = [shell('world', W.r, 0, 'Pole')]; const s = N.shells[0]; s.turn.setFromUnitVectors(s.corners[0].base, a.copy(g.pos).normalize()); for (const e of s.corners) { e.r = W.corner; e.far = W.far; } place();
-    g.P.groundLights(1); A.play('detected'); H.title('The Cut', 'A plane hangs from its corners. Now hang your own', 4.6);
+    g.P.groundLights(1); A.play('detected'); H.title('Its world', 'A plane hangs from its corners. Now hang your own', 4.6);
   }
+  const flat = g.P.flat, high = p => p.dot(flat.n);
   function mark(e, x) { // a corner of the world figure is not broken. It is used
     if (x?.p === 'slip') return; const run = g.strike.run; if (N.lineOf !== run) { N.lineOf = run; N.line = []; } N.line.push(e); e.lit = 1; for (const f of N.foils) if (f.on.includes(e)) f.left = f.hold; if (x?.p === 'turn') e.sub = T.moleTime * 2; X.flash(e.pos.clone(), 5200, .5, tint.on, 1.6);
-    const l = N.line.slice(-3); if (l.length < 3) return; if (!through(l)) { if (N.misses(N.line.map(e => ({ e })), N.line.length - 1, e)) say('miss', 'That plane misses the world. Go straight on', 'danger', 2.6, 3); return; }
-    const n = span(l).clone().applyQuaternion(e.shell.turn), old = N.foils.find(f => Math.abs(f.n.dot(n)) > .99), hold = W.hold * (l.some(e => e.sub > 0) ? 2 : 1); if (old) { old.left = old.hold = Math.max(old.hold, hold); return; }
-    N.foils.push({ n, on: l, k: 0, left: hold, hold, from: l[0].pos.clone() }); N.hung++; A.play('cut'); g.shake = 1; X.shock(e.pos.clone(), 9000, 1.4, tint.on); if (N.foils.length < 2) { H.title('It hangs', 'Now a second one, across it, before the first lets go', 3.6); return; }
-    N.end = .01; g.end = 'won'; H.title('', '', 0);
+    const l = N.line.slice(-3); if (l.length < 3 || flat.t >= 0) return; if (!through(l)) { if (N.misses(N.line.map(e => ({ e })), N.line.length - 1, e)) say('miss', 'That plane misses the world. Go straight on', 'danger', 2.6, 3); return; }
+    const m = span(l).clone(), n = m.clone().applyQuaternion(e.shell.turn), on = N.line.filter(e => Math.abs(e.base.dot(m)) < .01), hold = (W.hold + W.more * (on.length - 3)) * (on.some(e => e.sub > 0) ? 2 : 1), old = N.foils[0];
+    if (old && Math.abs(old.n.dot(n)) > .99) { old.on = [...new Set([...old.on, ...on])]; old.left = old.hold = Math.max(old.hold, hold); return; }
+    N.foils = [{ n, on, k: 0, age: 0, left: hold, hold, from: l[0].pos.clone() }]; N.hung++; A.play('cut'); g.shake = 1; X.shock(e.pos.clone(), 9000, 1.4, tint.on); H.title('It hangs', 'Keep it there until it wakes. Its corners hold it', 3.8);
   }
   function foils(dt) { // the world pulls at what hangs through it
-    for (const e of N.corners) e.lit = Math.max(0, (e.lit || 0) - dt * .7); for (const f of N.foils) { f.k = Math.min(1, f.k + dt / 2.6); f.left -= dt; }
-    const gone = N.foils.filter(f => f.left <= 0); if (gone.length) { N.foils = N.foils.filter(f => f.left > 0); A.play('tetherBreak'); A.play('groan'); k.hold(W.slip); H.say('Your plane let go. Hang it again', 3.2, 'danger'); } N.held = N.foils.length; if (N.held && !g.strike.run) k.hold(W.pull * dt, true);
+    for (const e of N.corners) e.lit = Math.max(0, (e.lit || 0) - dt * .7); const f = N.foils[0]; N.held = 0; if (!f) return; f.k = Math.min(1, f.k + dt / 2.6); if (flat.t >= 0) return awake(dt, f);
+    f.left -= dt; f.age += dt; N.held = 1; if (!g.strike.run) k.hold(W.pull * dt, true); if (f.left < 6) say('keep', 'It is letting go. Strike one of its corners', 'danger', 3, 9);
+    if (f.age >= W.wake) { N.held = 0; flat.wake(f.n, f.from); A.play('flat'); g.contain = 0; H.title('It is awake', 'Whatever touches it has no depth. Get away from the plane', 4.4); } else if (f.left <= 0) { N.foils = []; N.held = 0; A.play('tetherBreak'); A.play('groan'); k.hold(W.slip); H.say('Your plane let go. Hang it again', 3.2, 'danger'); }
+  }
+  function awake(dt, f) { // space runs down towards the plane, and everything in it
+    const z = high(g.pos), t = flat.t, flatR = Math.sqrt(Math.max(0, g.pos.lengthSq() - z * z)); if (t < 3) return; if (!g.strike.run) g.pos.addScaledVector(f.n, -Math.sign(z || 1) * Math.min(Math.abs(z), W.drag * (t - 3) * dt)); g.shake = Math.max(g.shake, .12);
+    if (flatR < flat.radius && Math.min(Math.abs(z), Math.sign(z) !== Math.sign(N.wasZ || z) ? 0 : 1e9) < W.thick) { N.caught = true; } N.wasZ = z; if (N.caught || Math.abs(z) > W.clear || t > 24) { N.end = .01; g.end = 'won'; H.title('', '', 0); }
   }
   function show() { // what hangs, and what the line being planned would hang
-    const C2 = g.P.cut; for (let i = 0; i < 2; i++) { const f = N.foils[i]; C2.foil(i, f?.n, f?.from, W.r, f?.k, f ? (f.left > 8 || g.end ? 1 : .45 + .55 * Math.abs(Math.sin(f.left * 4))) * (C2.t > 4 ? Math.max(0, 1 - (C2.t - 4) / 2) : 1) : 0, tint.on); }
-    const l = N.world && g.strike.focus ? g.strike.chain.map(x => x.e).slice(-3) : []; if (l.length < 3 || l.some(e => !e)) return C2.foil(2, null); const d = off(l), n = span(l).clone(); if (n.dot(l[0].base) < 0) n.negate(); C2.foil(2, n.applyQuaternion(l[0].shell.turn), l[0].pos, W.r * Math.sqrt(1 - d * d), 1, .55, d < .2 ? tint.on : tint.off, d < .2 ? 0 : d * W.r);
+    const C2 = g.P.cut; const f = N.foils[0], up = flat.t; C2.foil(0, up > 4.5 ? null : f?.n, f?.from, W.r, f?.k, f ? (up >= 0 ? 1 + up * .5 : f.left > 6 ? 1 : .45 + .55 * Math.abs(Math.sin(f.left * 4))) * (up > 3 ? Math.max(0, 1 - (up - 3) / 1.5) : 1) : 0, up > 0 ? 0xbfe4ff : tint.on);
+    const l = N.world && g.strike.focus ? g.strike.chain.map(x => x.e).slice(-3) : []; if (l.length < 3 || l.some(e => !e) || flat.t >= 0) return C2.foil(2, null); const d = off(l), n = span(l).clone(); if (n.dot(l[0].base) < 0) n.negate(); C2.foil(2, n.applyQuaternion(l[0].shell.turn), l[0].pos, W.r * Math.sqrt(1 - d * d), 1, .55, d < .2 ? tint.on : tint.off, d < .2 ? 0 : d * W.r);
   }
 
   // ---------- The rule ----------
@@ -161,7 +167,7 @@ export function createAxiom(g, ctx, k) { // k: { hold, drain } from game.js
   // ---------- Time ----------
   N.begin = () => {
     N.on = true; g.stage = 2; g.decoded = true; g.fall = false; S.root.visible = false; for (const e of [...S.all, ...S.ships]) e.alive = false; g.F.reset(); g.navy.clear(); g.net.act = {}; g.net.used = []; g.P.shield.set(0); g.P.shield.visible = false; g.link();
-    N.home.copy(WORLD.start).setLength(C.at); N.center.copy(N.home); N.told = {}; Object.assign(N, { held: 0, closed: false, turned: 0, broken: 0, restateT: 0, end: 0, world: false, foils: [], line: [], lineOf: null, hung: 0, fallT: 0, gone: false }); owed = 0; Object.assign(heart, { alive: true, hp: C.proofs.length, max: C.proofs.length, imp: 0, sub: 0 }); heart.wounds.length = 0; heartM.uniforms.hurt.value = 0; ways.forEach(w => { w.w = 0; }); hitT.value = 9;
+    N.home.copy(WORLD.start).setLength(C.at); N.center.copy(N.home); N.told = {}; Object.assign(N, { held: 0, closed: false, turned: 0, broken: 0, restateT: 0, end: 0, world: false, foils: [], line: [], lineOf: null, hung: 0, fallT: 0, gone: false, caught: false, wasZ: 0 }); owed = 0; Object.assign(heart, { alive: true, hp: C.proofs.length, max: C.proofs.length, imp: 0, sub: 0 }); heart.wounds.length = 0; heartM.uniforms.hurt.value = 0; ways.forEach(w => { w.w = 0; }); hitT.value = 9;
     state(0); for (const e of N.corners) e.grown = 1; place(); for (const s of N.shells) close(s, 1);
     g.pos.copy(N.home).setLength(C.at + C.from).add(a.set(6000, 2500, 0)); g.old.copy(g.pos); g.quat.setFromRotationMatrix(new THREE.Matrix4().lookAt(g.pos, N.center, a.set(0, 1, 0))); g.vel.copy(N.center).sub(g.pos).setLength(900); root.visible = true; H.title('The Axiom', 'No fleet. No guns. It does not think you can exist', 4.6); draw(0);
   };
@@ -185,13 +191,13 @@ export function createAxiom(g, ctx, k) { // k: { hold, drain } from game.js
   const fall = t => { for (const s of N.shells) s.faces = []; N.corners.forEach((e, i) => { if (e.alive && t > .8 + i * .16) { e.alive = false; X.explosion(e.pos.clone(), 5, { ring: true, debris: true }); A.play('explode', { k: 1.2, dist: e.pos.distanceTo(g.pos) }); } }); if (!N.gone && t > 4.4) { N.gone = true; X.explosion(heart.pos.clone(), 16, { ring: true, debris: true }); X.shock(heart.pos.clone(), 16000, 2.4, COL.gold); A.play('anchorDown', { k: 1.4 }); g.post.flash(calm ? .1 : .4); } };
   function draw(t) {
     heartMesh.visible = !N.gone; heartMesh.position.copy(heart.pos); heartMesh.scale.setScalar(C.heartR); heartMesh.quaternion.setFromAxisAngle(a.set(.2, 1, .1).normalize(), t * .05); heartM.uniforms.t.value = planeM.uniforms.t.value = t;
-    meshes.forEach((m, i) => { const e = N.corners[i]; m.visible = !!e?.alive && e.grown > 0 && !(g.P.cut.t > 3); if (!m.visible) return; m.position.copy(e.pos); m.quaternion.setFromUnitVectors(a.set(0, 1, 0), b.copy(e.pos).sub(N.world ? c.set(0, 0, 0) : N.center).normalize()); const z = e.r * (.25 + .75 * e.grown); m.scale.set(z * .42, z * 1.5, z * .42); m.material.uniforms.k.value = .3 + .7 * e.grown; m.material.uniforms.mine.value = N.world ? Math.max(e.lit || 0, ...N.foils.filter(f => f.on.includes(e)).map(f => f.left > 8 ? 1 : Math.abs(Math.sin(f.left * 4)))) : e.sub > 0 ? 1 : 0; }); show();
+    meshes.forEach((m, i) => { const e = N.corners[i]; m.visible = !!e?.alive && e.grown > 0 && !(flat.t > 15); if (!m.visible) return; m.position.copy(e.pos); if (flat.t > 3) m.position.addScaledVector(flat.n, -high(e.pos) * Math.min(1, ((flat.t - 3) / 12) ** 2)); m.quaternion.setFromUnitVectors(a.set(0, 1, 0), b.copy(e.pos).sub(N.world ? c.set(0, 0, 0) : N.center).normalize()); const z = e.r * (.25 + .75 * e.grown); m.scale.set(z * .42, z * 1.5, z * .42); m.material.uniforms.k.value = .3 + .7 * e.grown; m.material.uniforms.mine.value = N.world ? Math.max(e.lit || 0, ...N.foils.filter(f => f.on.includes(e)).map(f => f.left > 6 || flat.t >= 0 ? 1 : Math.abs(Math.sin(f.left * 4)))) : e.sub > 0 ? 1 : 0; }); show();
     let i = 0; for (const s of N.shells) for (const f of s.faces) { // a fan from the middle, so that every point knows how far its edge is
       f.hit = Math.max(0, f.hit - .016); a.set(0, 0, 0); for (const e of f.at) a.add(e.pos); a.divideScalar(f.at.length);
       for (let j = 0; j < f.at.length && i < MAXV - 2; j++) { const u = f.at[j].pos, w = f.at[(j + 1) % f.at.length].pos; b.copy(w).sub(u).normalize(); c.copy(a).sub(u); const h = c.addScaledVector(b, -c.dot(b)).length(); for (const [p, x] of [[a, h], [u, 0], [w, 0]]) { pos.setXYZ(i, p.x, p.y, p.z); edge.setXY(i, x, 0); lit.setXY(i++, f.k, f.hit); } } }
     geo.setDrawRange(0, i); planes.visible = i > 0; for (const x of [pos, edge, lit]) x.needsUpdate = true;
   }
   N.draw = (dt, t) => { if (!N.on) return; hitT.value += dt; draw(t); };
-  N.objective = () => N.world ? N.foils.length ? ['Hang a second plane across it', `The first lets go in ${Math.max(0, Math.ceil(N.foils[0].left))} s`] : ['Hang a plane through the world', 'Three corners in a straight line'] : N.fallT ? ['The heart is broken', 'Its world is still there'] : N.restateT > 0 ? ['Get clear', 'It is stating itself again'] : N.held ? ['Break a corner to get out', 'It has closed around you'] : ['Strike through the heart', N.broken || N.turned ? N.shells.length > 1 ? 'Outer corner, inner corner, heart' : 'A corner first, then the heart, in one line' : g.I.touch ? 'Hold Strike, sweep, let go' : 'Hold left mouse, sweep, let go'];
+  N.objective = () => N.world ? flat.t >= 0 ? ['Get away from the plane', `${Math.round(Math.abs(high(g.pos)) / 1000)} of ${W.clear / 1000} km`] : N.foils.length ? N.foils[0].left < W.wake - N.foils[0].age ? ['Strike one of its corners', `It lets go in ${Math.max(0, Math.ceil(N.foils[0].left))} s, wakes in ${Math.ceil(W.wake - N.foils[0].age)} s`] : ['Keep clear, it will hold', `It wakes in ${Math.ceil(W.wake - N.foils[0].age)} s`] : ['Hang a plane through the world', 'Three corners in a straight line'] : N.fallT ? ['The heart is broken', 'Its world is still there'] : N.restateT > 0 ? ['Get clear', 'It is stating itself again'] : N.held ? ['Break a corner to get out', 'It has closed around you'] : ['Strike through the heart', N.broken || N.turned ? N.shells.length > 1 ? 'Outer corner, inner corner, heart' : 'A corner first, then the heart, in one line' : g.I.touch ? 'Hold Strike, sweep, let go' : 'Hold left mouse, sweep, let go'];
   return N;
 }

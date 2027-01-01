@@ -2,6 +2,7 @@
 // All noise is baked once into two cube maps (surface colour + cities; clouds, plates, fractures) and two tiles (relief, city blocks) that take over close to the ground, then only sampled.
 import * as THREE from 'three';
 import { createCut } from './cut.js';
+import { createFlat } from './flat.js';
 import { WORLD, SUN, LAYOUT, calm } from './config.js';
 
 const R = WORLD.planetR, SR = WORLD.shieldR;
@@ -427,9 +428,9 @@ export function createPlanet(ctx) {
   // ---------- API ----------
   const flashT = STORMS.map(() => 2 + Math.random() * 6), flashN = STORMS.map(() => 0);
   let scarI = 0, panicTo = 0, lit = 0; const size2 = new THREE.Vector2(), tmp = V(), Y = V(0, 1, 0), Z = V(0, 0, 1);
-  const cut = createCut({ group, U, SURF, OUT, R, globe, air, hi, hide() { aurora.visible = launch.visible = false; for (const b of U.bolt.value) b.w = 0; } });
+  const parts = { group, U, SURF, OUT, R, globe, air, hi, hide() { aurora.visible = launch.visible = false; for (const b of U.bolt.value) b.w = 0; } }, cut = createCut(parts), flat = createFlat(parts);
   const P = {
-    cut, group, globe, shield, breakupT: -1, rate: 1, det: U.det,
+    cut, flat, group, globe, shield, breakupT: -1, rate: 1, det: U.det,
     /** Heat spreading from a shaft before the point of no return. v runs on the breakup clock. */
     ignite(v, dir) { if (P.breakupT >= 0) return; U.bt.value = v > 0 ? v : -1; U.front.value = .12; U.ed.value.copy(dir).normalize(); U.xd.value.copy(U.ed.value); panicTo = v > 0 ? 1 : panicTo; glows[0].material.uniforms.o.value.copy(U.ed.value).multiplyScalar(R * 1.004); lit = v; },
     scar(d, s = .5) { const L = d.length() || 1; U.scars.value[scarI].set(d.x / L, d.y / L, d.z / L, .012 + .075 * s); U.heat.value[scarI] = 1.2; scarI = (scarI + 1) % 8; },
@@ -443,7 +444,7 @@ export function createPlanet(ctx) {
     },
     reset() {
       ctx.solid = true; P.rate = 1; lit = 0; P.breakupT = U.bt.value = -1; panicTo = U.panic.value = 0; launch.visible = false; for (const s of U.scars.value) s.w = 0; U.heat.value.fill(0); SU.hs.value.fill(0); SU.ct.value = -1; SU.oa.value = openT = 0; level = 4; SU.lvl.value = 1; shield.visible = true;
-      globe.visible = air.visible = aurora.visible = true; if (chunks) chunks.visible = false; for (const o of finale) o.visible = false; cut.reset();
+      globe.visible = air.visible = aurora.visible = true; if (chunks) chunks.visible = false; for (const o of finale) o.visible = false; cut.reset(); flat.reset();
     },
     update(dt, t) {
       U.t.value = t; renderer.getDrawingBufferSize(size2); U.px.value = size2.y;
@@ -459,7 +460,7 @@ export function createPlanet(ctx) {
         b.w = (calm ? .5 : 1.6) * (.5 + Math.random()); flashT[i] = --flashN[i] > 0 ? .06 + Math.random() * .16 : 1.5 + Math.random() * 6; }
       // sun behind the globe?
       const c = camera.position, k = -c.dot(SUN); let vis = 1; if (P.breakupT < 14 && k > 0) { const b = Math.sqrt(Math.max(0, c.lengthSq() - k * k)); vis = smooth(R * .992, R * 1.02, b); } glare.material.uniforms.k.value = vis; glare.material.uniforms.eye.value = ctx.sunEye || open1; glare.visible = vis > .01;
-      if (P.breakupT < 0) { glows[0].visible = lit > 0; if (lit > 0) { glows[0].material.uniforms.k.value = (.03 + .97 * smooth(2500, 30000, camera.position.distanceTo(glows[0].material.uniforms.o.value))) * (.12 + .09 * lit) * (calm ? .6 : .9 + .1 * Math.sin(t * 5)); glows[0].material.uniforms.s.value = R * (.16 + .07 * lit); } if (cut.update(dt)) ctx.solid = false; return; }
+      if (P.breakupT < 0) { glows[0].visible = lit > 0; if (lit > 0) { glows[0].material.uniforms.k.value = (.03 + .97 * smooth(2500, 30000, camera.position.distanceTo(glows[0].material.uniforms.o.value))) * (.12 + .09 * lit) * (calm ? .6 : .9 + .1 * Math.sin(t * 5)); glows[0].material.uniforms.s.value = R * (.16 + .07 * lit); } if (flat.update(dt) || cut.update(dt)) ctx.solid = false; return; }
       const T = P.breakupT = U.bt.value = P.breakupT + dt * P.rate, split = T > 9.4;
       globe.visible = ctx.solid = !split; chunks.visible = split; aurora.visible = T < 2; air.visible = T < 19; core.visible = split && T < 18.6; rubble.visible = T > 10.6; embers.visible = true; halo.visible = T > 9.6;
       disc.visible = T > 15.8 && T < 44; if (disc.visible) disc.scale.setScalar(R * (.6 + 6.2 * (1 - Math.exp(-(T - 15.8) / 11))));
