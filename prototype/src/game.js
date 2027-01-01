@@ -79,7 +79,7 @@ export function createGame(ctx, m) { // m: { P, S, F, X, post, A, H, I }
     return led.linked && led.linkFrom?.alive ? led.linkFrom : led;
   };
   // What the player should press now, if one button stands out
-  g.cue = () => g.end || ig.inside || strike.focus || strike.run ? '' : (g.tethers || g.shellOn || navy.ripe(T.pulseR)) && g.pulseT <= 0 && g.energy >= T.pulseCost ? 'pulse' : g.survey() ? 'strike' : !g.scanE && (g.stage === 0 && !g.decoded || g.stage === 3 && ig.phase === 'ready' && !g.aegis() && !S.taps.some(t => t.alive && t.det === 3)) ? 'scan' : g.stage === 1 ? 'strike' : '';
+  g.cue = () => g.end || ig.inside || strike.focus || strike.run ? '' : (g.tethers || g.shellOn || g.ripe()) && g.pulseT <= 0 && g.energy >= T.pulseCost ? 'pulse' : g.survey() ? 'strike' : !g.scanE && (g.stage === 0 && !g.decoded || g.stage === 3 && ig.phase === 'ready' && !g.aegis() && !S.taps.some(t => t.alive && t.det === 3)) ? 'scan' : g.stage === 1 ? 'strike' : '';
   g.objective = () => {
     if (g.survey()) return [g.save.level > 1 ? 'Go through the pickets' : 'They take you for debris', I.touch ? 'Hold Strike, sweep, let go' : 'Hold left mouse, sweep, let go'];
     if (g.stage === 0) return g.decoded ? ['Close on the planet', I.touch ? 'Tap Strike to dash' : 'Click to dash, W to fly'] : ['Scan the planet, or go in blind', I.touch ? 'Aim at it and tap Scan' : 'F, or right mouse'];
@@ -238,8 +238,9 @@ export function createGame(ctx, m) { // m: { P, S, F, X, post, A, H, I }
   function hiddenByPlanet(p, d) { a2.copy(p).sub(g.pos).divideScalar(d || 1); const b = -g.pos.dot(a2); if (b < 0 || b > d) return false; return g.pos.lengthSq() - b * b < (WORLD.planetR * .985) ** 2; }
 
   // ---------- What the probe does ----------
+  g.ripe = () => g.energy >= T.finishCost ? navy.ripe(T.pulseR) : null; // the ship a pulse would break now. That has its price even where the pulse itself is free
   function pulse() {
-    if (g.end || ig.inside || g.pulseT > 0) return; if (g.energy < T.pulseCost) { H.say('Not enough energy for a pulse', 1.4); A.play('no'); return; } drain(T.pulseCost); g.pulseT = T.pulseGap; wave(T.pulseR); navy.finish(T.pulseR); // only the real one: what Shock front gives away is too weak for that
+    if (g.end || ig.inside || g.pulseT > 0) return; if (g.energy < T.pulseCost) { H.say('Not enough energy for a pulse', 1.4); A.play('no'); return; } const ship = g.ripe(); drain(ship ? T.finishCost : T.pulseCost); g.pulseT = T.pulseGap; wave(T.pulseR); if (ship) navy.finish(T.pulseR); // only the real one: what Shock front gives away is too weak for that
     if (has('echo') && g.echoCd <= 0) { g.echoT = g.hidden = T.echoTime; g.echoCd = T.echoGap; g.echo.copy(g.pos); echoView.vel.copy(g.vel).multiplyScalar(.5); echoView.fwd.copy(g.fwd); g.radio('echo', 20, true); }
   }
   g.wave = wave;

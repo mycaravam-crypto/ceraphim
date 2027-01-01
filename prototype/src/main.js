@@ -131,7 +131,7 @@ async function boot() {
   const fill = (o, p, r) => { project(p); o.x = scr.x; o.y = scr.y; o.on = scr.on; o.ang = scr.ang; o.dist = p.distanceTo(g.pos); o.size = clamp(r * 2 / Math.max(1, scr.z) * scr.k, 14, 260); };
   const snap = { cooldowns: {}, reticle: {}, targets: list, anchors: [0, 0, 0, 0], relays: [0, 0, 0] }, pro = { x: 0, y: 0 }, planetV = V(), chainS = { n: 0, t: 0, bonus: 0 }, planS = { t: 1, max: 0, pts: [], offer: [], note: '', why: '', name: '', cost: 0, free: false, powers: { slip: 0, mass: 0, well: 0, turn: 0 } };
   function hudFrame(dt) {
-    list.length = 0; const goal = g.stage > 0 ? g.lead() : null, scout = g.survey(), s = snap, ig = g.ig, ripe = g.navy.ripe(T.pulseR), under = ig.inside;
+    list.length = 0; const goal = g.stage > 0 ? g.lead() : null, scout = g.survey(), s = snap, ig = g.ig, ripe = g.ripe(), under = ig.inside;
     s.ignite = ig.phase === 'hold' ? { v: ig.k, w: ig.shaft, cut: ig.cutting } : ig.phase === 'escape' ? { v: 1, left: Math.max(0, ig.left) } : ig.phase === 'dive' ? { depth: clamp(ig.s / ig.def.depth, 0, 1) } : null;
     for (const e of under ? [] : g.targets()) {
       const d = e.pos.distanceTo(g.pos), main = e === goal; if (e.type === 'tap' && (g.sealed(e) && !main && g.sel !== e || g.hiddenByPlanet(e.pos, d))) continue; if ((e.type === 'warden') && !main && d > 30000 && e !== g.sel) continue; if (e.ship && d > 24000 && e !== g.sel && e !== g.scanE) continue; if (e.type === 'relay' && d > 90000 && !main && e !== g.sel) continue;
