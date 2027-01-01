@@ -125,14 +125,21 @@ export function createAxiom(g, ctx, k) { // k: { hold, drain } from game.js
     }
     return best;
   }
-  const q0 = V(), a1 = V(), mate = e => e.shell.corners.filter(o => o !== e && member(o)).sort((x, y) => x.pos.distanceTo(e.pos) - y.pos.distanceTo(e.pos))[0]; // the corner that a heavy hit throws this one into
+  const q0 = V(), a1 = V(), mate = (e, dead) => e.shell.corners.filter(o => o !== e && member(o) && !dead?.has(o)).sort((x, y) => x.pos.distanceTo(e.pos) - y.pos.distanceTo(e.pos))[0]; // the corner that a heavy hit throws this one into
   N.meet = meet; N.mate = mate; N.member = member;
+  // A line is judged once, leg by leg, and flown as it was judged. The figure turns all the while: judged again on the way, a plane seen edge-on would catch the probe beside the very corner it aims at
+  const ahead = () => ({ p: g.pos.clone(), gone: new Set(), dead: new Set(), open: false }); // where the probe will be by then, what holds no plane any more, what is broken, and whether the heart was hit
+  function judge(st, x, to) { // the plane in the way of the next leg, or null. undefined: its target will be gone, the leg is left out
+    if (x?.e && st.dead.has(x.e)) return undefined; const p = st.p, L = p.distanceTo(to); st.p = to.clone(); if (x?.p === 'slip' || st.open) return null; let m = null;
+    const pass = N.targets().filter(e => e !== x?.e && !st.dead.has(e) && !(e.imp > 0)).map(e => { const o = e.touch(p, to, 14); return o && { e, d: o.distanceTo(p) - Math.sqrt(Math.max(0, (e.r + 14) ** 2 - o.distanceToSquared(e.pos))) }; }).filter(Boolean); // what it runs into on the way breaks as well
+    for (;;) { m = meet(p, to, st.gone); const o = pass.find(o => !st.dead.has(o.e) && (!m || o.d < m.t * L)); if (!o) break; if (o.e === heart) { st.open = true; return null; } st.dead.add(o.e); st.gone.add(o.e); }
+    if (m) return Object.assign(m, { d: m.t * L }); if (!x?.e) return null; if (x.e === heart) { st.open = true; return null; }
+    const o = x.p === 'mass' ? mate(x.e, st.dead) : null; for (const e of o ? [x.e, o] : [x.e]) { st.gone.add(e); if (x.p !== 'turn') st.dead.add(e); } return null;
+  }
   // For a line that is being planned: the plane in the way of the i-th leg, given everything before it
-  N.stops = (chain, i, p, to) => {
-    if (!N.on || chain[i]?.p === 'slip') return null; const gone = new Set();
-    for (let j = 0; j < i; j++) { const x = chain[j]; if (!x.e || x.p === 'slip') continue; if (x.e === heart) return null; gone.add(x.e); if (x.p === 'mass') { const o = mate(x.e); if (o) gone.add(o); } }
-    return meet(p, to, gone);
-  };
+  N.stops = (chain, i, p, to) => { if (!N.on || N.world) return null; const st = ahead(); for (let j = 0; j < i; j++) if (chain[j].e) judge(st, chain[j], chain[j].e.pos); return judge(st, chain[i], to) || null; };
+  // For a line that is let go: the same for all its legs
+  N.walls = list => { if (!N.on || N.world || !list[0]?.e) return null; const st = ahead(); return list.map(x => { const from = st.p, m = judge(st, x, x.e.pos); return m === undefined ? null : { from, m }; }); };
   // How far the probe can run on from p before a plane, so that it never glides into one the player did not draw a line through
   N.room = (p, way, far, e) => { const m = N.on && meet(p, a1.copy(p).addScaledVector(way, far), e && new Set([e])); return m ? m.t * far : far; };
   N.targets = () => [...N.corners.filter(e => e.alive && e.grown >= 1), ...(heart.alive ? [heart] : [])];
@@ -141,8 +148,9 @@ export function createAxiom(g, ctx, k) { // k: { hold, drain } from game.js
   // ---------- Contact ----------
   const turned = () => { N.turned++; say('rule', N.turned < 2 ? 'A wall threw you back. Break one of its corners and it falls' : 'A wall. Break one of its corners first', 'danger', 3.6, 6); };
   N.collide = (x, v) => { // every step of the probe's way. x: the target of this leg
-    const fast = !!g.strike.run, m = x?.p === 'slip' ? null : meet(g.old, g.pos);
-    for (const e of N.targets()) { if (x?.p === 'slip' || e.imp > 0 || x?.p === 'turn' && x.e === e || !e.alive) continue; const at = e.touch(g.old, g.pos, fast && x?.e === e ? 250 : 14); if (!at || m && at.distanceTo(g.old) > m.at.distanceTo(g.old) + C.cornerR) continue; if (v > T.pierce) hit(e, at, x); else { push(at, c.copy(at).sub(e.pos).normalize(), v); say('slow', 'Too slow to go through. Strike it', 'danger', 2, 3); } return; }
+    const r = g.strike.run, fast = !!r, w = r?.walls?.[r.i], set = w && w.from.distanceTo(r.from) < 2500, wall = set ? w.m : null; // set: this leg was judged when it was let go, and starts where it was meant to
+    const m = x?.p === 'slip' ? null : !set ? meet(g.old, g.pos) : wall && r.from.distanceTo(g.pos) >= wall.d ? Object.assign(wall, { at: r.from.clone().addScaledVector(r.dir, wall.d) }) : null;
+    for (const e of N.targets()) { if (x?.p === 'slip' || e.imp > 0 || x?.p === 'turn' && x.e === e || !e.alive || wall && x.e === e) continue; const at = e.touch(g.old, g.pos, fast && x?.e === e ? 250 : 14); if (!at || m && at.distanceTo(g.old) > m.at.distanceTo(g.old) + C.cornerR) continue; if (v > T.pierce) hit(e, at, x); else { push(at, c.copy(at).sub(e.pos).normalize(), v); say('slow', 'Too slow to go through. Strike it', 'danger', 2, 3); } return; }
     if (!m) return; m.f.hit = 1; hitAt.value.copy(m.at); hitT.value = 0; const n = m.n; if (n.dot(a.copy(g.vel)) > 0) n.negate(); push(m.at, n, v); X.deflect?.(m.at, n); X.shock(m.at, 2600, 1, COL.gold); A.play('shieldHit', { k: 1.3 }); H.hurt(.5); g.shake = Math.max(g.shake, fast ? .9 : .4); owed += fast ? C.hold : C.hold * .25; if (fast) k.drain(C.drain); turned();
   };
   function push(at, n, v) { const s = g.vel.dot(n); if (s < 0) g.vel.addScaledVector(n, -2 * s); g.vel.setLength(Math.min(v, 5000)); g.pos.copy(at).addScaledVector(n, 90); }

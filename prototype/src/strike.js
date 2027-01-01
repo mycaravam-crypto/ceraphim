@@ -92,7 +92,7 @@ export function createStrike(g, k) { // k: { collide, spin, axes, drain, targets
   // ---------- Let go ----------
   s.go = () => {
     if (!s.focus) return; const list = s.chain; s.cancel(); g.fall = false; g.unlock(); if (!list.length) list.push({ dash: g.pos.clone().addScaledVector(g.fwd, T.dash) }); else { g.net.see('chain', .03 * list.length); s.best = Math.max(s.best, list.length); }
-    s.run = { list, i: -1, blocked: null, left: 1, cuts: 0, passed: 0, cold: false }; for (const x of list) x.unit = x.dash ? T.strikeCost : unit(x); if (!list[0].dash) s.tempoT = 0; else if (g.has('wound') && g.energy > T.woundCost + T.strikeCost) { k.drain(T.woundCost); g.powers.open(g.pos.clone()); } g.net.see('over', .05); g.sel = null; s.glide = 0; if (!list[0].dash) s.free = false; A.play('over'); leg();
+    s.run = { list, walls: g.axiom.walls(list), i: -1, blocked: null, left: 1, cuts: 0, passed: 0, cold: false }; for (const x of list) x.unit = x.dash ? T.strikeCost : unit(x); if (!list[0].dash) s.tempoT = 0; else if (g.has('wound') && g.energy > T.woundCost + T.strikeCost) { k.drain(T.woundCost); g.powers.open(g.pos.clone()); } g.net.see('over', .05); g.sel = null; s.glide = 0; if (!list[0].dash) s.free = false; A.play('over'); leg();
   };
   const over = (x, r) => { const l = (x.f ? x.f.radius : x.e.r) * 1.2 + 300; return g.axiom.on ? Math.max(30, g.axiom.room(r.to, r.dir, l + 200, x.e) - 200) : l; };
   function leg() {

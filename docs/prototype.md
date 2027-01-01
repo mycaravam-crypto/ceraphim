@@ -299,7 +299,8 @@ Code: `axiom.js`, numbers: `T.axiom`. It is a slice to find out whether the rule
 | **Axiom** | **the order of the line is the weapon** | high: force does not help | low: a few large bodies and flat planes |
 
 **The rule.** Corners hang round a heart, planes stand between them. A plane turns the probe away at any speed, and stands only while all
-its corners do. Break a corner and its planes go at once, also for the rest of the same strike. So: a corner first, then what lies behind it.
+its corners do. Break a corner and its planes go at once, also for the rest of the same strike. So: a corner first, then what lies behind it. A line is judged
+once, when you let go, and flown as it was drawn, although the figure keeps turning. Corners it runs into on the way break and count too.
 
 - **Tells.** While planning, a blocked target is red and the reason is named. A new plane flickers until it holds. Corners visibly grow back.
 - **Its strength.** What is left closes a new figure after about 4 seconds, and lost corners return. Inside a closed figure containment rises.
