@@ -48,7 +48,8 @@ export const T = {
   // The Axiom, see axiom.js. proofs: corners of the outer and the inner figure, one pair for each wound the heart takes. m and s
   axiom: { at: 112000, from: 36000, outer: 12500, inner: 6000, heartR: 950, cornerR: 620, proofs: [[6, 0], [8, 4], [12, 6]], spin: .02, // where it stands, how far off you begin; rad/s
     reform: 3.2, fade: 1.2, back: 11, grow: 2.5, restate: 6, advance: 260, leash: 30000,     // until what is left closes again, until a new plane holds, until a lost corner returns and how long it grows; m/s it comes nearer, and how far
-    hold: 18, drain: 12, cage: [5, 9], relief: 40, toll: .96 },                              // containment and energy for running into a plane; containment per second inside one figure, and two; taken off by a wound; speed left after a hit
+    hold: 18, drain: 12, cage: [5, 9], relief: 40, toll: .96,                                // containment and energy for running into a plane; containment per second inside one figure, and two; taken off by a wound; speed left after a hit
+    world: { r: 60000, corner: 2000, hold: 26, pull: 2.2, slip: 15, far: 2 } },              // the Cut: how far out its corners stand and how big they are, how long a plane of yours holds, containment per second meanwhile and when it falls; reach of a strike there, times T.strikeReach
   // The navy, see navy.js. Distances in m, times in s
   halt: 700,                                                    // how far the probe still runs past a big ship that survived its strike
   snapHit: .4, snapWide: .25,                                   // Vector snap: what a right angle on the line adds to the next hit, and to its path

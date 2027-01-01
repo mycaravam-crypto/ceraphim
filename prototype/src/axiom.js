@@ -9,11 +9,13 @@ import { WORLD, SUN, COL, calm } from './config.js';
 import { T } from './rules.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v)), a = V(), b = V(), c = V(), d = V(), q = new THREE.Quaternion();
+// A third part follows the last wound: twelve corners round its world. There it is the player who hangs planes, by the same rule (see the Cut below).
 const P = (1 + Math.sqrt(5)) / 2, signs = [-1, 1];
 const FORMS = { // where the corners stand, by how many there are
   4: [[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]],
   6: [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]],
   8: signs.flatMap(x => signs.flatMap(y => signs.map(z => [x, y, z]))),
+  world: signs.flatMap(x => signs.flatMap(y => [[x, y, 0], [x, 0, y], [0, x, y]])), // four planes through the middle, six corners on each
   12: signs.flatMap(x => signs.flatMap(y => [[0, x, y * P], [x, y * P, 0], [y * P, 0, x]]))
 };
 // The planes round a set of points: every flat side of their hull, as a list of corners in order. One that runs through the heart is left out: there the figure stays open
@@ -32,7 +34,7 @@ export function hull(pts, least) {
 const MAXF = 40, MAXV = MAXF * 9, MAXC = 18;
 export function createAxiom(g, ctx, k) { // k: { hold, drain } from game.js
   const { X, A, H, S } = g, C = T.axiom, root = new THREE.Group(); root.visible = false; ctx.scene.add(root);
-  const N = { on: false, center: V(), home: V(), proof: 0, shells: [], heart: null, corners: [], held: 0, closed: false, turned: 0, broken: 0, restateT: 0, end: 0, told: {} }; let owed = 0;
+  const N = { on: false, center: V(), home: V(), proof: 0, shells: [], heart: null, corners: [], held: 0, closed: false, turned: 0, broken: 0, restateT: 0, end: 0, told: {}, world: false, foils: [], line: [], hung: 0 }; let owed = 0;
   const say = (key, text, kind, sec = 3.4, every = 20) => { if (g.time - (N.told[key] ?? -99) < every) return; N.told[key] = g.time; H.say(text, sec, kind); };
 
   // ---------- The picture: dark slabs, a heart that keeps its wounds, planes of light ----------
@@ -71,15 +73,39 @@ export function createAxiom(g, ctx, k) { // k: { hold, drain } from game.js
   const solid = (s, f) => f.k >= 1 && f.at.every(e => e.alive && !(e.sub > 0) && e.grown >= 1), member = e => e.alive && !(e.sub > 0) && e.grown >= 1;
   function shell(n, R, spin, tag) {
     const s = { R, faces: [], open: true, wait: 0, axis: V(.3, 1, .2).normalize(), spin, turn: new THREE.Quaternion() };
-    s.corners = FORMS[n].map((p, i) => { const e = thing('corner', C.cornerR, `${tag} ${'ABCDEFGHIJKL'[i]}`); e.index = N.corners.length; e.shell = s; e.base = V(...p).normalize(); e.grown = 0; e.back = 0; N.corners.push(e); return e; }); return s;
+    s.corners = FORMS[n].map((p, i) => { const e = thing('corner', C.cornerR, `${tag} ${'ABCDEFGHIJKL'[i]}`); e.index = N.corners.length; e.shell = s; e.wait = 0; e.base = V(...p).normalize(); e.grown = 0; e.back = 0; N.corners.push(e); return e; }); return s;
   }
-  function place() { for (const s of N.shells) for (const e of s.corners) { c.copy(e.pos); e.pos.copy(e.base).applyQuaternion(s.turn).multiplyScalar(s.R * (e.grown < 1 ? .12 + .88 * e.grown * (2 - e.grown) : 1)).add(N.center); } heart.pos.copy(N.center); }
+  function place() { for (const s of N.shells) for (const e of s.corners) { c.copy(e.pos); e.pos.copy(e.base).applyQuaternion(s.turn).multiplyScalar(s.R * (e.grown < 1 ? .12 + .88 * e.grown * (2 - e.grown) : 1)); if (!N.world) e.pos.add(N.center); } heart.pos.copy(N.center); }
   function close(s, k0 = 0) { // the figure the corners that are left make
     const on = s.corners.filter(member), h = hull(on.map(e => e.base.clone().multiplyScalar(s.R)), C.heartR * 1.15), old = new Map(s.faces.map(f => [f.key, f])); s.open = h.open; s.wait = 0;
     s.faces = h.faces.map(l => { const at = l.map(i => on[i]), key = at.map(e => e.index).sort((x, y) => x - y).join(); return old.get(key) || { key, at, k: k0, hit: 0, n: V() }; });
   }
   function state(i) { // the i-th statement of the figure
     N.proof = i; N.corners = []; const [n, m] = C.proofs[i]; N.shells = [shell(n, C.outer, C.spin * (1 + i * .25), 'Corner')]; if (m) N.shells.push(shell(m, C.inner, -C.spin * (1.5 + i * .25), 'Inner corner')); place();
+  }
+
+  // ---------- The Cut ----------
+  // Three corners struck one after another span a plane. If it runs through the world it hangs there, for a while. Two at once, and nothing can hold the world together
+  const W = C.world, tint = { on: 0x4fb0ff, off: 0xff4a2a }, span = l => a.copy(l[1].base).sub(l[0].base).cross(b.copy(l[2].base).sub(l[0].base)).normalize(), off = l => Math.abs(span(l).dot(l[0].base)), through = l => off(l) < .2;
+  N.misses = (chain, i, e) => { if (!N.world || i < 2) return false; const l = chain.slice(0, i).map(x => x.e), m = l.length; if (l.some(x => !x)) return false; return !(m > 2 && through(l.slice(-3))) && !through([l[m - 2], l[m - 1], e]); };
+  function encircle() {
+    N.world = true; N.restateT = 0; N.corners = []; N.foils = []; N.line = []; N.shells = [shell('world', W.r, 0, 'Pole')]; const s = N.shells[0]; s.turn.setFromUnitVectors(s.corners[0].base, a.copy(g.pos).normalize()); for (const e of s.corners) { e.r = W.corner; e.far = W.far; } place();
+    g.P.groundLights(1); A.play('detected'); H.title('The Cut', 'A plane hangs from its corners. Now hang your own', 4.6);
+  }
+  function mark(e, x) { // a corner of the world figure is not broken. It is used
+    if (x?.p === 'slip') return; const run = g.strike.run; if (N.lineOf !== run) { N.lineOf = run; N.line = []; } N.line.push(e); e.lit = 1; for (const f of N.foils) if (f.on.includes(e)) f.left = f.hold; if (x?.p === 'turn') e.sub = T.moleTime * 2; X.flash(e.pos.clone(), 5200, .5, tint.on, 1.6);
+    const l = N.line.slice(-3); if (l.length < 3) return; if (!through(l)) { if (N.misses(N.line.map(e => ({ e })), N.line.length - 1, e)) say('miss', 'That plane misses the world. Go straight on', 'danger', 2.6, 3); return; }
+    const n = span(l).clone().applyQuaternion(e.shell.turn), old = N.foils.find(f => Math.abs(f.n.dot(n)) > .99), hold = W.hold * (l.some(e => e.sub > 0) ? 2 : 1); if (old) { old.left = old.hold = Math.max(old.hold, hold); return; }
+    N.foils.push({ n, on: l, k: 0, left: hold, hold, from: l[0].pos.clone() }); N.hung++; A.play('cut'); g.shake = 1; X.shock(e.pos.clone(), 9000, 1.4, tint.on); if (N.foils.length < 2) { H.title('It hangs', 'Now a second one, across it, before the first lets go', 3.6); return; }
+    N.end = .01; g.end = 'won'; H.title('', '', 0);
+  }
+  function foils(dt) { // the world pulls at what hangs through it
+    for (const e of N.corners) e.lit = Math.max(0, (e.lit || 0) - dt * .7); for (const f of N.foils) { f.k = Math.min(1, f.k + dt / 2.6); f.left -= dt; }
+    const gone = N.foils.filter(f => f.left <= 0); if (gone.length) { N.foils = N.foils.filter(f => f.left > 0); A.play('tetherBreak'); A.play('groan'); k.hold(W.slip); H.say('Your plane let go. Hang it again', 3.2, 'danger'); } N.held = N.foils.length; if (N.held && !g.strike.run) k.hold(W.pull * dt, true);
+  }
+  function show() { // what hangs, and what the line being planned would hang
+    const C2 = g.P.cut; for (let i = 0; i < 2; i++) { const f = N.foils[i]; C2.foil(i, f?.n, f?.from, W.r, f?.k, f ? (f.left > 8 || g.end ? 1 : .45 + .55 * Math.abs(Math.sin(f.left * 4))) * (C2.t > 4 ? Math.max(0, 1 - (C2.t - 4) / 2) : 1) : 0, tint.on); }
+    const l = N.world && g.strike.focus ? g.strike.chain.map(x => x.e).slice(-3) : []; if (l.length < 3 || l.some(e => !e)) return C2.foil(2, null); const d = off(l), n = span(l).clone(); if (n.dot(l[0].base) < 0) n.negate(); C2.foil(2, n.applyQuaternion(l[0].shell.turn), l[0].pos, W.r * Math.sqrt(1 - d * d), 1, .55, d < .2 ? tint.on : tint.off, d < .2 ? 0 : d * W.r);
   }
 
   // ---------- The rule ----------
@@ -104,7 +130,7 @@ export function createAxiom(g, ctx, k) { // k: { hold, drain } from game.js
   // How far the probe can run on from p before a plane, so that it never glides into one the player did not draw a line through
   N.room = (p, way, far, e) => { const m = N.on && meet(p, a1.copy(p).addScaledVector(way, far), e && new Set([e])); return m ? m.t * far : far; };
   N.targets = () => [...N.corners.filter(e => e.alive && e.grown >= 1), ...(heart.alive ? [heart] : [])];
-  N.refuse = (id, x) => x.e !== heart ? '' : id === 'mass' ? 'Force is not what it lacks' : id === 'turn' ? 'It listens to nothing' : '';
+  N.refuse = (id, x) => N.world ? id === 'turn' ? '' : 'Nothing here to use it on' : x.e !== heart ? '' : id === 'mass' ? 'Force is not what it lacks' : id === 'turn' ? 'It listens to nothing' : '';
 
   // ---------- Contact ----------
   const turned = () => { N.turned++; say('rule', N.turned < 2 ? 'It turned you away. Each plane hangs from its corners' : 'A plane. Break one of its corners first', 'danger', 3.6, 6); };
@@ -115,8 +141,8 @@ export function createAxiom(g, ctx, k) { // k: { hold, drain } from game.js
   };
   function push(at, n, v) { const s = g.vel.dot(n); if (s < 0) g.vel.addScaledVector(n, -2 * s); g.vel.setLength(Math.min(v, 5000)); g.pos.copy(at).addScaledVector(n, 90); }
   function hit(e, at, x) {
-    const way = c.copy(g.vel).normalize().clone(); e.imp = 1.2; g.stats.rams++; g.stats.topHit = Math.max(g.stats.topHit, g.vel.length()); g.vel.multiplyScalar(C.toll); H.hit('ram'); X.pierce(at, way, e === heart ? 8 : 4); A.play('crack', { k: e === heart ? 1 : .5 }); g.shake = 1; if (!calm) { g.slow = e === heart ? .2 : .07; g.slowK = e === heart ? .05 : .1; }
-    if (e === heart) return wound(at, way); const o = x?.e === e && x.p === 'mass' ? mate(e) : null; crack(e, way);
+    const way = c.copy(g.vel).normalize().clone(); e.imp = 1.2; g.stats.rams++; g.stats.topHit = Math.max(g.stats.topHit, g.vel.length()); if (!N.world) g.vel.multiplyScalar(C.toll); H.hit('ram'); X.pierce(at, way, e === heart ? 8 : 4); A.play('crack', { k: e === heart ? 1 : .5 }); g.shake = 1; if (!calm) { g.slow = e === heart ? .2 : .07; g.slowK = e === heart ? .05 : .1; }
+    if (e === heart) return wound(at, way); if (N.world) return mark(e, x); const o = x?.e === e && x.p === 'mass' ? mate(e) : null; crack(e, way);
     if (o) { const w = c.copy(o.pos).sub(e.pos).normalize().clone(); X.pierce(o.pos.clone(), w, 5); crack(o, w); say('two', 'One corner thrown into the next', 'good', 2.4, 4); }
   }
   function crack(e, way) { // a corner goes, and every plane that hung from it with it
@@ -129,42 +155,43 @@ export function createAxiom(g, ctx, k) { // k: { hold, drain } from game.js
     heart.wounds.push(1); heart.hp = heart.max - heart.wounds.length; heartM.uniforms.hurt.value = heart.wounds.length / heart.max; A.play('bigRam', { k: 1.3 }); A.play('groan'); X.explosion(at.clone().addScaledVector(way, size * 2), 7, { ring: true, debris: true }); X.shock(heart.pos.clone(), C.outer, 1.6, COL.ember); g.post.flash(calm ? .1 : .3); g.energy = T.energy; g.starved = false; g.contain = Math.max(0, g.contain - C.relief); owed = 0;
     for (const s of N.shells) { s.faces = []; s.open = true; }
     if (heart.hp > 0) { N.restateT = C.restate; H.title(['The figure fails', 'It fails again'][i], ['It will state itself again, with more corners. Get clear', 'One proof left. Get clear'][i], 3.6); A.play('anchorDown'); return; }
-    heart.alive = false; N.end = .01; g.end = 'won'; H.title('', '', 0);
+    heart.alive = false; N.fallT = .01; H.title('The heart is broken', 'Its world is still there', 4);
   }
 
   // ---------- Time ----------
   N.begin = () => {
     N.on = true; g.stage = 2; g.decoded = true; g.fall = false; S.root.visible = false; for (const e of [...S.all, ...S.ships]) e.alive = false; g.F.reset(); g.navy.clear(); g.net.act = {}; g.net.used = []; g.P.shield.set(0); g.P.shield.visible = false; g.link();
-    N.home.copy(WORLD.start).setLength(C.at); N.center.copy(N.home); N.told = {}; Object.assign(N, { held: 0, closed: false, turned: 0, broken: 0, restateT: 0, end: 0 }); owed = 0; Object.assign(heart, { alive: true, hp: C.proofs.length, max: C.proofs.length, imp: 0, sub: 0 }); heart.wounds.length = 0; heartM.uniforms.hurt.value = 0; ways.forEach(w => { w.w = 0; }); hitT.value = 9;
+    N.home.copy(WORLD.start).setLength(C.at); N.center.copy(N.home); N.told = {}; Object.assign(N, { held: 0, closed: false, turned: 0, broken: 0, restateT: 0, end: 0, world: false, foils: [], line: [], lineOf: null, hung: 0, fallT: 0, gone: false }); owed = 0; Object.assign(heart, { alive: true, hp: C.proofs.length, max: C.proofs.length, imp: 0, sub: 0 }); heart.wounds.length = 0; heartM.uniforms.hurt.value = 0; ways.forEach(w => { w.w = 0; }); hitT.value = 9;
     state(0); for (const e of N.corners) e.grown = 1; place(); for (const s of N.shells) close(s, 1);
     g.pos.copy(N.home).setLength(C.at + C.from).add(a.set(6000, 2500, 0)); g.old.copy(g.pos); g.quat.setFromRotationMatrix(new THREE.Matrix4().lookAt(g.pos, N.center, a.set(0, 1, 0))); g.vel.copy(N.center).sub(g.pos).setLength(900); root.visible = true; H.title('The Axiom', 'No fleet. No guns. It does not think you can exist', 4.6); draw(0);
   };
-  N.leave = () => { N.on = false; root.visible = false; S.root.visible = true; };
+  N.lead = () => heart.alive ? heart : null;
+  N.leave = () => { N.on = N.world = false; N.foils = []; root.visible = false; S.root.visible = true; };
   N.inside = () => N.shells.filter(s => !s.open && s.faces.length && s.faces.every(f => { if (!solid(s, f)) return false; const o = f.at[0].pos; a.copy(f.at[1].pos).sub(o).cross(b.copy(f.at[2].pos).sub(o)); return a.dot(b.copy(g.pos).sub(o)) * a.dot(c.copy(N.center).sub(o)) > 0; })).length;
   N.update = dt => {
     if (owed && !g.strike.run && !g.strike.wake) { k.hold(owed); owed = 0; } heart.imp -= dt; const well = g.powers.wells.some(w => w.p.distanceTo(N.center) < C.outer + T.wellR); // a well holds the corners where they are: nothing closes, nothing grows
-    for (const o of wounds) o.w += dt;
+    for (const o of wounds) o.w += dt; if (N.fallT && !N.world) { N.fallT += dt; fall(N.fallT); if (N.fallT > 6) encircle(); else { place(); N.held = 0; return; } }
     if (N.restateT > 0 && !g.end) { if ((N.restateT -= dt) <= 0) { state(heart.wounds.length); A.play('detected'); H.title(['', 'Second proof', 'Last proof'][N.proof], `${C.proofs[N.proof][0]} corners, and ${C.proofs[N.proof][1]} within`, 3.4); } }
-    if (!g.end) { a.copy(g.pos).sub(N.center); const l = a.length(); if (!well && l > C.outer * 1.2 && N.center.distanceTo(N.home) < C.leash) N.center.addScaledVector(a, C.advance * dt / l); else if (N.center.distanceTo(N.home) >= C.leash) N.center.lerp(N.home, .02 * dt); } // it comes to close round you
+    if (!g.end && !N.world) { a.copy(g.pos).sub(N.center); const l = a.length(); if (!well && l > C.outer * 1.2 && N.center.distanceTo(N.home) < C.leash) N.center.addScaledVector(a, C.advance * dt / l); else if (N.center.distanceTo(N.home) >= C.leash) N.center.lerp(N.home, .02 * dt); } // it comes to close round you
     for (const s of N.shells) {
       if (!well) s.turn.premultiply(q.setFromAxisAngle(s.axis, s.spin * dt)); let fresh = false;
       for (const e of s.corners) { e.imp -= dt; if (e.sub > 0) { if (e.was !== 1) { e.was = 1; s.faces = s.faces.filter(f => !f.at.includes(e)); s.open = true; s.wait = C.reform; } if ((e.sub -= dt) <= 0) { e.was = 0; fresh = true; } continue; }
         if (well || N.restateT > 0 || g.end) continue; if (!e.alive) { if ((e.back -= dt) <= 0) { e.alive = true; e.grown = 0; } } else if (e.grown < 1 && (e.grown = Math.min(1, e.grown + dt / C.grow)) >= 1) fresh = true; }
-      if (fresh && s.corners.every(e => !e.alive || e.grown >= 1)) { if (!s.wait) close(s); } if (s.wait > 0 && !well && N.restateT <= 0 && (s.wait -= dt) <= 0) close(s); if (!well) for (const f of s.faces) f.k = Math.min(1, f.k + dt / C.fade);
+      if (N.world) continue; if (fresh && s.corners.every(e => !e.alive || e.grown >= 1)) { if (!s.wait) close(s); } if (s.wait > 0 && !well && N.restateT <= 0 && (s.wait -= dt) <= 0) close(s); if (!well) for (const f of s.faces) f.k = Math.min(1, f.k + dt / C.fade);
     }
-    place(); const n = g.end ? 0 : N.inside(); if (n && !N.held) { say('shut', 'It has closed around you. Break a corner to open it', 'danger', 3.4, 5); A.play('tether'); } N.held = n; if (n && !g.strike.run) k.hold(C.cage[n - 1] * dt, true);
+    place(); if (N.world) { if (!g.end) foils(dt); return; } const n = g.end ? 0 : N.inside(); if (n && !N.held) { say('shut', 'It has closed around you. Break a corner to open it', 'danger', 3.4, 5); A.play('tether'); } N.held = n; if (n && !g.strike.run) k.hold(C.cage[n - 1] * dt, true);
   };
-  // The end: the corners let go one after another, the heart last
-  N.finale = (dt, t) => { N.end += dt; for (const s of N.shells) s.faces = []; N.corners.forEach((e, i) => { if (e.alive && t > .8 + i * .16) { e.alive = false; X.explosion(e.pos.clone(), 5, { ring: true, debris: true }); A.play('explode', { k: 1.2, dist: e.pos.distanceTo(g.pos) }); } }); if (!N.gone && t > 4.4) { N.gone = true; X.explosion(heart.pos.clone(), 16, { ring: true, debris: true }); X.shock(heart.pos.clone(), 16000, 2.4, COL.gold); A.play('anchorDown', { k: 1.4 }); g.post.flash(calm ? .1 : .4); } if (t < 4.4) N.gone = false; };
+  // The last wound: the corners let go one after another, the heart last
+  const fall = t => { for (const s of N.shells) s.faces = []; N.corners.forEach((e, i) => { if (e.alive && t > .8 + i * .16) { e.alive = false; X.explosion(e.pos.clone(), 5, { ring: true, debris: true }); A.play('explode', { k: 1.2, dist: e.pos.distanceTo(g.pos) }); } }); if (!N.gone && t > 4.4) { N.gone = true; X.explosion(heart.pos.clone(), 16, { ring: true, debris: true }); X.shock(heart.pos.clone(), 16000, 2.4, COL.gold); A.play('anchorDown', { k: 1.4 }); g.post.flash(calm ? .1 : .4); } };
   function draw(t) {
-    heartMesh.visible = N.end ? !N.gone || !g.end : true; heartMesh.position.copy(heart.pos); heartMesh.scale.setScalar(C.heartR); heartMesh.quaternion.setFromAxisAngle(a.set(.2, 1, .1).normalize(), t * .05); heartM.uniforms.t.value = planeM.uniforms.t.value = t;
-    meshes.forEach((m, i) => { const e = N.corners[i]; m.visible = !!e?.alive && e.grown > 0; if (!m.visible) return; m.position.copy(e.pos); m.quaternion.setFromUnitVectors(a.set(0, 1, 0), b.copy(e.pos).sub(N.center).normalize()); const z = C.cornerR * (.25 + .75 * e.grown); m.scale.set(z * .42, z * 1.5, z * .42); m.material.uniforms.k.value = .3 + .7 * e.grown; m.material.uniforms.mine.value = e.sub > 0 ? 1 : 0; });
+    heartMesh.visible = !N.gone; heartMesh.position.copy(heart.pos); heartMesh.scale.setScalar(C.heartR); heartMesh.quaternion.setFromAxisAngle(a.set(.2, 1, .1).normalize(), t * .05); heartM.uniforms.t.value = planeM.uniforms.t.value = t;
+    meshes.forEach((m, i) => { const e = N.corners[i]; m.visible = !!e?.alive && e.grown > 0 && !(g.P.cut.t > 3); if (!m.visible) return; m.position.copy(e.pos); m.quaternion.setFromUnitVectors(a.set(0, 1, 0), b.copy(e.pos).sub(N.world ? c.set(0, 0, 0) : N.center).normalize()); const z = e.r * (.25 + .75 * e.grown); m.scale.set(z * .42, z * 1.5, z * .42); m.material.uniforms.k.value = .3 + .7 * e.grown; m.material.uniforms.mine.value = N.world ? Math.max(e.lit || 0, ...N.foils.filter(f => f.on.includes(e)).map(f => f.left > 8 ? 1 : Math.abs(Math.sin(f.left * 4)))) : e.sub > 0 ? 1 : 0; }); show();
     let i = 0; for (const s of N.shells) for (const f of s.faces) { // a fan from the middle, so that every point knows how far its edge is
       f.hit = Math.max(0, f.hit - .016); a.set(0, 0, 0); for (const e of f.at) a.add(e.pos); a.divideScalar(f.at.length);
       for (let j = 0; j < f.at.length && i < MAXV - 2; j++) { const u = f.at[j].pos, w = f.at[(j + 1) % f.at.length].pos; b.copy(w).sub(u).normalize(); c.copy(a).sub(u); const h = c.addScaledVector(b, -c.dot(b)).length(); for (const [p, x] of [[a, h], [u, 0], [w, 0]]) { pos.setXYZ(i, p.x, p.y, p.z); edge.setXY(i, x, 0); lit.setXY(i++, f.k, f.hit); } } }
     geo.setDrawRange(0, i); planes.visible = i > 0; for (const x of [pos, edge, lit]) x.needsUpdate = true;
   }
   N.draw = (dt, t) => { if (!N.on) return; hitT.value += dt; draw(t); };
-  N.objective = () => N.restateT > 0 ? ['Get clear', 'It is stating itself again'] : N.held ? ['Break a corner to get out', 'It has closed around you'] : ['Strike through the heart', N.broken || N.turned ? N.shells.length > 1 ? 'Outer corner, inner corner, heart' : 'A corner first, then the heart, in one line' : g.I.touch ? 'Hold Strike, sweep, let go' : 'Hold left mouse, sweep, let go'];
+  N.objective = () => N.world ? N.foils.length ? ['Hang a second plane across it', `The first lets go in ${Math.max(0, Math.ceil(N.foils[0].left))} s`] : ['Hang a plane through the world', 'Three corners in a straight line'] : N.fallT ? ['The heart is broken', 'Its world is still there'] : N.restateT > 0 ? ['Get clear', 'It is stating itself again'] : N.held ? ['Break a corner to get out', 'It has closed around you'] : ['Strike through the heart', N.broken || N.turned ? N.shells.length > 1 ? 'Outer corner, inner corner, heart' : 'A corner first, then the heart, in one line' : g.I.touch ? 'Hold Strike, sweep, let go' : 'Hold left mouse, sweep, let go'];
   return N;
 }

@@ -76,7 +76,7 @@ export function createGame(ctx, m) { // m: { P, S, F, X, post, A, H, I }
   // What to go for next, for the HUD: the goal, or the relay that feeds it. Keeps to its choice until another is clearly nearer
   let led = null;
   g.lead = () => {
-    if (axiom.on) return axiom.heart;
+    if (axiom.on) return axiom.lead();
     const t = g.goal(); if (g.stage !== 2 || !t) return led = t; if (!led?.alive || led.type !== 'anchor' || t.pos.distanceTo(g.pos) < led.pos.distanceTo(g.pos) * .75 || g.sel === t) led = t;
     return led.linked && led.linkFrom?.alive ? led.linkFrom : led;
   };

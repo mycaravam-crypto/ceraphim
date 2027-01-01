@@ -38,7 +38,7 @@ export function createStrike(g, k) { // k: { collide, spin, axes, drain, targets
   // why: the same in words, for the player
   let why = ''; const no = (state, text) => { why = text; return state; }, num = v => v.toLocaleString('en-US');
   function judge(x, p, q, v, i) {
-    why = ''; if (g.axiom.stops(s.chain, i, p, q)) return no('stop', 'A plane is in the way'); if (s.wall(p, q, x)) return no('stop', 'Shield wall. Come at it from behind');
+    why = ''; if (g.axiom.misses(s.chain, i, x.e)) return no('cost', 'This plane misses the world'); if (g.axiom.stops(s.chain, i, p, q)) return no('stop', 'A plane is in the way'); if (s.wall(p, q, x)) return no('stop', 'Shield wall. Come at it from behind');
     if (g.shieldUp() && !g.inside && !g.breached && crosses(p, q, WORLD.shieldR) && v < g.breach()) return no('stop', `The planet's shield breaks at ${num(g.breach())} m/s`);
     if (x.e?.type === 'tap' && !g.ig.canPrepare(x.e) && v < T.aegisBreak) return no('stop', 'Unread shaft. Scan it first');
     if (x.e?.type === 'tap' && v < (g.aegis() ? T.aegisBreak : T.tap)) return no('stop', g.aegis() ? `The Aegis holds below ${num(T.aegisBreak)} m/s` : `Too slow. The shaft needs ${num(T.tap)} m/s`);
@@ -67,7 +67,7 @@ export function createStrike(g, k) { // k: { collide, spin, axes, drain, targets
   };
   // Everything in reach that is not on the line yet, for the HUD to mark: cb(position, state)
   s.offer = cb => {
-    if (g.axiom.on) { const n = s.chain.length, p = n ? s.chain[n - 1].e.pos : g.pos; for (const e of g.axiom.targets()) if (!s.chain.some(o => o.e === e)) cb(e.pos, g.axiom.stops(s.chain, n, p, e.pos) ? 'stop' : ''); return; }
+    if (g.axiom.on) { const n = s.chain.length, p = n ? s.chain[n - 1].e.pos : g.pos; for (const e of g.axiom.targets()) if (!s.chain.some(o => o.e === e) && !crosses(p, e.pos, WORLD.planetR + 1200)) cb(e.pos, g.axiom.stops(s.chain, n, p, e.pos) || g.axiom.misses(s.chain, n, e) ? 'stop' : ''); return; }
     const last = s.chain[s.chain.length - 1], p = last ? at(last, V()) : g.pos;
     for (const f of F.formations) if (f.alive > 2 && !(f.subverted > 0) && f.center.distanceTo(g.pos) < T.strikeReach && !s.chain.some(o => o.f === f) && !crosses(p, f.center, WORLD.planetR + 1200)) cb(f.center, s.wall(p, f.center) ? 'stop' : f.kind === 'sapper' ? 'cost' : '');
     for (const e of g.S.ships) if (g.navy.up(e) && e.pos.distanceTo(g.pos) < T.strikeReach * .5 && !s.chain.some(o => o.e === e) && !crosses(p, e.pos, WORLD.planetR + 1200)) cb(e.pos, '');
@@ -79,7 +79,7 @@ export function createStrike(g, k) { // k: { collide, spin, axes, drain, targets
       if (s.chain.some(o => o.f ? o.f === x.f : o.e === x.e)) return; if (x.e?.type === 'tap' ? c.copy(from).sub(p).dot(p) < 0 : crosses(from, p, WORLD.planetR + 1200)) return; m = rank; best = x;
     };
     for (const f of F.formations) if (f.alive > 2 && !(f.subverted > 0)) test({ f }, f.center, f.radius, T.strikeReach, 1);
-    for (const e of k.targets()) if (e.type !== 'tap' || g.ig.phase === 'ready' && e.alive) test({ e }, e.pos, e.r, T.strikeReach * (e.ship ? 1 : 1.4), e.type === 'warden' ? .8 : 1);
+    for (const e of k.targets()) if (e.type !== 'tap' || g.ig.phase === 'ready' && e.alive) test({ e }, e.pos, e.r, T.strikeReach * (e.far || (e.ship ? 1 : 1.4)), e.type === 'warden' ? .8 : 1);
     return best;
   }
   function plan() { // the line as the HUD draws it

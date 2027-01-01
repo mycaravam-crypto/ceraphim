@@ -234,7 +234,7 @@ Different planets should favour different methods. Composition, atmosphere, rota
 
 The long-term endgame may allow the probe to combine deletion mechanisms. Treat combinations as exceptional, expensive strategic options with their own setup and consequences, not as a routine damage multiplier.
 
-**Vertical-slice rule:** implement one complete planetary deletion method end to end. Design the data and encounter interfaces so further methods can be added without building a generic weapon framework prematurely. The other methods remain design targets until the core loop proves itself.
+**Vertical-slice rule:** implement one complete planetary deletion method end to end. Design the data and encounter interfaces so further methods can be added without building a generic weapon framework prematurely. Core Ignition is that method. The Dual Vector Foil follows it in the Axiom trial, because there the setup is the civilization's own rule turned against it. The other methods remain design targets until the core loop proves itself.
 
 ## 7. Progression: the weapon evolves, not the silhouette
 

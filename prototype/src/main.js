@@ -72,7 +72,7 @@ async function boot() {
   let cine = null; const c1 = V(), c2 = V(), c3 = V(), c4 = V(), cq = new THREE.Quaternion(), UP = V(0, 1, 0);
   function begin(won) {
     cine = { won, t: 0, t0: 0, done: {} }; g.ig.leave(); show('cine'); H.cine(''); for (let i = 0; i < 6; i++) X.beam('t' + i, null); X.beam('lance', null); for (const c of g.clouds) X.cloud(c.id, null); X.mine.clear();
-    if (!won) { A.play('contained'); return; } if (g.world === 'axiom') { g.strike.abort(); cine.look = g.pos.clone().sub(g.axiom.center).setLength(1); return; }
+    if (!won) { A.play('contained'); return; } if (g.world === 'axiom') { g.strike.abort(); post.flash(calm ? .1 : .25); return; }
     // The breakup is already running; the finale takes over its clock
     cine.exit = g.entry.clone(); cine.side = c1.crossVectors(cine.exit, Math.abs(cine.exit.y) > .9 ? c2.set(1, 0, 0) : UP).normalize().clone(); cine.t = cine.t0 = P.breakupT; P.rate = 1; post.dim = 0; post.flash(calm ? .3 : .7); X.reset(); X.foe.clear(); probe.setChase(true);
     for (const f of F.formations) F.order(f, 'scatter', {});
@@ -80,9 +80,11 @@ async function boot() {
   const once = (k, at, fn) => { if (cine.t >= at && !cine.done[k]) { cine.done[k] = 1; fn(); } };
   function direct(dt) {
     const c = cine; c.t += dt; const t = c.t;
-    if (c.won && g.world === 'axiom') { // the figure lets go of its corners, one by one, and then of itself
-      g.axiom.finale(dt, t); const m = g.axiom.center, far = W < Hh ? 36000 : 27000, an = t * .05; probe.setChase(true); camera.up.copy(UP); c1.copy(c.look).applyAxisAngle(UP, an + .5); c1.y += .25; camera.position.copy(m).addScaledVector(c1.normalize(), far); camera.lookAt(m); camera.fov = 58; g.pos.copy(camera.position).addScaledVector(c1, -30).addScaledVector(c2.crossVectors(UP, c1).normalize(), W < Hh ? 3 : 7).addScaledVector(UP, -5); g.vel.set(0, 0, 0);
-      once('w', 6, () => H.cine('It was not true')); if (t > 10 && !c.held) finish(); return;
+    if (c.won && g.world === 'axiom') { // no fire: two lines meet on the far side, the world slips along them, and comes apart in four
+      const x = g.axiom, [f1, f2] = x.foils; if (!c.look) { c.look = c1.crossVectors(f1.n, f2.n).normalize().clone(); if (c.look.dot(SUN) < 0) c.look.negate(); c.side = c1.copy(f1.n).add(f2.n).normalize().clone(); if (c.side.dot(SUN) < 0) c.side.negate(); P.cut.sever(f1.n, f2.n); A.play('cut'); }
+      for (const f of x.foils) f.k = Math.min(1, f.k + dt / 2.6); once('s1', 4, () => A.play('cut')); once('s2', 6.2, () => A.play('groan')); once('p', 8.5, () => A.play('anchorDown')); probe.setChase(true); const far = WORLD.planetR * (W < Hh ? 5.4 : 3.9) * (1 + .22 * ease(clamp((t - 7) / 16, 0, 1)));
+      camera.up.copy(UP); if (Math.abs(c.look.y) > .8) camera.up.copy(f1.n); c1.copy(c.look).addScaledVector(c.side, .62 - t * .012).normalize(); camera.position.copy(c1).multiplyScalar(far); camera.lookAt(0, 0, 0); camera.fov = 52; camera.updateMatrixWorld(); c3.set(1, 0, 0).applyQuaternion(camera.quaternion); c4.set(0, 1, 0).applyQuaternion(camera.quaternion);
+      g.pos.copy(camera.position).addScaledVector(c1, -26).addScaledVector(c3, W < Hh ? 2.5 : 8).addScaledVector(c4, W < Hh ? -8 : -5.5); g.vel.set(0, 0, 0); once('w', 11, () => H.cine('Everything it stated was true')); once('w2', 15.5, () => H.cine('So was this')); once('w3', 20, () => H.cine(null)); if (t > 23 && !c.held) finish(); return;
     }
     if (!c.won) { // held: the whole lattice closes, and the light goes out
       g.vel.multiplyScalar(Math.exp(-2 * dt)); g.pos.addScaledVector(g.vel, dt); post.dim = clamp((t - 2.6) / 1.6, 0, .92); X.foe.clear();
@@ -103,7 +105,7 @@ async function boot() {
   function finish() {
     const won = cine.won, s = g.stats, x = g.axiom;
     if (g.world === 'axiom') { // a trial: it neither pays points nor changes what Hespera knows
-      H.cine(null); post.dim = won ? .35 : .85; cine.held = true; H.results({ won, title: won ? 'The Axiom is gone' : 'Contained', text: won ? 'Nothing it stated was strong enough. It only had to be taken in the right order.' : 'The figure closed and did not open again.', rows: [['Time', mm(g.time)], ['Wounds in the heart', `${x.heart.wounds.length} of ${x.heart.max}`], ['Corners broken', String(x.broken)], ['Turned away', String(x.turned)]], more: [['Longest strike', String(g.strike.best)], ['Top speed', `${Math.round(s.topV).toLocaleString('en-US')} m/s`]], next: 'Again' });
+      H.cine(null); post.dim = won ? .35 : .85; cine.held = true; H.results({ won, title: won ? 'The Axiom is cut' : 'Contained', text: won ? 'It showed you what a plane hangs from. You hung two of your own.' : 'The figure closed and did not open again.', rows: [['Time', mm(g.time)], ['Wounds in the heart', `${x.heart.wounds.length} of ${x.heart.max}`], ['Corners broken', String(x.broken)], ['Planes hung', String(x.hung)]], more: [['Longest strike', String(g.strike.best)], ['Turned away', String(x.turned)], ['Top speed', `${Math.round(s.topV).toLocaleString('en-US')} m/s`]], next: 'Again' });
       H.points(g.save.points); show('end'); return;
     }
     const hit = tnt(s.topHit), used = [...new Set(g.net.used)], n = v => Math.round(v).toLocaleString('en-US'); post.dim = won ? .35 : .85; H.cine(null); g.finish(won); cine.held = true;
@@ -200,7 +202,7 @@ async function boot() {
     get s() { return { state, stage: g.stage, time: g.time, energy: g.energy, contain: g.contain, anchors: g.anchorsUp(), relays: g.relaysUp(), citadel: S.citadel.alive, ships: F.aliveCount, killed: g.stats.ships, rams: g.stats.rams, best: g.stats.bestPass, topV: g.stats.topV, missed: g.stats.missed, tethers: g.tethers, tracked: g.trackedNow, inside: g.inside, v: g.vel.length(), pos: g.pos.toArray(), act: Object.keys(g.net.act), used: g.net.used, points: g.save.points, end: g.end, level: g.save.level, pain: g.pain, strikes: g.strike.best, focus: g.strike.focus, run: !!g.strike.run, wake: !!g.strike.wake, lance: g.lance, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; },
     aim(p) { g.quat.setFromRotationMatrix(new THREE.Matrix4().lookAt(g.pos, p, UP)); I.dx = I.dy = 0; }, look(x, y) { I.dx -= x; I.dy += y; } };
 
-  layout(); g.reset(); H.title('', '', 0); state = 'intro'; view(0, 0); camera.updateProjectionMatrix(); camera.updateMatrixWorld(); step(.016); g.ig.warm(); renderer.compile(scene, camera); post.render(.016); g.ig.cool();
+  layout(); g.reset(); H.title('', '', 0); state = 'intro'; view(0, 0); camera.updateProjectionMatrix(); camera.updateMatrixWorld(); step(.016); g.ig.warm(); P.cut.warm(true); renderer.compile(scene, camera); P.cut.warm(false); post.render(.016); g.ig.cool();
   H.show('intro'); H.ready(g.save.level > 1 ? `Continue, threat level ${g.save.level}` : 'Begin approach'); requestAnimationFrame(frame);
 }
 boot().catch(e => {

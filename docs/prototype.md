@@ -10,6 +10,7 @@ tuning and findings.
 - [The Compact](#the-compact): ships, network, counters, nerve, survival, emergency
 - [Core Ignition](#core-ignition)
 - [Trial: the Axiom](#trial-the-axiom)
+- [The Cut](#the-cut)
 - [What the player is told](#what-the-player-is-told)
 - [Findings for the full game](#findings-for-the-full-game)
 - [Testing](#testing)
@@ -303,7 +304,8 @@ its corners do. Break a corner and its planes go at once, also for the rest of t
 - **Tells.** While planning, a blocked target is red and the reason is named. A new plane flickers until it holds. Corners visibly grow back.
 - **Its strength.** What is left closes a new figure after about 4 seconds, and lost corners return. Inside a closed figure containment rises.
 - **Its weakness.** It has no weapon, and every plane depends on things you can break, from outside or from inside.
-- **Escalation.** Three wounds in the heart end it. After each it restates itself: 6 corners; 8 with 4 within; 12 with 6 within.
+- **Escalation.** The heart takes three wounds. After each of the first two it restates itself: 6 corners; 8 with 4 within; 12 with 6 within.
+- **The end.** After the third, its world is open to [the Cut](#the-cut).
 
 | Power | Here |
 |---|---|
@@ -312,7 +314,27 @@ its corners do. Break a corner and its planes go at once, also for the rest of t
 | Well | while it lasts, nothing closes and nothing grows back |
 | Turn | the corner stands but holds no plane for 20 seconds |
 
-All four powers are available in the trial. Known gaps: no person has played it, it has no voice of its own, and the world behind it is only scenery.
+All four powers are available in the trial. Known gaps: it has no voice of its own, and its world is Hespera's planet without the defenses.
+
+## The Cut
+
+The second planetary deletion method, the guideline's *Dual Vector Foil*. Code: `axiom.js` for the rule, `cut.js` for the picture, numbers: `T.axiom.world`.
+It turns the Axiom's rule round: until now planes hung from its corners, now you hang your own.
+
+| Of every method | Here |
+|---|---|
+| Prerequisite | the heart of the Axiom is broken |
+| Setup | twelve corners stand round the world. Three struck in one straight line hang a plane through it |
+| Tell | while planning, the plane is shown: blue runs through the world, red misses it. Every corner of a bent line leads to red |
+| Counterplay | the world pulls: containment rises while a plane hangs, and after 26 seconds it lets go. Striking one of its corners renews it, Turn on a corner doubles the time |
+| Point of no return | a second plane across the first while that one holds |
+| Consequence | no fire. The world slips a little along both planes, then drifts apart in four pieces with smooth faces |
+| Trade-off | needs no defense of a seed and no escape, but alignment: a bent line costs its energy for nothing |
+
+Five corners in one strike hang both planes at once. The corners are those of a cuboctahedron, where going straight on always leads round the middle
+of the world and turning never does, so the player needs no geometry, only a straight sweep.
+
+With Core Ignition there are now two methods. They share nothing but the rule that the planet object draws its own end, so there is still no framework.
 
 ## What the player is told
 
@@ -375,7 +397,7 @@ All four powers are available in the trial. Known gaps: no person has played it,
 | `counters` | power counters: earned, announced, never a full stop, and each opening is real |
 | `guide` | the opening with and without input, the marked target, the button that lights up, the reason for every stopped line, ways into the tree and back |
 | `navy` | crippled from the side, raked along the line, order of the explosions, open order, joint and broken salvoes, withdrawal, carrier escort, lasting damage, stages of a carrier, pulse on damaged ships, returned rounds, lance lock |
-| `axiom` | planes, corners, the closed figure, all four powers, that the plan shown is what happens, that reading it wins and rushing it loses, and that Hespera is untouched afterwards |
+| `axiom` | planes, corners, the closed figure, all four powers, every straight line of the Cut and that bent ones miss, that the plan shown is what happens, that reading it wins and rushing it loses, and that Hespera is untouched afterwards |
 | `survival` | shared contact, reports, survival plans, carriers, emergency levels, radio, the price of plating. Fixed dice, same result every time |
 
 On 31 December 2026 all of them passed. The planning pilots won in 2.7 to 4.3 minutes; naive was still flying when its run was stopped. Pilots aim much faster
@@ -390,7 +412,7 @@ In the browser console, `game.s` returns the current state.
 
 **Never tested:** a person playing, a real phone or graphics card, sound, and threat levels above 2. Difficulty is therefore a guess.
 
-**Missing from the guideline:** other worlds and doctrines, the other nine deletion methods.
+**Missing from the guideline:** other worlds and doctrines, the other eight deletion methods.
 
 **Simplified against the [architecture](architecture.md):** one simulation tier for all ships, no power or logistics layer in the defense
 network, one evolution currency instead of three, and relays, carriers and Citadel that always reach each other.
