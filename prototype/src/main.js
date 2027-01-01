@@ -203,7 +203,7 @@ async function boot() {
     get s() { return { state, stage: g.stage, time: g.time, energy: g.energy, contain: g.contain, anchors: g.anchorsUp(), relays: g.relaysUp(), citadel: S.citadel.alive, ships: F.aliveCount, killed: g.stats.ships, rams: g.stats.rams, best: g.stats.bestPass, topV: g.stats.topV, missed: g.stats.missed, tethers: g.tethers, tracked: g.trackedNow, inside: g.inside, v: g.vel.length(), pos: g.pos.toArray(), act: Object.keys(g.net.act), used: g.net.used, points: g.save.points, end: g.end, level: g.save.level, pain: g.pain, strikes: g.strike.best, focus: g.strike.focus, run: !!g.strike.run, wake: !!g.strike.wake, lance: g.lance, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; },
     aim(p) { g.quat.setFromRotationMatrix(new THREE.Matrix4().lookAt(g.pos, p, UP)); I.dx = I.dy = 0; }, look(x, y) { I.dx -= x; I.dy += y; } };
 
-  layout(); g.reset(); H.title('', '', 0); state = 'intro'; view(0, 0); camera.updateProjectionMatrix(); camera.updateMatrixWorld(); step(.016); g.ig.warm(); P.cut.warm(true); P.flat.warm(true); renderer.compile(scene, camera); P.cut.warm(false); P.flat.warm(false); post.render(.016); g.ig.cool();
+  layout(); g.reset(); H.title('', '', 0); state = 'intro'; view(0, 0); camera.updateProjectionMatrix(); camera.updateMatrixWorld(); step(.016); g.ig.warm(); P.cut.warm(true); P.flat.warm(true); renderer.compile(scene, camera); P.cut.warm(false); P.flat.warm(false); P.warm(true); post.render(.016); P.warm(false); g.ig.cool();
   H.show('intro'); H.ready(g.save.level > 1 ? `Continue, threat level ${g.save.level}` : 'Begin approach'); requestAnimationFrame(frame);
 }
 boot().catch(e => {

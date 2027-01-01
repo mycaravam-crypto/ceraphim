@@ -135,7 +135,12 @@ export function createPlanet(ctx) {
   const HOT = 'float sq(float x){return x*x;}vec3 hot(float h){h=max(h,0.);return vec3(2.6*h,.95*h*h,.34*h*h*h*h)*(.35+h);}';
   // d: direction on the unbroken planet, n: current world normal, e: to the viewer.
   // Tiles are projected along the main axis of d with explicit gradients; the second axis is only read near a seam.
+  // CALM: a build for the whole planet before anything burns. bt is a constant there, so the compiler drops the breakup.
+  // Cloud light and sun glint are only worked out where they show. Keep textureCube out of such branches: it needs its neighbours.
   const SURF = `uniform samplerCube surf,aux;uniform sampler2D det,rel;uniform vec3 sun,ed,xd;uniform float t,bt,panic,day,front;uniform vec4 scars[8],bolt[7];uniform float heat[8];${HOT}
+  #ifdef CALM
+  #define bt (-1.)
+  #endif
   float ang(vec3 a,vec3 b){return acos(clamp(dot(a,b),-1.,1.));}
   int k1,k2;float kb;vec3 dX,dY;
   void axes(vec3 d){dX=dFdx(d);dY=dFdy(d);vec3 a=abs(d);k1=a.x>a.y?(a.x>a.z?0:2):(a.y>a.z?1:2);a[k1]=-1.;k2=a.x>a.y?(a.x>a.z?0:2):(a.y>a.z?1:2);kb=smoothstep(${hi ? '.10' : '.05'},0.,abs(d[k1])-abs(d[k2]))*.5;}
@@ -166,7 +171,7 @@ export function createPlanet(ctx) {
     vec3 st=sun-d*dot(sun,d);vec3 sd=normalize(d+st*(.018+.02*(1.-max(l,0.))));sd.xz=cr*sd.xz;float sh=smoothstep(.10,.95,textureCube(aux,sd,1.5).r+(dt.z-.5)*.3*near);
     vec4 ct=vec4(.5);if(cl>.02)ct=tile(det,cd,9.);float er=(ct.z*.7+ct.y*.7+ct.x*.4-.93)*mix(.45,1.25,mid);${hi ? 'if(near>0.&&cl>.02){vec4 c2=tile(det,cd,41.);er+=(c2.y*.6+c2.x*.5-.62)*near*.75;}' : ''}
     float cr0=cl;cl=smoothstep(.10,1.05,cl+er*smoothstep(.02,.35,cl)*(1.15-cl*.6));
-    ${hi ? 'vec3 c3=normalize(cd+st*.011);c3.xz=cr*c3.xz;float up2=textureCube(aux,c3).r;' : 'float up2=cr0*.92;'}float bil=clamp(.80+(cr0-up2)*1.5+er*.55,.38,1.32);
+    ${hi ? 'vec3 c3=normalize(cd+st*.011);c3.xz=cr*c3.xz;float up2=textureCube(aux,c3).r;' : 'float up2=cr0*.92;'}
     float dead=0.,burn=0.;vec3 glow=vec3(0.);
     if(bt>=0.){
       float aE=ang(d,ed),aX=ang(d,xd),nz=(dt.x-.5);
@@ -196,11 +201,15 @@ export function createPlanet(ctx) {
     vec3 low1=mix(vec3(1.15,.44,.16),vec3(1.),smoothstep(-.02,.34,l));float relit=clamp(1.+tilt*3.4/(max(l,0.)+.42),.22,2.1);
     vec3 o=c*dl*low1*relit*1.62*day*(1.-.74*sh*(1.-cl*.5));
     // sun on water: a broad sheen and a sharp, broken core
-    vec3 hv=normalize(sun+e),wn=normalize(n-g*.55-(dt.xyz-.5)*.05*near);float nh=max(dot(wn,hv),0.);float fr=.04+.96*pow(1.-ne,5.);
-    o+=low1*vec3(1.,.90,.74)*(pow(nh,48.)*.34+pow(nh,420.)*2.6)*(.55+fr*2.)*water*(1.-sh*.75)*(1.-dead)*smoothstep(-.02,.2,l);
-    vec3 cc=mix(vec3(1.05,.42,.20),vec3(.94,.97,1.),smoothstep(-.02,.40,l));vec3 lit=cc*(dl*.92*day*bil+.0035);
-    float lg=0.;for(int i=0;i<7;i++)if(bolt[i].w>0.){vec3 q=c0-bolt[i].xyz;lg+=bolt[i].w*(exp(-dot(q,q)*5200.)*1.5+exp(-dot(q,q)*700.)*.28);}
-    float night=smoothstep(.08,-.10,l);lit+=vec3(.62,.76,1.25)*lg*(.25+cl)*(.35+bil*.8)*night;o=mix(o,lit,min(cl*1.05,.97));
+    if(water>0.&&l>-.02){vec3 hv=normalize(sun+e),wn=normalize(n-g*.55-(dt.xyz-.5)*.05*near);float nh=max(dot(wn,hv),0.);float fr=.04+.96*pow(1.-ne,5.);
+    o+=low1*vec3(1.,.90,.74)*(pow(nh,48.)*.34+pow(nh,420.)*2.6)*(.55+fr*2.)*water*(1.-sh*.75)*(1.-dead)*smoothstep(-.02,.2,l);}
+    float night=smoothstep(.08,-.10,l);
+    if(cl>0.){
+      float bil=clamp(.80+(cr0-up2)*1.5+er*.55,.38,1.32);
+      vec3 cc=mix(vec3(1.05,.42,.20),vec3(.94,.97,1.),smoothstep(-.02,.40,l));vec3 lit=cc*(dl*.92*day*bil+.0035);
+      float lg=0.;if(night>0.)for(int i=0;i<7;i++)if(bolt[i].w>0.){vec3 q=c0-bolt[i].xyz;lg+=bolt[i].w*(exp(-dot(q,q)*5200.)*1.5+exp(-dot(q,q)*700.)*.28);}
+      lit+=vec3(.62,.76,1.25)*lg*(.25+cl)*(.35+bil*.8)*night;o=mix(o,lit,min(cl*1.05,.97));
+    }
     float fl=1.+panic*(.55*sin(t*(5.+dt.y*14.)+dt.x*40.));float lamps=city*city*mix(1.,.10+grid*3.1,smoothstep(42000.,12000.,dist));
     o+=mix(vec3(1.,.47,.15),vec3(1.,.80,.50),clamp(city*.6+grid*.5*near,0.,1.))*lamps*night*fl*(1.-cl*.85)*(5.0+panic*2.);
     // the air in front: thin overhead, thick to the limb, blue by day, red along the terminator
@@ -238,9 +247,10 @@ export function createPlanet(ctx) {
   glare.frustumCulled = false; glare.renderOrder = 60; group.add(glare);
 
   // ---------- Globe and atmosphere ----------
-  const globeM = new THREE.ShaderMaterial({ uniforms: U, vertexShader: 'varying vec3 d,p;void main(){d=position;vec4 w=modelMatrix*vec4(position,1.);p=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
-    fragmentShader: `precision highp float;varying vec3 d,p;${SURF}void main(){vec3 n=normalize(d),v=cameraPosition-p;float L=length(v);gl_FragColor=vec4(surface(n,n,v/L,L),1.);${OUT}}` });
-  const globe = new THREE.Mesh(new THREE.SphereGeometry(R, hi ? 144 : 96, hi ? 96 : 64), globeM); group.add(globe); globe.renderOrder = 40;
+  const globeMat = defines => new THREE.ShaderMaterial({ defines, uniforms: U, vertexShader: 'varying vec3 d,p;void main(){d=position;vec4 w=modelMatrix*vec4(position,1.);p=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
+    fragmentShader: `precision highp float;varying vec3 d,p;${SURF}void main(){vec3 n=normalize(d),v=cameraPosition-p;float L=length(v);gl_FragColor=vec4(surface(n,n,v/L,L),1.);${OUT}}` }), calmM = globeMat({ CALM: 1 }), burnM = globeMat({});
+  const globe = new THREE.Mesh(new THREE.SphereGeometry(R, hi ? 144 : 96, hi ? 96 : 64), calmM); group.add(globe); globe.renderOrder = 40;
+  const spare = new THREE.Mesh(globe.geometry, burnM); spare.visible = false; group.add(spare); // drawn once while loading, or the first ignition would stutter
 
   const AR = R * 1.075;
   const airM = new THREE.ShaderMaterial({ side: THREE.BackSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { sun: U.sun, bt: U.bt, ed: U.ed, cut: U.cut },
@@ -435,6 +445,7 @@ export function createPlanet(ctx) {
     ignite(v, dir) { if (P.breakupT >= 0) return; U.bt.value = v > 0 ? v : -1; U.front.value = .12; U.ed.value.copy(dir).normalize(); U.xd.value.copy(U.ed.value); panicTo = v > 0 ? 1 : panicTo; glows[0].material.uniforms.o.value.copy(U.ed.value).multiplyScalar(R * 1.004); lit = v; },
     scar(d, s = .5) { const L = d.length() || 1; U.scars.value[scarI].set(d.x / L, d.y / L, d.z / L, .012 + .075 * s); U.heat.value[scarI] = 1.2; scarI = (scarI + 1) % 8; },
     groundLights(v) { panicTo = clamp(v, 0, 1); },
+    warm(on) { spare.visible = on; },
     prepare() { if (!chunks) { chunks = new THREE.Mesh(buildChunks(), chunkM); chunks.frustumCulled = false; chunks.visible = false; chunks.renderOrder = 40; group.add(chunks); } }, // ~0.1-0.3 s: call while loading
     breakup(entry, exit, from = 0) { // from: where on the clock it starts, after ignite()
       lit = 0; U.front.value = 1;
@@ -447,7 +458,7 @@ export function createPlanet(ctx) {
       globe.visible = air.visible = aurora.visible = true; if (chunks) chunks.visible = false; for (const o of finale) o.visible = false; cut.reset(); flat.reset();
     },
     update(dt, t) {
-      U.t.value = t; renderer.getDrawingBufferSize(size2); U.px.value = size2.y;
+      U.t.value = t; globe.material = U.bt.value < 0 ? calmM : burnM; renderer.getDrawingBufferSize(size2); U.px.value = size2.y;
       U.panic.value += (panicTo - U.panic.value) * Math.min(1, dt * .8); launch.visible = U.panic.value > .02 && P.breakupT < 1.5;
       for (let i = 0; i < 8; i++) U.heat.value[i] *= Math.exp(-dt * .045);
       for (let i = 0; i < HITS; i++) { SU.hd.value[i].w += dt; if (SU.hd.value[i].w > 5) SU.hs.value[i] = 0; }
