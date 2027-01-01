@@ -2,7 +2,7 @@
 
     pip install playwright && playwright install chromium
     python tools/playtest.py            # all checks, about a minute
-    python tools/playtest.py siege      # one job: siege breach thumb deep naive fps steer phone sideways tablet nerve tree network survival counters builds attack guide navy axiom
+    python tools/playtest.py siege      # one job: siege breach thumb deep naive fps steer phone sideways tablet nerve tree network survival counters builds attack guide led navy axiom
     python tools/playtest.py bench           # what a frame costs in high quality; bench20480 does it with that many ships. Never part of a full run
 
 Set CHROME to a Chromium binary to use that one. The pilots live in tools/pilots.js.
@@ -55,7 +55,7 @@ def session(port, job):
         elif job.startswith("bench"):
             pg.evaluate((HERE / "bench.js").read_text())
             result = pg.evaluate("fill => bench(fill)", len(job) > 5)
-        elif job in ("steer", "nerve", "tree", "network", "survival", "counters", "builds", "attack", "guide", "navy", "axiom"):
+        elif job in ("steer", "nerve", "tree", "network", "survival", "counters", "builds", "attack", "guide", "led", "navy", "axiom"):
             pg.evaluate((HERE / f"{job}.js").read_text())
             result = pg.evaluate(f"{job}()")
         elif job in SCREEN:
@@ -74,7 +74,7 @@ def session(port, job):
 
 
 def main():
-    jobs = sys.argv[1:] or ["siege", "breach", "thumb", "deep", "naive", "fps", "steer", "phone", "sideways", "tablet", "nerve", "tree", "network", "survival", "counters", "builds", "attack", "guide", "navy", "axiom"]
+    jobs = sys.argv[1:] or ["siege", "breach", "thumb", "deep", "naive", "fps", "steer", "phone", "sideways", "tablet", "nerve", "tree", "network", "survival", "counters", "builds", "attack", "guide", "led", "navy", "axiom"]
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(ROOT)))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     failed = []
@@ -117,6 +117,11 @@ def main():
                 print(f"attack: a strike formation starts 12 km away and comes within {r['closest']:.0f} m, {' > '.join(r['states'][:4])}")
                 check(r["closest"] < 750 and r["farthest"] < 20000, "attack: a strike formation must reach the probe")
                 check(r["states"][:4] == ["gather", "run", "break", "gather"], "attack: a strike must gather, run, break and gather again")
+                continue
+            if job == "led":
+                print(f"led: {r['end'] or 'not finished'} after {r['t']} s by doing what the screen says, {r['clean']} gates clean, {r['hits']} hit, {r['lost']} shafts lost")
+                check(r["end"] == "won", f"led: whoever does what the screen says must win, last said: {r['log'][-4:]}")
+                check(r["longest"] < 2, f"led: nothing said for {r['longest']} s in {r['where']}")
                 continue
             if job in ("network", "guide", "navy"):
                 print(f"{job}: {len(r['bad'])} problems" + (f"; led by the numbers, the first anchor falls after {min(x['t'] for x in r['led'])} to {max(x['t'] for x in r['led'])} s" if 'led' in r else ''))

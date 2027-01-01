@@ -231,6 +231,7 @@ export function createGame(ctx, m) { // m: { P, S, F, X, post, A, H, I }
   function scan() {
     if (ig.inside) return;
     if (g.end || g.scanE) return; let b = g.sel && g.sel.det < 3 ? g.sel : null; if (!b && g.selForm && !g.selForm.analyzed) b = g.selForm;
+    if (g.stage > 2 && ig.phase === 'ready' && !g.aegis() && !S.taps.some(e => e.alive && e.det === 3)) { let mn = .2; for (const e of S.taps) { if (!e.alive || hiddenByPlanet(e.pos, e.pos.distanceTo(g.pos))) continue; const an = a1.copy(e.pos).sub(g.pos).angleTo(g.fwd); if (an < mn) { mn = an; b = e; } } } // a shaft is what has to be read now, whatever flies in front of it
     if (!b) { let mn = .3; for (const e of targets()) { if (e.det > 2 || !e.det) continue; const an = a1.copy(e.pos).sub(g.pos).angleTo(g.fwd); if (an < mn) { mn = an; b = e; } } }
     if (!g.decoded && planetAng() < .1 && (g.stage === 0 || !b)) b = 'planet'; if (!b) { H.say('Nothing new to scan ahead', 1.4); A.play('no'); return; } if (g.energy < T.scanCost) { A.play('no'); return; }
     drain(T.scanCost); g.scanE = b; g.scanP = 0; A.play('scan');
